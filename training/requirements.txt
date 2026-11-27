@@ -11,3 +11,5 @@ onnxruntime
 onnxscript
 # fetch_labels.py only
 pyarrow
+# make_label.py, scan_photo.py only
+opencv-python
