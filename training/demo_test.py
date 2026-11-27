@@ -251,6 +251,74 @@ def check_scan_synthetic():
         assert "move closer" in text, text
 
 
+PROMPTS = Path(__file__).resolve().parent.parent / "docs" / "kiro-prompts"
+
+
+def check_kiro_prompts():
+    """Every layout and model number a Kiro prompt must state is in it, written as the prompts write it."""
+    import json
+
+    from label_layout import PX_PER_MM, Layout
+    from make_label import DPI, TAG_PX
+
+    lay = Layout((70, 105)).to_json()
+    con = json.loads((Path("export/20261126-ba0ab4d") / "contract.json").read_text())
+    g = lambda v: f"{v:g}"  # noqa: E731
+    lit = lambda s: re.escape(s)  # noqa: E731
+    num = lambda v: rf"(?<![\d.]){re.escape(g(v))}(?!\d|\.\d)"  # noqa: E731
+    pt = lambda x, y: rf"[(\[]\s*{re.escape(g(x))}\s*,\s*{re.escape(g(y))}\s*[)\]]"  # noqa: E731
+    mm = lambda v: rf"(?<![\d.]){re.escape(g(v))} mm"  # noqa: E731
+    by = lambda w, h, unit="": lit(f"{g(w)} x {g(h)}{unit}")  # noqa: E731
+
+    bundle = lit(con["bundle_id"])
+    lo, hi = con["camera"]["trained_px_per_tile"]
+    frames = con["reading"]["frames_averaged"]
+    model = {
+        "bundle_id": bundle,
+        "TILE_PX": num(con["TILE_PX"]),
+        "MESSAGE_BITS": num(con["MESSAGE_BITS"]),
+        "trained px per tile": lit(f"{lo} to {hi}"),
+        "frames averaged": lit(f"{frames} frames"),
+    }
+    sw, sh = con["camera"]["stream_px"]
+    layout = {
+        "label_mm": by(*lay["label_mm"], " mm"),
+        "artwork_mm": by(*lay["artwork_mm"], " mm"),
+        "artwork_origin_mm": pt(*lay["artwork_origin_mm"]),
+        "margin_mm": mm(lay["margin_mm"]),
+        "tag_mm": mm(lay["tag_mm"]),
+        "gap_mm": mm(lay["gap_mm"]),
+        "tile_mm": mm(lay["tile_mm"]),
+        **{f"tag {k} centre": pt(*v) for k, v in lay["tag_centres_mm"].items()},
+        **{f"whole tile row {t[0]}": pt(t[2], t[3]) for t in lay["whole_tiles"]},
+        "dpi": lit(f"{DPI:.3f}"),
+        "px per mm": lit(g(PX_PER_MM)),
+        "tag drawn mm": lit(g(TAG_PX / PX_PER_MM)),
+        "stream": by(sw, sh),
+        "flatten size": by(con["TILE_PX"], con["TILE_PX"]),
+    }
+    products = {str(p): num(p) for p in (1001, 1002, 1003)}
+    need = {
+        "1-steering-model-bundle.md": {**model, "tile_mm": layout["tile_mm"], "flatten size": layout["flatten size"]},
+        "2-spec-scanner.md": {**products, "frames averaged": model["frames averaged"],
+                              "Confirmation_Count 2": r"Confirmation_Count:? 2\b"},
+        "3-spec-race.md": {**products, "bundle_id": bundle, "stream": layout["stream"],
+                           "label_mm": layout["label_mm"], "dpi": layout["dpi"], "px per mm": layout["px per mm"]},
+        "4-spec-tile-reader.md": {**model, **layout, **products},
+        "5-hook-reader-fixtures.md": {"bundle_id": bundle},
+        "README.md": {**products, "bundle_id": bundle},
+    }
+    # Values that were right for older bundles and must not come back.
+    stale = {"old trained range 154 px": r"(?<![\d.])154(?![\d.])"}
+
+    missing = []
+    for name, patterns in need.items():
+        text = (PROMPTS / name).read_text(encoding="utf-8")
+        missing += [f"{name}: {what} ({pat})" for what, pat in patterns.items() if not re.search(pat, text)]
+        missing += [f"{name}: stale {what}" for what, pat in stale.items() if re.search(pat, text)]
+    assert not missing, "prompt numbers missing or stale:\n  " + "\n  ".join(missing)
+
+
 def main():
     failed = False
     for name, fn in list(globals().items()):
