@@ -113,6 +113,143 @@ def check_make_label():
         w, h = float(box.group(1)), float(box.group(2))
         assert abs(w - 595) <= 2 and abs(h - 842) <= 2, (w, h)
 
+BUNDLE_SRC = Path("kept/eye_model/20261126-ba0ab4d/bundle")
+
+
+def _ort_session(bundle):
+    import json
+
+    import onnxruntime as ort
+
+    name = json.loads((Path(bundle) / "contract.json").read_text())["models"]["reader"]["input"]["name"]
+    return ort.InferenceSession(str(Path(bundle) / "reader.onnx"), providers=["CPUExecutionProvider"]), name
+
+
+def check_flatten_contract():
+    import json
+
+    import numpy as np
+    import torch
+    from PIL import Image
+
+    from geometry import flatten_from_corners
+
+    sess, name = _ort_session(BUNDLE_SRC)
+    fixtures = sorted((BUNDLE_SRC / "fixtures").glob("[0-9][0-9].json"))
+    assert fixtures, "no fixtures"
+    for fx in fixtures:
+        meta = json.loads(fx.read_text())
+        frame = np.array(Image.open(fx.parent / meta["frame"]).convert("RGB"), dtype=np.float32) / 255.0
+        frame_t = torch.from_numpy(frame).permute(2, 0, 1)[None]
+        corners = torch.tensor([meta["corners"]], dtype=torch.float32)
+        patch = flatten_from_corners(frame_t, corners, 384)[0].permute(1, 2, 0).numpy() * 255.0
+        want = np.array(Image.open(fx.parent / meta["patch"]).convert("RGB"), dtype=np.float32)
+        close = (np.abs(np.round(patch) - want) <= 1).mean()
+        assert close >= 0.9999, f"{fx.name}: only {close:.5f} of values within 1 level"
+        x = (want / 255.0).transpose(2, 0, 1)[None].astype(np.float32)
+        logits = sess.run(None, {name: x})[0][0]
+        bits = (logits > 0).astype(int).tolist()
+        assert bits == meta["bits"], f"{fx.name}: bits differ from the fixture"
+
+
+def _render(label_png, tile_px, rot_deg=12.0, size=(1080, 1440), persp=(1.5e-4, 1.0e-4)):
+    """Render the label into a grey frame; returns (frame RGB uint8, M: label continuous px -> frame continuous px)."""
+    import cv2
+    import numpy as np
+
+    lab = np.array(label_png.convert("RGB"))
+    h, w = lab.shape[:2]
+    s = tile_px / 384.0
+    a = np.deg2rad(rot_deg)
+    R = np.array([[np.cos(a), -np.sin(a), 0], [np.sin(a), np.cos(a), 0], [0, 0, 1]])
+    S = np.diag([s, s, 1.0])
+    P = np.array([[1, 0, 0], [0, 1, 0], [persp[0], persp[1], 1.0]])
+    T0 = np.array([[1, 0, -w / 2], [0, 1, -h / 2], [0, 0, 1.0]])
+    T1 = np.array([[1, 0, size[0] / 2], [0, 1, size[1] / 2], [0, 0, 1.0]])
+    M = T1 @ P @ R @ S @ T0
+    half = np.array([[1, 0, 0.5], [0, 1, 0.5], [0, 0, 1.0]])
+    M_idx = np.linalg.inv(half) @ M @ half  # OpenCV indexes pixel centres at integers
+    frame = cv2.warpPerspective(lab, M_idx, size, flags=cv2.INTER_LINEAR,
+                                borderMode=cv2.BORDER_CONSTANT, borderValue=(128, 128, 128))
+    return frame, M
+
+
+def _map(M, pts):
+    import numpy as np
+
+    p = np.c_[np.asarray(pts, dtype=np.float64), np.ones(len(pts))] @ M.T
+    return p[:, :2] / p[:, 2:3]
+
+
+def check_scan_synthetic():
+    import contextlib
+    import io
+    import json
+    import tempfile
+
+    import cv2
+    import numpy as np
+    from PIL import Image
+
+    import scan_photo
+    from label_layout import PX_PER_MM, Layout
+    from make_label import build_label
+
+    rng = np.random.default_rng(1)
+    base = np.array(Image.fromarray(rng.integers(0, 256, (20, 30, 3), dtype=np.uint8)).resize((400, 300), Image.BICUBIC))
+    bundle = Path("export/20261126-ba0ab4d")
+    assert (bundle / "reader.onnx").exists(), "bundle not copied to export/"
+    with tempfile.TemporaryDirectory() as tmp:
+        out = Path(tmp) / "label"
+        with contextlib.redirect_stdout(io.StringIO()):
+            build_label(Image.fromarray(base), 1001, "Test", out, CHECKPOINT, Path("configs/runpod_eye.yaml"))
+        label = Image.open(out / "label.png")
+        meta = json.loads((out / "label.json").read_text())
+        lay = Layout(tuple(meta["artwork_mm"]), meta["tag_mm"], meta["gap_mm"], meta["tile_mm"])
+        frame, M = _render(label, 290)
+        photo = Path(tmp) / "photo.png"
+        Image.fromarray(frame).save(photo)
+
+        def run(path, *extra):
+            buf = io.StringIO()
+            with contextlib.redirect_stdout(buf):
+                code = scan_photo.main(["--label", str(out), "--bundle", str(bundle), str(path), *extra])
+            return code, buf.getvalue()
+
+        code, text = run(photo, "--fixtures", str(Path(tmp) / "fx"))
+        print(text, end="")
+        assert code == 0, f"exit {code}"
+        assert "tags found: 0 1 2 3" in text, text
+        px = float(re.search(r"px per tile ([\d.]+)", text).group(1))
+        assert abs(px - 290) <= 3, px
+        fx = json.loads((Path(tmp) / "fx" / "01.json").read_text())
+        _r, _c, tx, ty = min(lay.whole_tiles, key=lambda t: (t[2] + 25 - sum(lay.artwork_origin_mm[:1]) - lay.artwork_mm[0] / 2) ** 2
+                             + (t[3] + 25 - lay.artwork_origin_mm[1] - lay.artwork_mm[1] / 2) ** 2)
+        mm = np.array([[tx, ty], [tx + 50, ty], [tx + 50, ty + 50], [tx, ty + 50]])
+        truth = _map(M, mm * PX_PER_MM)
+        err = np.abs(np.array(fx["corners"]) - truth).max()
+        assert err <= 1.5, f"corner error {err:.2f} px"
+        assert (Path(tmp) / "fx" / "01_frame.png").exists() and (Path(tmp) / "fx" / "01_patch.png").exists()
+        assert fx["product_id"] == 1001 and len(fx["bits"]) == 64 and len(fx["logits"]) == 64
+
+        # tag 2 covered
+        cx, cy = _map(M, np.array(lay.tag_centres_mm[2])[None] * PX_PER_MM)[0]
+        covered = frame.copy()
+        r = int(0.8 * 14 * PX_PER_MM * 290 / 384)
+        covered[int(cy) - r:int(cy) + r, int(cx) - r:int(cx) + r] = 128
+        cov = Path(tmp) / "covered.png"
+        Image.fromarray(covered).save(cov)
+        code, text = run(cov)
+        assert code == 2, f"exit {code}"
+        assert "missing" in text and "2" in text.split("missing", 1)[1], text
+
+        # too far away
+        small, _ = _render(label, 200)
+        far = Path(tmp) / "far.png"
+        Image.fromarray(small).save(far)
+        _code, text = run(far)
+        assert "move closer" in text, text
+
 
 def main():
     failed = False
