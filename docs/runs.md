@@ -452,6 +452,76 @@ model cannot reach while reading costs reading nothing: the run ends at
 the lowest visibility it can read at. The calibrated target still
 decides the pass line.
 
+### Pod run with the safeguards, 2026-11-26: finished
+
+Commit `ba0ab4d`, `configs/runpod_eye.yaml` from step 0 (`--fresh`), with
+`follow_visibility.target=1.0` and **`follow_visibility.min_bit_acc=0.93`
+on the command line** (the config still says 0.91). 140,000 steps, 6.07
+hours of training, **$4.41** (priced at $0.73 per hour throughout).
+Kept: `training/kept/eye_model/20261126-ba0ab4d/` (CHECK PASSED, bundle
+included).
+
+- **GPUs.** Started on an RTX PRO 4500 Blackwell (5.56 steps per second,
+  against 4.0 on the PRO 4000); after the restart below, an RTX 4090 (6.2
+  to 6.6 steps per second). The price passed was 0.73 for both, so the
+  cost is approximate.
+- **Volume full at about step 13,800** (`Disk quota exceeded`, exit code
+  1). `--fresh` moves old checkpoints aside rather than deleting them, so
+  the cancelled run's eight (4 GB) were still on the volume. Deleted them
+  and resumed from 12,000. The first resume was started before
+  `setup_runpod.sh` on the new container (no `onnx`) and stopped by hand;
+  the second ran to the end.
+- The image loss switched on at step 10,442. All checks passed: learning
+  (0.917 at 45 minutes), image loss (PSNR 26.2 dB at 24,000), reading
+  (0.931 at 80,000); the reading watch never fired.
+
+| Step | Bit acc | PSNR | Visibility p90 | Visibility mean | Fixed place | Colour share |
+|---|---|---|---|---|---|---|
+| 20,000 | 0.891 | 26.1 dB | 23.2 | 5.71 | 1.28 | 32% |
+| 40,000 | 0.935 | 27.0 dB | 21.0 | 5.28 | 1.29 | 27% |
+| 60,000 | 0.931 | 28.6 dB | 8.83 | 2.30 | 1.30 | 37% |
+| 80,000 | 0.931 | 29.6 dB | 5.09 | 1.37 | 1.29 | 44% |
+| 100,000 | 0.930 | 30.6 dB | 3.11 | 1.07 | 1.29 | 53% |
+| 120,000 | 0.930 | 32.0 dB | 1.90 | 0.75 | 1.29 | 57% |
+| 140,000 | 0.931 | 33.0 dB | 1.44 | 0.65 | 1.28 | 51% |
+
+The guard held training bit accuracy at 0.93 from 40,000 on while
+visibility fell sixteen-fold; the controller weight was still rising
+(0.33) and visibility still falling at the end, so the run had not
+settled. Final eval (mode eval, 8 batches): bit accuracy 0.974, within
+BCH reach 0.891.
+
+**Acceptance** (laptop, `acceptance.py --shots 3`, target 1,
+`training/runs/eye_eval/acceptance/00140000/results.md`):
+
+| Alpha | Decodable, 1 frame | Decodable, 3 correlated frames | Bit acc, 1 frame | Fixed place | Share with p95 at most 1 | PSNR mean |
+|---|---|---|---|---|---|---|
+| 0.30 (trained) | 0.766 | **0.895 PASS** | 0.941 | 1.33 PASS | 0.086 FAIL | 33.9 dB |
+| 0.25 | 0.695 | **0.852 PASS** | 0.920 | 1.33 PASS | 0.652 FAIL | 35.5 dB |
+| 0.20 | 0.488 | 0.758 FAIL | 0.877 | 1.33 PASS | 0.883 FAIL | 37.4 dB |
+| 0.15 | 0.289 | 0.543 FAIL | 0.796 | 1.33 PASS | 0.973 PASS | 39.9 dB |
+
+At the trained strength it reads better than the old model (0.895
+against 0.766 with 3 frames) while far less visible. No strength passes
+reading and visibility together yet: the visibility line needs 95% of
+tiles at p95 at most 1, and the target itself is provisional (not
+calibrated, no phone check).
+
+**Whole labels** (held-out seeds 3, 17, 42, marked tile by tile at print
+scale, `training/runs/eye_eval/labels/`), most visible 50 mm window,
+old fresh run's 140,000 against this run's:
+
+| Seed | Old run | Eye model |
+|---|---|---|
+| 3 | 10.34 (28.2 dB) | 1.51 (33.8 dB) |
+| 17 | 26.15 (28.5 dB) | 2.01 (35.3 dB) |
+| 42 | 9.28 (27.6 dB) | 1.10 (32.3 dB) |
+
+The old mark is a grid that outlines text and shapes; the new one is a
+fine, even texture with no grid, strongest on edges (the logo on seed 17,
+the star badge on seed 3). On flat pale colour it is still faintly
+visible as a texture at 100 percent.
+
 ## Locator (stage 2)
 
 Design: `docs/model-contract.md`, "The locator: design note" (approved
