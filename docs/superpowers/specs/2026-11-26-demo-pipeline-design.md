@@ -147,19 +147,22 @@ Given a photo and the label's `label.json`:
 1. Detect the four tags with `cv2.aruco` and take their centres.
 2. Fit the homography from label millimetres to photo pixels with the four
    centres.
-3. Choose the whole tile nearest the artwork's centre and push its four
+3. For every whole tile (two with the default artwork), push its four
    corners through the homography: these are the flatten corners, in the
    contract's order (top-left, top-right, bottom-right, bottom-left).
-4. Report the tile's size in photo pixels. The trained range is 231 to 340 px
-   per tile at a 1,080 px wide stream; outside it, say so.
-5. Flatten to 384 x 384 exactly as `contract.json` `flatten` says, run
-   `reader.onnx` with onnxruntime, threshold the logits at 0.
+4. Report the tile size in photo pixels, the mean over the tiles. The trained
+   range is 231 to 340 px per tile at a 1,080 px wide stream; outside it, say
+   so.
+5. Flatten each tile to 384 x 384 exactly as `contract.json` `flatten` says
+   and run `reader.onnx` with onnxruntime on each. The frame's logits are the
+   mean of the tiles' logits; threshold them at 0.
 6. Compare the 64 bits with the label's message: wrong bits among the first
    63, and whether that is within the BCH limit of 4.
-7. Save the corners, the patch PNG and the logits as a fixture for Kiro.
+7. Save each tile's corners, patch PNG and logits, and the frame's logits, as
+   a fixture for Kiro.
 
 Several photos of one label (say 3 from a hand-held scan) can be given at
-once; their logits are averaged before step 6, as the app will.
+once; their frame logits are averaged before step 6, as the app will.
 
 **The paper test.** Print the three labels, then for each label take 5
 hand-held sets of 3 photos at 20 to 28 cm. It passes when at least 4 of the 5
@@ -193,7 +196,7 @@ one prompt per item below, and Kiro creates the files.
 
 | Kiro feature | What |
 |---|---|
-| Spec `tile-reader` (new) | Markers → homography → tile corners → flatten → reader (ONNX Runtime Web) → 3-frame logit average → `decodeMessage`. Requirements include matching the fixtures. |
+| Spec `tile-reader` (new) | Markers → homography → corners of both whole tiles → flatten → reader (ONNX Runtime Web) → mean of the two tiles' logits → 3-frame logit average → `decodeMessage`. Requirements include matching the fixtures. |
 | Spec `scanner` (requirements exist) | Kiro writes its design and tasks: catalog check, two reads in a row. |
 | Spec `race` (new) | Race screen; QR codes and an A4 print page for the labels in `/print`. |
 | Steering `model-bundle.md` (new) | `fileMatch` on the reader code: points at `docs/model-contract.md`, the bundle folder and the fixtures; never edit bundle files. |
@@ -205,9 +208,10 @@ one prompt per item below, and Kiro creates the files.
 - A scanner screen: camera at 1080 x 1920 portrait. Per processed frame:
   - detect the four tags;
   - fit the homography;
-  - find the tile corners;
+  - find the corners of both whole tiles;
   - check the tile's size and show "closer" or "farther" when it is out of range;
-  - flatten and run the reader;
+  - flatten each tile, run the reader on each and average the two tiles'
+    logits;
   - average the logits over the last 3 frames and decode with
     `web/src/codec/message.ts`;
   - apply the scanner rules (catalog, two in a row).
@@ -219,8 +223,13 @@ one prompt per item below, and Kiro creates the files.
 
 ## Open points for the builder
 
-1. **Which tile to read.** The design reads the whole tile nearest the
-   artwork's centre. Reading two tiles and averaging is the builder's call.
+1. **Which tile to read.** Decided on 2026-11-27: every whole tile is read
+   and the tiles' logits are averaged per frame. The first design read only
+   the whole tile nearest the artwork's centre. On the user's bottle picture
+   that tile (row 1, mostly white) read 0.875 of 96 simulated scans and the
+   other 0.969; the two averaged read 0.979. Each tile was simulated on its
+   own, so the two draws are independent, which the two tiles of one real
+   frame are not. It costs a second flatten and a second reader run per frame.
 2. **Mark strength** stays at alpha 0.30. If the real print reads badly,
    raise it in `make_label.py` (`--alpha`), and recheck visibility.
 

@@ -221,15 +221,28 @@ def check_scan_synthetic():
         assert code == 0, f"exit {code}"
         assert "tags found: 0 1 2 3" in text, text
         px = float(re.search(r"px per tile ([\d.]+)", text).group(1))
-        assert abs(px - 290) <= 3, px
         fx = json.loads((Path(tmp) / "fx" / "01.json").read_text())
-        _r, _c, tx, ty = min(lay.whole_tiles, key=lambda t: (t[2] + 25 - sum(lay.artwork_origin_mm[:1]) - lay.artwork_mm[0] / 2) ** 2
-                             + (t[3] + 25 - lay.artwork_origin_mm[1] - lay.artwork_mm[1] / 2) ** 2)
-        mm = np.array([[tx, ty], [tx + 50, ty], [tx + 50, ty + 50], [tx, ty + 50]])
-        truth = _map(M, mm * PX_PER_MM)
-        err = np.abs(np.array(fx["corners"]) - truth).max()
-        assert err <= 1.5, f"corner error {err:.2f} px"
-        assert (Path(tmp) / "fx" / "01_frame.png").exists() and (Path(tmp) / "fx" / "01_patch.png").exists()
+        # Every whole tile is read, in the order of the layout's whole_tiles.
+        assert len(lay.whole_tiles) == 2
+        assert [(t["row"], t["col"]) for t in fx["tiles"]] == [(r, c) for r, c, _x, _y in lay.whole_tiles], fx["tiles"]
+        assert text.count("wrong bits") >= len(lay.whole_tiles) + 1, text  # one line per tile, one for the frame
+        true_px = []
+        for tile, (row, col, tx, ty) in zip(fx["tiles"], lay.whole_tiles):
+            mm = np.array([[tx, ty], [tx + 50, ty], [tx + 50, ty + 50], [tx, ty + 50]])
+            truth = _map(M, mm * PX_PER_MM)
+            true_px.append(scan_photo.px_per_tile(truth))
+            err = np.abs(np.array(tile["corners"]) - truth).max()
+            assert err <= 1.5, f"tile row {row}: corner error {err:.2f} px"
+            assert tile["patch"] == f"01_patch_r{row}c{col}.png" and (Path(tmp) / "fx" / tile["patch"]).exists()
+            assert len(tile["logits"]) == 64 and tile["bits"] == [int(v > 0) for v in tile["logits"]]
+            assert wrong_bits(tile["bits"], encode_message(1001)) <= 4, f"tile row {row} does not read"
+        # The reported size is the mean over the tiles (the render is 290 px per tile at the label's centre).
+        assert abs(px - np.mean(true_px)) <= 1 and abs(px - 290) <= 8, (px, true_px)
+        # The frame's logits are the mean of its tiles' logits.
+        mean = np.mean([t["logits"] for t in fx["tiles"]], axis=0)
+        assert np.abs(np.array(fx["logits"]) - mean).max() <= 1e-5, "frame logits are not the mean of the tiles'"
+        assert fx["bits"] == [int(v > 0) for v in mean]
+        assert (Path(tmp) / "fx" / "01_frame.png").exists()
         assert fx["product_id"] == 1001 and len(fx["bits"]) == 64 and len(fx["logits"]) == 64
 
         # tag 2 covered
@@ -309,7 +322,9 @@ def check_kiro_prompts():
         "README.md": {**products, "bundle_id": bundle},
     }
     # Values that were right for older bundles and must not come back.
-    stale = {"old trained range 154 px": r"(?<![\d.])154(?![\d.])"}
+    stale = {"old trained range 154 px": r"(?<![\d.])154(?![\d.])",
+             "the single-tile fixture file NN_patch.png": r"NN_patch\.png",
+             "the single-tile read": r"nearest the artwork"}
 
     missing = []
     for name, patterns in need.items():

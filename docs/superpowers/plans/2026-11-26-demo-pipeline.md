@@ -109,7 +109,7 @@ One shared layout module keeps the label maker and the scanner on the same numbe
 - Produces:
   - `shrink(image: np.ndarray, short_px=1080) -> np.ndarray` (area averaging);
   - `find_tags(frame) -> dict[int, np.ndarray]` (centres, px);
-  - `tile_corners(layout, tags) -> np.ndarray (4,2)` for the whole tile nearest the artwork centre;
+  - `tile_corners(layout, tags) -> np.ndarray (T,4,2)` for every whole tile, in the order of `layout.whole_tiles` (changed on 2026-11-27; first written as the one tile nearest the artwork centre);
   - `read_patch(session, patch) -> np.ndarray (64,)` logits.
   - CLI: `scan_photo.py --label DIR --bundle export/20261126-ba0ab4d PHOTO [PHOTO ...] [--fixtures OUTDIR]`.
   - It prints, per photo: tags found, px per tile, the range note ("move closer" below 231, "move farther" above 340), mm per tile measured from the tags against 50, and wrong bits. Then it prints wrong bits for the logits averaged over all the photos given.

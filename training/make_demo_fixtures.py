@@ -8,11 +8,13 @@ generated label picture (labelgen, held-out seeds 3, 17, 42), renders it into th
 different rotations and tilts) and runs the reference scanner on them
 (scan_photo.main --fixtures). Writes, per product, into <out>/<product_id>/:
 
-    01_frame.png 01_patch.png 01.json ... 03.*   scan_photo's fixtures, plus a "synthetic" block
+    01_frame.png 01_patch_r0c0.png 01_patch_r1c0.png 01.json ... 03.*
+                                                 scan_photo's fixtures (one patch per whole tile), plus a "synthetic" block
     label.png label.json                         the label the frames were rendered from
 
-and <out>/index.json. Fails if any frame reads with more than 4 wrong bits among the
-first 63, or if the scanner's tile corners are more than 1.5 px from the rendered truth.
+and <out>/index.json. Fails if any tile of any frame reads with more than 4 wrong bits
+among the first 63, or if any of the scanner's tile corners is more than 1.5 px from the
+rendered truth. An earlier run's fixture files in <out>/<product_id>/ are removed first.
 No camera, printer or paper is involved: these frames are clean renders.
 """
 from __future__ import annotations
@@ -56,6 +58,8 @@ def picture(seed: int) -> Image.Image:
 
 def make_product(pid: int, seed: int, out: Path, device: str) -> list[dict]:
     out.mkdir(parents=True, exist_ok=True)
+    for old in out.glob("[0-9][0-9]*"):  # an earlier run's fixtures, perhaps in an older format
+        old.unlink()
     with tempfile.TemporaryDirectory() as tmp:
         tmp = Path(tmp)
         label_dir = tmp / "label"
@@ -83,33 +87,36 @@ def make_product(pid: int, seed: int, out: Path, device: str) -> list[dict]:
         print(text, end="")
         assert code == 0, f"{pid}: scan_photo exit {code}"
 
-    # The tile scan_photo reads: the whole tile nearest the artwork centre.
-    ox, oy = layout.artwork_origin_mm
-    cx, cy = ox + layout.artwork_mm[0] / 2, oy + layout.artwork_mm[1] / 2
+    # scan_photo reads every whole tile, in the order of layout.whole_tiles.
     t = layout.tile_mm
-    _r, _c, tx, ty = min(layout.whole_tiles, key=lambda k: (k[2] + t / 2 - cx) ** 2 + (k[3] + t / 2 - cy) ** 2)
-    tile_mm = np.array([[tx, ty], [tx + t, ty], [tx + t, ty + t], [tx, ty + t]])
-
     expected = encode_message(pid)
     rows = []
     for n, ((tile_px, rot, persp), M) in enumerate(zip(POSES, mats), 1):
         fx_path = out / f"{n:02d}.json"
         fx = json.loads(fx_path.read_text(encoding="utf-8"))
-        truth = _map(M, tile_mm * PX_PER_MM)
-        err = float(np.abs(np.array(fx["corners"]) - truth).max())
-        wrong = wrong_bits(fx["bits"], expected)
         assert fx["expected_bits"] == expected and fx["product_id"] == pid
-        assert err <= MAX_CORNER_ERR, f"{pid} {n:02d}: corner error {err:.2f} px"
+        assert [(k["row"], k["col"]) for k in fx["tiles"]] == [(r, c) for r, c, _x, _y in layout.whole_tiles]
+        err, tile_wrong = 0.0, []
+        for tile, (row, _col, tx, ty) in zip(fx["tiles"], layout.whole_tiles):
+            truth = _map(M, np.array([[tx, ty], [tx + t, ty], [tx + t, ty + t], [tx, ty + t]]) * PX_PER_MM)
+            tile_err = float(np.abs(np.array(tile["corners"]) - truth).max())
+            w = wrong_bits(tile["bits"], expected)
+            assert tile_err <= MAX_CORNER_ERR, f"{pid} {n:02d} tile row {row}: corner error {tile_err:.2f} px"
+            assert 0 <= w <= MAX_WRONG, f"{pid} {n:02d} tile row {row}: {w} wrong bits"
+            tile["true_corners"], tile["corner_error_px"], tile["wrong_bits_of_63"] = truth.tolist(), tile_err, w
+            err = max(err, tile_err)
+            tile_wrong.append(w)
+        wrong = wrong_bits(fx["bits"], expected)
         assert 0 <= wrong <= MAX_WRONG, f"{pid} {n:02d}: {wrong} wrong bits"
         fx["synthetic"] = {
             "note": "a clean render of label.png, not a photo",
             "render_px_per_tile": tile_px, "rotation_deg": rot, "perspective": list(persp),
-            "true_corners": truth.tolist(), "corner_error_px": err,
-            "wrong_bits_of_63": wrong, "bundle_id": info["bundle_id"],
+            "corner_error_px": err, "wrong_bits_of_63": wrong, "bundle_id": info["bundle_id"],
         }
         fx_path.write_text(json.dumps(fx, indent=2), encoding="utf-8")
         rows.append({"product_id": pid, "fixture": f"{n:02d}", "render_px_per_tile": tile_px,
-                     "rotation_deg": rot, "wrong_bits_of_63": wrong, "corner_error_px": round(err, 3)})
+                     "rotation_deg": rot, "tile_wrong_bits_of_63": tile_wrong,
+                     "wrong_bits_of_63": wrong, "corner_error_px": round(err, 3)})
 
     logits = [json.loads((out / f"{r['fixture']}.json").read_text())["logits"] for r in rows]
     avg_wrong = wrong_bits([int(v > 0) for v in np.mean(logits, axis=0)], expected)
@@ -130,15 +137,17 @@ def main(argv=None) -> int:
     for pid, seed in PRODUCTS.items():
         rows += make_product(pid, seed, a.out / str(pid), a.device)
     index = {
-        "what": "provisional synthetic fixtures: clean renders of each label, read by scan_photo.py",
+        "what": "provisional synthetic fixtures: clean renders of each label, every whole tile read by "
+                "scan_photo.py and the tiles' logits averaged per frame",
         "bundle_id": BUNDLE.name, "frame_size": list(FRAME_SIZE), "products": list(PRODUCTS),
         "fixtures": rows,
     }
     (a.out / "index.json").write_text(json.dumps(index, indent=2), encoding="utf-8")
-    print("product fixture px/tile rot  wrong  corner_err  avg3_wrong")
+    print("product fixture px/tile rot  tile_wrong  wrong  corner_err  avg3_wrong")
     for r in rows:
         print(f"{r['product_id']}    {r['fixture']}      {r['render_px_per_tile']}   {r['rotation_deg']:6.1f} "
-              f"{r['wrong_bits_of_63']:4d}   {r['corner_error_px']:8.3f}   {r['average_of_3_wrong_bits']:4d}")
+              f"{str(r['tile_wrong_bits_of_63']):>10}  {r['wrong_bits_of_63']:4d}   {r['corner_error_px']:8.3f}   "
+              f"{r['average_of_3_wrong_bits']:4d}")
     return 0
 
 

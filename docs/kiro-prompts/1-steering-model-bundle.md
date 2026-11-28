@@ -13,7 +13,7 @@ Create a new steering file `.kiro/steering/model-bundle.md`. Use the steering fr
 - `reader_input` is `flattened`: the reader gets one tile flattened to 384 x 384 with the corners in the order top-left, top-right, bottom-right, bottom-left as printed.
 
 **Test data**
-- Fixtures with known answers are in `training/export/demo-fixtures/`: `synthetic/<product_id>/` (clean renders, made now) and `photos/<product_id>/` (real phone photos, added after the paper test). Each product folder has `label.json`, `label.png` and `NN_frame.png`, `NN_patch.png`, `NN.json` per frame. The synthetic set is the acceptance set until the photo set exists; after that both must pass.
+- Fixtures with known answers are in `training/export/demo-fixtures/`: `synthetic/<product_id>/` (clean renders, made now) and `photos/<product_id>/` (real phone photos, added after the paper test). Each product folder has `label.json`, `label.png` and, per frame, `NN_frame.png`, `NN.json` and one flattened patch per whole tile of the label (`NN_patch_r0c0.png`, `NN_patch_r1c0.png`). Both whole tiles are read and their logits averaged. The synthetic set is the acceptance set until the photo set exists; after that both must pass.
 - `training/export/` is git-ignored. It exists only in the main checkout `D:\Coding\ShadowCode`. In another worktree, point the tests at it with the environment variable `TILEMARK_DEMO_FIXTURES` (and `TILEMARK_BUNDLE_SRC` for the bundle) instead of copying files.
 
 **Rules**

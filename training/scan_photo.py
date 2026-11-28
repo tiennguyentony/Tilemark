@@ -3,9 +3,10 @@
     python scan_photo.py --label labels/mug --bundle export/20261126-ba0ab4d photo1.jpg [photo2.jpg ...]
                          [--fixtures OUTDIR]
 
-Finds the four AprilTag 36h11 corners, maps the whole tile nearest the artwork
-centre into the frame, flattens it (geometry.flatten_from_corners, the exact
-function the bundle fixtures were made with) and runs reader.onnx on CPU.
+Finds the four AprilTag 36h11 corners, maps every whole tile of the label into
+the frame, flattens each (geometry.flatten_from_corners, the exact function the
+bundle fixtures were made with) and runs reader.onnx on CPU. A frame's logits
+are the mean of its tiles' logits; several photos are averaged after that.
 
 Coordinates: continuous pixel coordinates, the centre of the pixel in column j,
 row i is (j + 0.5, i + 0.5); the label image is drawn so that label pixel
@@ -71,13 +72,13 @@ def _map(h: np.ndarray, pts: np.ndarray) -> np.ndarray:
 
 
 def tile_corners(layout: Layout, tags: dict[int, np.ndarray]) -> np.ndarray:
-    """(4, 2) frame corners (TL, TR, BR, BL) of the whole tile nearest the artwork centre."""
-    ox, oy = layout.artwork_origin_mm
-    cx, cy = ox + layout.artwork_mm[0] / 2, oy + layout.artwork_mm[1] / 2
+    """(T, 4, 2) frame corners (TL, TR, BR, BL as printed) of every whole tile, in the order of layout.whole_tiles."""
+    h = _homography(layout, tags)
     t = layout.tile_mm
-    _r, _c, x, y = min(layout.whole_tiles, key=lambda tile: (tile[2] + t / 2 - cx) ** 2 + (tile[3] + t / 2 - cy) ** 2)
-    mm = np.array([[x, y], [x + t, y], [x + t, y + t], [x, y + t]], dtype=np.float64)
-    return _map(_homography(layout, tags), mm)
+    return np.stack([
+        _map(h, np.array([[x, y], [x + t, y], [x + t, y + t], [x, y + t]], dtype=np.float64))
+        for _row, _col, x, y in layout.whole_tiles
+    ])
 
 
 def px_per_tile(corners: np.ndarray) -> float:
@@ -141,24 +142,33 @@ def main(argv=None) -> int:
             missing_any = True
             continue
         corners = tile_corners(layout, tags)
-        ppt = px_per_tile(corners)
+        ppt = float(np.mean([px_per_tile(c) for c in corners]))
         print(f"  px per tile {ppt:.1f}")
         if ppt < MIN_PX_PER_TILE:
             print(f"  move closer (trained range {MIN_PX_PER_TILE} to {MAX_PX_PER_TILE} px per tile)")
         elif ppt > MAX_PX_PER_TILE:
             print(f"  move farther (trained range {MIN_PX_PER_TILE} to {MAX_PX_PER_TILE} px per tile)")
-        patch = flatten(frame, corners)
-        logits = read_patch(session, patch)
+        stem = f"{n:02d}"
+        tiles = []
+        for (row, col, _x, _y), quad in zip(layout.whole_tiles, corners):
+            patch = flatten(frame, quad)
+            tile_logits = read_patch(session, patch)
+            tile_read = [int(v > 0) for v in tile_logits]
+            print(f"  tile row {row} col {col}: wrong bits {wrong_bits(tile_read, bits)} of 63")
+            tiles.append({"row": row, "col": col, "corners": quad.tolist(),
+                          "patch": f"{stem}_patch_r{row}c{col}.png",
+                          "logits": [float(v) for v in tile_logits], "bits": tile_read})
+            if a.fixtures:
+                Image.fromarray(np.clip(patch * 255.0 + 0.5, 0, 255).astype(np.uint8)).save(a.fixtures / tiles[-1]["patch"])
+        logits = np.mean([t["logits"] for t in tiles], axis=0)  # the frame's logits: the mean over its tiles
         all_logits.append(logits)
         read = [int(v > 0) for v in logits]
-        print(f"  wrong bits {wrong_bits(read, bits)} of 63")
+        print(f"  {len(tiles)} tile(s) averaged: wrong bits {wrong_bits(read, bits)} of 63")
         if a.fixtures:
-            stem = f"{n:02d}"
             Image.fromarray(frame).save(a.fixtures / f"{stem}_frame.png")
-            Image.fromarray(np.clip(patch * 255.0 + 0.5, 0, 255).astype(np.uint8)).save(a.fixtures / f"{stem}_patch.png")
             (a.fixtures / f"{stem}.json").write_text(json.dumps({
                 "frame": f"{stem}_frame.png", "frame_size": [frame.shape[1], frame.shape[0]],
-                "corners": corners.tolist(), "patch": f"{stem}_patch.png",
+                "tiles": tiles,
                 "logits": [float(v) for v in logits], "bits": read,
                 "expected_bits": bits, "product_id": meta["product_id"],
             }, indent=2), encoding="utf-8")
