@@ -663,3 +663,14 @@ Nothing recorded.
 - The race's own `TileReaderSource` (`web/src/race/tileReader.ts`) and its stand-in are a separate interface; `readerSource.ts` maps only the fields it needs, so no race file changed.
 **Went wrong or had to redo:**
 Nothing recorded.
+
+**Feature:** spec (create-label, task 4.9, overnight run)
+**Output:**
+- `web/src/reader/__tests__/runStats.test.ts` (new, 9 tests): `isMultiThreaded` true for wasm with 2 or 4 threads on an isolated page, false for `webgpu`, for 1 thread and without isolation (also with 4 threads); `defaultNumThreads(false, 8) = 1`, `(true, 8) = 4`, `(true, 2) = 2`; `chooseNumThreads` gives 1 without isolation even with `numThreads` 4, uses the passed value or the default with isolation, and throws RangeError for 0, -1, 1.5, NaN and Infinity; `readWholeTiles` with a fake `runReader` and a fake clock (10, 17, 100, 112.5) gives tile `ms` 7 and 12.5.
+- `web/src/reader/runStats.ts`: new pure `chooseNumThreads(requested, crossOriginIsolated, hardwareConcurrency)` holding task 4.8's thread choice and RangeError check.
+- `web/src/reader/browser.ts`: calls `chooseNumThreads` instead of the inline check; behaviour unchanged, `wasmPaths` line unchanged.
+- `npm test`: 40 files, 352 tests passed. `tsc --noEmit`: no errors.
+**Caught, corrected, or changed my mind about:**
+- `loadTileReader` imports `onnxruntime-web` directly and takes no ORT module, so a fake ORT module could only be injected with `vi.mock`. Decided conservatively (user asleep) to move the inline thread rule into the pure helper `chooseNumThreads` and test that, as the task's fallback allows, rather than mock the module and `fetch`.
+**Went wrong or had to redo:**
+- A first edit of `runStats.ts` added a needless wrapper around `defaultNumThreads`; the file was rewritten before any test ran.

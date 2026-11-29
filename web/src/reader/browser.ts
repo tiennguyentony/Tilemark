@@ -11,7 +11,7 @@ import jsepWasmUrl from 'onnxruntime-web/ort-wasm-simd-threaded.jsep.wasm?url'
 import { parseContract, type ReaderContract } from './contract'
 import { createOnnxRunReader, EXECUTION_PROVIDERS } from './onnx'
 import { createFrameReader } from './pipeline'
-import { defaultNumThreads, isMultiThreaded } from './runStats'
+import { chooseNumThreads, isMultiThreaded } from './runStats'
 import type { ReadFrame, RunReader } from './types'
 
 export type ExecutionProvider = 'webgpu' | 'wasm'
@@ -69,12 +69,7 @@ export async function loadTileReader(baseUrl: string, options: LoadOptions = {})
   ort.env.wasm.wasmPaths = { wasm: new URL(jsepWasmUrl, import.meta.url).href }
   // Num_Threads before the first session; ORT reads it once (Requirement 24.4).
   const isolated = globalThis.crossOriginIsolated === true
-  if (options.numThreads !== undefined && (!Number.isInteger(options.numThreads) || options.numThreads < 1)) {
-    throw new RangeError(`tile reader: numThreads must be a positive integer, got ${options.numThreads}`)
-  }
-  const numThreads = isolated
-    ? (options.numThreads ?? defaultNumThreads(true, globalThis.navigator?.hardwareConcurrency ?? 1))
-    : 1
+  const numThreads = chooseNumThreads(options.numThreads, isolated, globalThis.navigator?.hardwareConcurrency ?? 1)
   ort.env.wasm.numThreads = numThreads
 
   const contract = parseContract(await (await fetchOk(new URL('contract.json', base))).json())

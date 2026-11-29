@@ -23,3 +23,18 @@ export function defaultNumThreads(crossOriginIsolated: boolean, hardwareConcurre
   const cores = Number.isFinite(hardwareConcurrency) && hardwareConcurrency >= 1 ? Math.floor(hardwareConcurrency) : 1
   return Math.min(4, cores)
 }
+
+/**
+ * Num_Threads that loadTileReader sets in ort.env.wasm.numThreads. `requested` is
+ * LoadOptions.numThreads and must be a positive integer when given (RangeError
+ * otherwise). Without cross-origin isolation the result is always 1, even when a
+ * value is requested (Requirement 13.14); with isolation it is `requested`, or
+ * defaultNumThreads(true, hardwareConcurrency) when none is given.
+ */
+export function chooseNumThreads(requested: number | undefined, crossOriginIsolated: boolean, hardwareConcurrency: number): number {
+  if (requested !== undefined && (!Number.isInteger(requested) || requested < 1)) {
+    throw new RangeError(`tile reader: numThreads must be a positive integer, got ${requested}`)
+  }
+  if (crossOriginIsolated !== true) return 1
+  return requested ?? defaultNumThreads(true, hardwareConcurrency)
+}
