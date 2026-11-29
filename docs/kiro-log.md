@@ -695,3 +695,11 @@ Nothing recorded.
 - Decided conservatively (user asleep): `siteRoot()` throws an error naming the meta tag when the page lacks it, instead of guessing a root.
 **Went wrong or had to redo:**
 Nothing recorded.
+**Feature:** spec (create-label, task 6.2, overnight run)
+**Output:**
+- `web/src/ui/benchStats.ts` (new): pure `benchStats(ms)` returns `{ runs, each, median, mean, min, max }`; `each` is a copy of the input in run order; the median of an even count is the mean of the two middle values; an empty list throws. No DOM, no clock.
+- `npm test`: 42 files, 380 tests passed. `npm run build` (tsc + vite build): passed.
+**Caught, corrected, or changed my mind about:**
+- Decided conservatively (user asleep): only the empty list is rejected, as the task states; NaN or negative values are not checked. Tests stay in task 6.3, so none were added here.
+**Went wrong or had to redo:**
+Nothing recorded.
