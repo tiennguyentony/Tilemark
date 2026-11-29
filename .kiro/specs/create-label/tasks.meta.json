@@ -356,6 +356,382 @@
         "chatSessionId": "sess_7de391e7-162a-46d4-8d94-9f805790acfe",
         "timestamp": 1795966017536
       }
+    ],
+    "2. Switch the app to bundle `20261129-0c5d0ac` (one task; stop and report on any failure)": [
+      {
+        "executionId": "42e5e999-1a5b-4d80-b6b2-41c320a06979",
+        "chatSessionId": "sess_7de391e7-162a-46d4-8d94-9f805790acfe",
+        "timestamp": 1795973221864
+      },
+      {
+        "executionId": "42e5e999-1a5b-4d80-b6b2-41c320a06979",
+        "chatSessionId": "sess_7de391e7-162a-46d4-8d94-9f805790acfe",
+        "timestamp": 1795973354141
+      }
+    ],
+    "3.1 Copy the Pre_Made_Labels": [
+      {
+        "executionId": "42e5e999-1a5b-4d80-b6b2-41c320a06979",
+        "chatSessionId": "sess_7de391e7-162a-46d4-8d94-9f805790acfe",
+        "timestamp": 1795973224187
+      }
+    ],
+    "3.2 Write the manifest tests": [
+      {
+        "executionId": "42e5e999-1a5b-4d80-b6b2-41c320a06979",
+        "chatSessionId": "sess_7de391e7-162a-46d4-8d94-9f805790acfe",
+        "timestamp": 1795973226082
+      }
+    ],
+    "4.1 Read the optional `embedding` block in `parseContract`": [
+      {
+        "executionId": "42e5e999-1a5b-4d80-b6b2-41c320a06979",
+        "chatSessionId": "sess_7de391e7-162a-46d4-8d94-9f805790acfe",
+        "timestamp": 1795973228046
+      }
+    ],
+    "4.3 Implement `web/src/reader/labelImage.ts`": [
+      {
+        "executionId": "42e5e999-1a5b-4d80-b6b2-41c320a06979",
+        "chatSessionId": "sess_7de391e7-162a-46d4-8d94-9f805790acfe",
+        "timestamp": 1795973230002
+      }
+    ],
+    "4.8 Add Run_Stats to the loader": [
+      {
+        "executionId": "42e5e999-1a5b-4d80-b6b2-41c320a06979",
+        "chatSessionId": "sess_7de391e7-162a-46d4-8d94-9f805790acfe",
+        "timestamp": 1795973231512
+      }
+    ],
+    "5. Write the Pre_Made_Label_Test (stop and report on failure)": [
+      {
+        "executionId": "42e5e999-1a5b-4d80-b6b2-41c320a06979",
+        "chatSessionId": "sess_7de391e7-162a-46d4-8d94-9f805790acfe",
+        "timestamp": 1795973232972
+      }
+    ],
+    "6.1 Add `web/src/ui/siteRoot.ts`, the site-root meta tag and the two-host URL test": [
+      {
+        "executionId": "42e5e999-1a5b-4d80-b6b2-41c320a06979",
+        "chatSessionId": "sess_7de391e7-162a-46d4-8d94-9f805790acfe",
+        "timestamp": 1795973234395
+      }
+    ],
+    "6.2 Implement the benchmark statistics function": [
+      {
+        "executionId": "42e5e999-1a5b-4d80-b6b2-41c320a06979",
+        "chatSessionId": "sess_7de391e7-162a-46d4-8d94-9f805790acfe",
+        "timestamp": 1795973236048
+      }
+    ],
+    "6.4 Add the \"Reader benchmark\" section": [
+      {
+        "executionId": "42e5e999-1a5b-4d80-b6b2-41c320a06979",
+        "chatSessionId": "sess_7de391e7-162a-46d4-8d94-9f805790acfe",
+        "timestamp": 1795973237732
+      }
+    ],
+    "7. Checkpoint: Delivery_Group 1": [
+      {
+        "executionId": "42e5e999-1a5b-4d80-b6b2-41c320a06979",
+        "chatSessionId": "sess_7de391e7-162a-46d4-8d94-9f805790acfe",
+        "timestamp": 1795973239836
+      }
+    ],
+    "8.1 Add `vercel.json` at the repository root": [
+      {
+        "executionId": "42e5e999-1a5b-4d80-b6b2-41c320a06979",
+        "chatSessionId": "sess_7de391e7-162a-46d4-8d94-9f805790acfe",
+        "timestamp": 1795973242065
+      }
+    ],
+    "8.2 Add the CI workflow next to the GitHub Pages workflow": [
+      {
+        "executionId": "42e5e999-1a5b-4d80-b6b2-41c320a06979",
+        "chatSessionId": "sess_7de391e7-162a-46d4-8d94-9f805790acfe",
+        "timestamp": 1795973243994
+      }
+    ],
+    "8.3 Write the hosting test": [
+      {
+        "executionId": "42e5e999-1a5b-4d80-b6b2-41c320a06979",
+        "chatSessionId": "sess_7de391e7-162a-46d4-8d94-9f805790acfe",
+        "timestamp": 1795973245873
+      }
+    ],
+    "8.4 Write the README hosting section": [
+      {
+        "executionId": "42e5e999-1a5b-4d80-b6b2-41c320a06979",
+        "chatSessionId": "sess_7de391e7-162a-46d4-8d94-9f805790acfe",
+        "timestamp": 1795973248338
+      }
+    ],
+    "9. Checkpoint: Delivery_Group 2": [
+      {
+        "executionId": "42e5e999-1a5b-4d80-b6b2-41c320a06979",
+        "chatSessionId": "sess_7de391e7-162a-46d4-8d94-9f805790acfe",
+        "timestamp": 1795973250178
+      }
+    ],
+    "10.1 Copy the Server_Model_Copy through Git LFS": [
+      {
+        "executionId": "42e5e999-1a5b-4d80-b6b2-41c320a06979",
+        "chatSessionId": "sess_7de391e7-162a-46d4-8d94-9f805790acfe",
+        "timestamp": 1795973251826
+      }
+    ],
+    "10.2 Copy the Samples": [
+      {
+        "executionId": "42e5e999-1a5b-4d80-b6b2-41c320a06979",
+        "chatSessionId": "sess_7de391e7-162a-46d4-8d94-9f805790acfe",
+        "timestamp": 1795973253685
+      }
+    ],
+    "10.3 Implement `config.py`, `contract.py` and `model_check.py` in `server/app/`": [
+      {
+        "executionId": "42e5e999-1a5b-4d80-b6b2-41c320a06979",
+        "chatSessionId": "sess_7de391e7-162a-46d4-8d94-9f805790acfe",
+        "timestamp": 1795973255490
+      }
+    ],
+    "10.4 Write the copy byte-identity tests": [
+      {
+        "executionId": "42e5e999-1a5b-4d80-b6b2-41c320a06979",
+        "chatSessionId": "sess_7de391e7-162a-46d4-8d94-9f805790acfe",
+        "timestamp": 1795973257446
+      }
+    ],
+    "11.1 Implement `server/app/pipeline.py`": [
+      {
+        "executionId": "42e5e999-1a5b-4d80-b6b2-41c320a06979",
+        "chatSessionId": "sess_7de391e7-162a-46d4-8d94-9f805790acfe",
+        "timestamp": 1795973259081
+      }
+    ],
+    "12.1 Implement `server/app/layout.py`": [
+      {
+        "executionId": "42e5e999-1a5b-4d80-b6b2-41c320a06979",
+        "chatSessionId": "sess_7de391e7-162a-46d4-8d94-9f805790acfe",
+        "timestamp": 1795973260926
+      }
+    ],
+    "12.3 Implement `server/app/png.py`": [
+      {
+        "executionId": "42e5e999-1a5b-4d80-b6b2-41c320a06979",
+        "chatSessionId": "sess_7de391e7-162a-46d4-8d94-9f805790acfe",
+        "timestamp": 1795973262680
+      }
+    ],
+    "12.5 Implement `server/app/embedder.py`": [
+      {
+        "executionId": "42e5e999-1a5b-4d80-b6b2-41c320a06979",
+        "chatSessionId": "sess_7de391e7-162a-46d4-8d94-9f805790acfe",
+        "timestamp": 1795973265369
+      }
+    ],
+    "12.6 Implement `server/app/samples.py`": [
+      {
+        "executionId": "42e5e999-1a5b-4d80-b6b2-41c320a06979",
+        "chatSessionId": "sess_7de391e7-162a-46d4-8d94-9f805790acfe",
+        "timestamp": 1795973267167
+      }
+    ],
+    "12.7 Write the Sample listing test": [
+      {
+        "executionId": "42e5e999-1a5b-4d80-b6b2-41c320a06979",
+        "chatSessionId": "sess_7de391e7-162a-46d4-8d94-9f805790acfe",
+        "timestamp": 1795973269099
+      }
+    ],
+    "13.1 Implement `server/app/request.py`": [
+      {
+        "executionId": "42e5e999-1a5b-4d80-b6b2-41c320a06979",
+        "chatSessionId": "sess_7de391e7-162a-46d4-8d94-9f805790acfe",
+        "timestamp": 1795973271044
+      }
+    ],
+    "13.4 Implement `server/app/main.py`": [
+      {
+        "executionId": "42e5e999-1a5b-4d80-b6b2-41c320a06979",
+        "chatSessionId": "sess_7de391e7-162a-46d4-8d94-9f805790acfe",
+        "timestamp": 1795973272806
+      }
+    ],
+    "14. Write the Server_Fixture_Tests": [
+      {
+        "executionId": "42e5e999-1a5b-4d80-b6b2-41c320a06979",
+        "chatSessionId": "sess_7de391e7-162a-46d4-8d94-9f805790acfe",
+        "timestamp": 1795973274568
+      }
+    ],
+    "15.1 Write the Dockerfile and ignore files": [
+      {
+        "executionId": "42e5e999-1a5b-4d80-b6b2-41c320a06979",
+        "chatSessionId": "sess_7de391e7-162a-46d4-8d94-9f805790acfe",
+        "timestamp": 1795973276658
+      }
+    ],
+    "15.2 Write the README server sections and Deploy_Commands": [
+      {
+        "executionId": "42e5e999-1a5b-4d80-b6b2-41c320a06979",
+        "chatSessionId": "sess_7de391e7-162a-46d4-8d94-9f805790acfe",
+        "timestamp": 1795973278601
+      }
+    ],
+    "16. Checkpoint: Delivery_Group 3": [
+      {
+        "executionId": "42e5e999-1a5b-4d80-b6b2-41c320a06979",
+        "chatSessionId": "sess_7de391e7-162a-46d4-8d94-9f805790acfe",
+        "timestamp": 1795973280397
+      }
+    ],
+    "17.1 Implement `web/src/ui/create/config.ts`": [
+      {
+        "executionId": "42e5e999-1a5b-4d80-b6b2-41c320a06979",
+        "chatSessionId": "sess_7de391e7-162a-46d4-8d94-9f805790acfe",
+        "timestamp": 1795973282167
+      }
+    ],
+    "17.2 Implement `productId.ts` and `productName.ts` in `web/src/ui/create/`": [
+      {
+        "executionId": "42e5e999-1a5b-4d80-b6b2-41c320a06979",
+        "chatSessionId": "sess_7de391e7-162a-46d4-8d94-9f805790acfe",
+        "timestamp": 1795973284464
+      }
+    ],
+    "18.1 Implement `web/src/fragment.ts`": [
+      {
+        "executionId": "42e5e999-1a5b-4d80-b6b2-41c320a06979",
+        "chatSessionId": "sess_7de391e7-162a-46d4-8d94-9f805790acfe",
+        "timestamp": 1795973286349
+      }
+    ],
+    "18.5 Implement `web/src/sessionProducts.ts`": [
+      {
+        "executionId": "42e5e999-1a5b-4d80-b6b2-41c320a06979",
+        "chatSessionId": "sess_7de391e7-162a-46d4-8d94-9f805790acfe",
+        "timestamp": 1795973288418
+      }
+    ],
+    "18.7 Confirm size with the user before starting if not small (Decision 22)": [
+      {
+        "executionId": "42e5e999-1a5b-4d80-b6b2-41c320a06979",
+        "chatSessionId": "sess_7de391e7-162a-46d4-8d94-9f805790acfe",
+        "timestamp": 1795973289786
+      }
+    ],
+    "18.8 Implement `web/src/ui/scanStatus.ts`": [
+      {
+        "executionId": "42e5e999-1a5b-4d80-b6b2-41c320a06979",
+        "chatSessionId": "sess_7de391e7-162a-46d4-8d94-9f805790acfe",
+        "timestamp": 1795973291108
+      }
+    ],
+    "18.9 Build the Scan_Page entry and `web/src/ui/scan.ts`": [
+      {
+        "executionId": "42e5e999-1a5b-4d80-b6b2-41c320a06979",
+        "chatSessionId": "sess_7de391e7-162a-46d4-8d94-9f805790acfe",
+        "timestamp": 1795973292456
+      }
+    ],
+    "19.1 Implement `web/src/ui/create/selfCheck.ts`": [
+      {
+        "executionId": "42e5e999-1a5b-4d80-b6b2-41c320a06979",
+        "chatSessionId": "sess_7de391e7-162a-46d4-8d94-9f805790acfe",
+        "timestamp": 1795973293787
+      }
+    ],
+    "19.2 Implement `web/src/ui/create/labelClient.ts`": [
+      {
+        "executionId": "42e5e999-1a5b-4d80-b6b2-41c320a06979",
+        "chatSessionId": "sess_7de391e7-162a-46d4-8d94-9f805790acfe",
+        "timestamp": 1795973295381
+      }
+    ],
+    "19.3 Implement `web/src/ui/create/createFlow.ts` and `healthGate.ts`": [
+      {
+        "executionId": "42e5e999-1a5b-4d80-b6b2-41c320a06979",
+        "chatSessionId": "sess_7de391e7-162a-46d4-8d94-9f805790acfe",
+        "timestamp": 1795973297435
+      }
+    ],
+    "19.5 Write the unit test for label-request timeouts and fallback (Decision 4)": [
+      {
+        "executionId": "42e5e999-1a5b-4d80-b6b2-41c320a06979",
+        "chatSessionId": "sess_7de391e7-162a-46d4-8d94-9f805790acfe",
+        "timestamp": 1795973299309
+      }
+    ],
+    "20.1 Copy the sample previews and write their test": [
+      {
+        "executionId": "42e5e999-1a5b-4d80-b6b2-41c320a06979",
+        "chatSessionId": "sess_7de391e7-162a-46d4-8d94-9f805790acfe",
+        "timestamp": 1795973301484
+      }
+    ],
+    "20.2 Implement `premade.ts` and `decodePng.ts` in `web/src/ui/create/`": [
+      {
+        "executionId": "42e5e999-1a5b-4d80-b6b2-41c320a06979",
+        "chatSessionId": "sess_7de391e7-162a-46d4-8d94-9f805790acfe",
+        "timestamp": 1795973303258
+      }
+    ],
+    "20.3 Implement the create page entry and screen": [
+      {
+        "executionId": "42e5e999-1a5b-4d80-b6b2-41c320a06979",
+        "chatSessionId": "sess_7de391e7-162a-46d4-8d94-9f805790acfe",
+        "timestamp": 1795973305564
+      }
+    ],
+    "21.1 Implement `qr.ts` and `resultView.ts` in `web/src/ui/create/`": [
+      {
+        "executionId": "42e5e999-1a5b-4d80-b6b2-41c320a06979",
+        "chatSessionId": "sess_7de391e7-162a-46d4-8d94-9f805790acfe",
+        "timestamp": 1795973307342
+      }
+    ],
+    "22. Make sure the Scanner_URL keeps its Fragment (Decisions 5, 22)": [
+      {
+        "executionId": "42e5e999-1a5b-4d80-b6b2-41c320a06979",
+        "chatSessionId": "sess_7de391e7-162a-46d4-8d94-9f805790acfe",
+        "timestamp": 1795973309265
+      }
+    ],
+    "23.1 Write the module isolation test": [
+      {
+        "executionId": "42e5e999-1a5b-4d80-b6b2-41c320a06979",
+        "chatSessionId": "sess_7de391e7-162a-46d4-8d94-9f805790acfe",
+        "timestamp": 1795973310968
+      }
+    ],
+    "23.2 Complete the README web sections": [
+      {
+        "executionId": "42e5e999-1a5b-4d80-b6b2-41c320a06979",
+        "chatSessionId": "sess_7de391e7-162a-46d4-8d94-9f805790acfe",
+        "timestamp": 1795973312908
+      }
+    ],
+    "24. Checkpoint: Delivery_Group 4": [
+      {
+        "executionId": "42e5e999-1a5b-4d80-b6b2-41c320a06979",
+        "chatSessionId": "sess_7de391e7-162a-46d4-8d94-9f805790acfe",
+        "timestamp": 1795973315469
+      }
+    ],
+    "28. Checkpoint: Delivery_Group 5 (only if the user chose to do group 5)": [
+      {
+        "executionId": "42e5e999-1a5b-4d80-b6b2-41c320a06979",
+        "chatSessionId": "sess_7de391e7-162a-46d4-8d94-9f805790acfe",
+        "timestamp": 1795973317329
+      }
+    ],
+    "30. Checkpoint: measured timings (only after task 29 ran)": [
+      {
+        "executionId": "42e5e999-1a5b-4d80-b6b2-41c320a06979",
+        "chatSessionId": "sess_7de391e7-162a-46d4-8d94-9f805790acfe",
+        "timestamp": 1795973319009
+      }
     ]
   }
 }
