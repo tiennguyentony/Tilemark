@@ -604,3 +604,13 @@ Nothing recorded.
 
 **Went wrong or had to redo:**
 Nothing recorded.
+**Feature:** spec (create-label, task 4.3, overnight run)
+**Output:**
+- `web/src/reader/labelImage.ts` (pure): `wholeTilePixels`, `wholeTileOrigins`, `cropTile`, `readWholeTiles` with `TileRead` and `LabelRead`. Reuses `imageToInput` (`flatten.ts`), `meanOf` and `logitsToBits` (`logitWindow.ts`), `LABEL_LAYOUT` (`layout.ts`) and `decodeMessage`; imports only reader files and `../codec/message`.
+- `web/src/reader/__tests__/reader.isolation.test.ts`: `labelImage.ts` added to the expected-file list.
+- `web/src/reader/__tests__/labelImage.test.ts` (`npm test`, 5 tests): origins (169, 169) and (169, 553); `wholeTileOrigins` on the Label_Layout artwork rectangle (169, 169, 538, 806) gives the same two; `cropTile` pixel positions and out-of-label throws; `readWholeTiles` with a stand-in `runReader` runs once per tile on the right square, times each with `now`, decodes per tile and the mean; a contract without `embedding` (20261126-ba0ab4d) is rejected naming `embedding`.
+- `npm test`: 36 files, 337 tests passed. `npm run build`: passed.
+**Caught, corrected, or changed my mind about:**
+- Questions decided conservatively (user asleep): `cropTile` also rejects non-integer x, y, size and size < 1 (RangeError), since a square of fractional pixels is undefined; `readWholeTiles` throws for a layout with no Whole_Tiles, because `meanOf` of an empty list is undefined. The `embedding` error is an `Error` naming the bundle and `embedding.px_per_mm`.
+**Went wrong or had to redo:**
+Nothing recorded.
