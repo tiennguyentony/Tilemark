@@ -749,3 +749,12 @@ Nothing recorded.
 - Decided: no Vercel CLI or dashboard step was run (Decision 17, no credentials). The headers and the trailing-slash redirect are not checked on a live Vercel deploy; Tony checks them after linking the repository.
 **Went wrong or had to redo:**
 - The first run chained `npm ci` and `npm run build` in one PowerShell line; PowerShell turned npm's `allow-scripts` warning on stderr (protobufjs postinstall) into a NativeCommandError and the output was cut. Re-ran each command through `cmd /c` with output in a log file; both passed.
+**Feature:** spec (create-label, task 8.2, overnight run)
+**Output:**
+- `.github/workflows/ci-web.yml` (new): on `push` and `pull_request`; `permissions: contents: read`; one job on `ubuntu-latest` with `working-directory: web`: `actions/checkout@v7` (no `lfs`), `actions/setup-node@v7` (Node 22, `cache: npm`, `cache-dependency-path: web/package-lock.json`), then `npm ci`, `npm test`, `npm run build`. No Pages permissions, no deploy step. Action versions match `deploy-web.yml`.
+- Checks: parsed with PyYAML `safe_load` (no YAML parser in `web/node_modules`): 1 job, 5 steps, keys as above. `git diff -- .github/workflows/deploy-web.yml`: empty (Decision 21).
+**Caught, corrected, or changed my mind about:**
+- PyYAML reads the `on` key as boolean `true` (YAML 1.1); GitHub Actions reads it as `on`, as in `deploy-web.yml`, so the key was left unquoted.
+- The workflow has not run on GitHub; it runs on the next push, which Tony does.
+**Went wrong or had to redo:**
+Nothing recorded.
