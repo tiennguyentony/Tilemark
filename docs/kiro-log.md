@@ -518,3 +518,26 @@ Nothing recorded.
 - Commit `0a41b3d` stored `contract.json` with LF (user `core.autocrlf=input`): blob 24,497 bytes, SHA-256 `6f69a6bf…5e78`, instead of the bundle's 25,121 bytes, SHA-256 `4f4bf9a6…35a5`. A clone would not have been byte-identical.
 **Went wrong or had to redo:**
 - `contract.json` commit redone in a follow-up commit.
+
+**Feature:** spec (create-label, revision to reuse master's code)
+**Output:**
+- `.kiro/specs/create-label/requirements.md`, `design.md` and `tasks.md` revised; not committed yet, waiting for review. Format check: no issues in all three.
+- Order now: bundle switch (task 2), group 1 reader additions and benchmark, group 2 Vercel hosting (replaces GitHub Pages), group 3 Label_Server, group 4 create screen, group 5 uploads (optional), then the user-gated timings task.
+- Planned repo fixes in the tasks: `server/models/** -text` and `training/export/** -text` in `.gitattributes`; `copy-bundle.mjs` limited to `contract.json`, `reader.onnx` and `fixtures/`.
+**Caught, corrected, or changed my mind about:**
+- The first plan duplicated master's reader (`web/src/reader`: `parseContract`, `imageToInput`, `createOnnxRunReader`, `meanOf`, `logitsToBits`, `loadTileReader`). The revision reuses them and adds only Run_Stats, a whole-tile label read, the pre-made label test and the benchmark.
+- Nothing under `training/export/` is tracked or ever was, so no blob there has changed line endings and no renormalise is needed.
+- No standalone scanner route exists; SCANNER_PATH is `race/`. The race catalog stays 1001 to 1003; a created label shows on a "Read" line.
+- Hosting changed from GitHub Pages to Vercel at the user's request, which reverses the earlier GitHub Pages decision.
+**Went wrong or had to redo:**
+- Group 1 stopped after task 1.1, because the spec had been written against `training/demo-pipeline` without master's reader code.
+- Task 1.1's first commit stored `contract.json` with LF endings; fixed in `0962cdf` with `web/public/models/** -text`.
+**Feature:** spec (create-label, approval changes) and chat
+**Output:**
+- `.kiro/specs/create-label/requirements.md`, `design.md`, `tasks.md`: decisions 21 to 23. `deploy-web.yml` and the GitHub Pages deploy stay until the user confirms the Vercel site. `ci-web.yml` is added in the Vercel group. One build serves both hosts. Pages removal is user-gated task 31. The QR link points to a new standalone scan page (`web/scan/`, estimated small), and the race page stays untouched. R-items approved except R6 (changed) and R7 (replaced).
+- `.kiro/specs/create-label/tasks.meta.json` committed with the spec.
+- Deleted the stray root `tasks.md` (content: one temp path from task 0's carry-over).
+**Caught, corrected, or changed my mind about:**
+- The race page's camera code lives inside `web/src/ui/race.ts` and can't be imported without running the race page, so the scan page keeps its own copy of about 45 lines.
+**Went wrong or had to redo:**
+- Task 0 left a stray root `tasks.md`; deleted.

@@ -2,34 +2,46 @@
 
 ## Introduction
 
-Create-label lets a visitor of the Tilemark site make a marked label of their own and scan it. The visitor picks a sample artwork (or, once the optional Delivery_Group 4 ships, uploads an artwork marked experimental), types a product name and presses Create. The browser picks a random Product_ID, builds the 64-bit Message with the existing Message_Codec (`encodeMessage` in `/web/src/codec/message.ts`), and sends the artwork choice and the 64 bits to the Label_Server. The Label_Server runs `embedder.onnx` once per Artwork_Square with the same 64 bits, places the marked artwork on a white label with four corner markers, and returns the label as a PNG. The browser then reads every Whole_Tile of the returned label with the Reader_Core and shows the label only if enough Whole_Tiles decode to the Product_ID just embedded.
+Create-label lets a visitor of the Tilemark site make a marked label of their own and scan it. The visitor picks a sample artwork (or, once the optional Delivery_Group 5 ships, uploads an artwork marked experimental), types a product name and presses Create. The browser picks a random Product_ID, builds the 64-bit Message with the existing Message_Codec (`encodeMessage` in `/web/src/codec/message.ts`), and sends the artwork choice and the 64 bits to the Label_Server. The Label_Server runs `embedder.onnx` once per Artwork_Square with the same 64 bits, places the marked artwork on a white label with four corner markers, and returns the label as a PNG. The browser then reads every Whole_Tile of the returned label with the Reader_Core and shows the label only if enough Whole_Tiles decode to the Product_ID just embedded.
 
-The feature has three parts:
+The feature has these parts:
 
+- **Bundle switch**: the app (race page and reader) moves from bundle `20261126-ba0ab4d` to the Model_Bundle `20261129-0c5d0ac` before anything else (Requirement 26). The two bundles carry the same `reader.onnx` byte for byte.
 - **Label_Server** (`/server`, Python, ONNX Runtime, no PyTorch): one label endpoint, one health endpoint, fixture tests against the Model_Bundle, a container image with the model inside, and deploy commands for Google Cloud Run that the user runs.
-- **Reader_Core** (`/web/src/reader`): the shared in-browser reader. It loads `reader.onnx` and `contract.json` from the Web_Model_Copy, turns a 384 × 384 RGBA tile into reader input (`imageToInput` in `/docs/model-contract.md`), runs the reader, averages logits across tiles, sets bit i to 1 when the averaged logit i is greater than 0, decodes with `decodeMessage`, and reports Run_Stats (time taken, execution provider used, and whether WASM ran multi-threaded). The tile-reader spec (prompt in `/docs/kiro-prompts/4-spec-tile-reader.md`) later adds tag detection and the flatten step from camera frames on top of the Reader_Core. Those two steps are out of scope here.
-- **Create_Screen** and **Result_View** (`/web/src/ui`): the screens, the self-check, the PNG download, the full-screen view, the QR code, and the fallback to Pre_Made_Labels when the Label_Server is asleep or unreachable.
+- **Reader_Core** (`/web/src/reader`): the tile reader that master already has (spec `tile-reader`): `parseContract`, `imageToInput`, `createOnnxRunReader`, `loadTileReader`, `meanOf`, `logitsToBits`, `LABEL_LAYOUT`, tag detection and the flatten step. This spec reuses it and adds only what is missing: the optional `embedding` block of the Contract, reading the Whole_Tiles of a label image directly at TILE_PX (`labelImage.ts`), and Run_Stats (time per run, execution provider used, and whether WASM ran multi-threaded).
+- **Vercel hosting**: the Web_App is also hosted on Vercel with the COOP and COEP headers that cross-origin isolation needs, so ONNX Runtime Web's WASM can run multi-threaded (Requirement 24). GitHub Pages stays live, from the same build, until the user confirms the Vercel site on their phone (decision 21).
+- **Create_Screen** and **Result_View** (`/web/src/ui/create`): the screens, the self-check, the PNG download, the full-screen view, the QR code, and the fallback to Pre_Made_Labels when the Label_Server is asleep or unreachable. The QR code opens the Scanner_Page, a small standalone scan page whose Scanner also accepts the new Product_ID (Requirement 19). The race page stays unchanged.
 
 All numbers about the model come from the Model_Bundle `20261129-0c5d0ac` (`contract_version` 3). The Message stays 64 bits and the tile stays 384 px (boundaries steering); code reads both values as `MESSAGE_BITS` and `TILE_PX` from `contract.json`.
 
+Criteria that master's code already meets are kept with their numbers and marked "Satisfied by existing code: <file>", so that numbering stays stable.
+
 Why "every tile" means every Whole_Tile: the Label_Layout holds a 70 × 105 mm artwork, which is 538 × 806 px at 7.68 px per mm. That artwork holds 1 column and 2 rows of complete 384 px squares (`whole_tiles` in the bundle's `label.json`: row 0 and row 1 of column 0). The other 4 Artwork_Squares are marked but cover less than one tile period of the artwork, so the reader cannot be given a full 384 × 384 patch from them without the flatten step. The self-check therefore reads the 2 Whole_Tiles.
 
-Hosting: the Web_App stays on GitHub Pages at the Site_Origin. GitHub Pages cannot send the COOP and COEP headers that cross-origin isolation needs, so `SharedArrayBuffer` is unavailable there and ONNX Runtime Web's WASM runs single-threaded (Requirement 24). This spec adds no coi-serviceworker. The Measure_Page gets a Reader_Benchmark, and the scanner spec decides the hosting from its numbers (Requirement 24.5, 24.6).
+Hosting: the Web_App is hosted on Vercel at the Site_Origin. GitHub Pages (`https://tiennguyentony.github.io/ShadowCode/`) keeps serving the same build until the user confirms the Vercel site and asks for its removal (decision 21). Vercel sends `Cross-Origin-Opener-Policy: same-origin` and `Cross-Origin-Embedder-Policy: require-corp`, so the pages are cross-origin isolated and ONNX Runtime Web's WASM can use up to 4 threads (Requirement 24). The Measure_Page gets a Reader_Benchmark that shows the result on the real host.
 
-Decisions approved 2026-11-29: the user approved the design with 8 decisions, listed at the top of `tasks.md`. This document was updated on 2026-11-29 to agree with them: Self_Check_Threshold 2 (16.5), Max_Concurrency 4 with a 120 s request timeout (12.7, 12.8), Upload_Decode_Slots 1 (3.8), Wake_Timeout and Label_Time placeholders and the Label_Request_Timeout (20.2, 20.3, 20.9, 20.11 to 20.13), the Scanner_Path (17.7, 17.8), seeded server property tests (23.10), six Samples and the Sample_ID rule (2.6, 5.1, 5.6 to 5.8), and the Reader_Benchmark (24.5, 24.6).
+Decisions approved 2026-11-29 (first round, decisions 1 to 10 in `tasks.md`): Self_Check_Threshold 2 (16.5), Max_Concurrency 4 with a 120 s request timeout (12.7, 12.8), Upload_Decode_Slots 1 (3.8), Wake_Timeout and Label_Time placeholders and the Label_Request_Timeout (20.2, 20.3, 20.9, 20.11 to 20.13), the Scanner_Path (17.7, 17.8), seeded server property tests (23.10), six Samples and the Sample_ID rule (2.6, 5.1, 5.6 to 5.8), and the Reader_Benchmark (24.5).
 
-Out of scope: tag detection, the flatten step, the scanner screen beyond the Fragment_Codec and the Session_Catalog function (Requirement 19), artwork layouts other than the fixed Label_Layout, user accounts, storing labels, and any change to `/training`.
+Second round, 2026-11-29 (decisions 11 to 20 in `tasks.md`): reuse master's reader, scanner, race and measure code (Requirements 1, 13, 19, 24.5); master's fixture-test convention (1.2, 1.10, 13.8); the bundle switch first (Requirement 26); the QR link to the race route (17.7; superseded by decision 22); the Fragment extends the existing scanner catalog (Requirement 19); Vercel replaces GitHub Pages (Requirement 24, 21.3, 22.1, 22.6; amended by decision 21); line-ending protection for committed bundle copies (Requirement 1.12).
+
+Third round, 2026-11-29 (decisions 21 to 23 in `tasks.md`): GitHub Pages and `deploy-web.yml` stay until the user confirms the Vercel site, one build serves both hosts, the CI_Workflow is added next to the Pages workflow, and `ALLOWED_ORIGINS` lists both origins (Requirements 11.4, 12.9, 21.3, 22.1, 22.6, 24.6, 24.7, 24.8, 24.11, 24.12); a standalone Scanner_Page at `scan/` replaces the race "Read" line, and the race page stays unchanged (Requirements 17.7, 19.1, 19.7 to 19.9, 21.2); the remaining second-round choices R1 to R14 are approved except R6 (changed) and R7 (replaced).
+
+Out of scope: changes to tag detection or the flatten step, changes to the race rules (timers, totals, the three race products), any change to the race page (`web/race/`, `web/src/ui/race.ts`, `web/src/race/`) other than the Bundle_Switch's bundle ID, artwork layouts other than the fixed Label_Layout, user accounts, storing labels, and any change to `/training`.
 
 ## Delivery order
 
-The tasks follow four Delivery_Groups in this order. Each Delivery_Group SHALL leave the Web_App building, all tests passing and the site working before the next Delivery_Group starts (Requirement 23.9). Requirements 22 (README) and 23 (project rules) apply to every Delivery_Group; each Delivery_Group adds its own part of the README.
+The Bundle_Switch (Requirement 26) runs first, as one task. Then the tasks follow five Delivery_Groups in this order (the place of Delivery_Group 2 is marked for approval in `tasks.md`). Each Delivery_Group SHALL leave the Web_App building, all tests passing and the site working before the next Delivery_Group starts (Requirement 23.9). Requirements 22 (README) and 23 (project rules) apply to every Delivery_Group; each Delivery_Group adds its own part of the README.
 
-1. **Reader_Core and its fixture tests:** Requirement 1.2, 1.3, 1.6, 1.7 (Reader_Core side), 1.9, 1.10; Requirement 13; Requirement 21.1; Requirement 24; Requirement 25 (Pre_Made_Label copies and decode test).
-2. **Label_Server with Samples only (no uploads):** Requirement 1.1, 1.4 to 1.8 (Label_Server side), 1.11; Requirement 2 except 2.10; Requirement 4.6 and 4.7 (Sample size checks); Requirement 5.1 to 5.3, 5.6 and 5.7; Requirements 6 to 12; Requirement 23.10.
-3. **Create_Screen, Self_Check, Result_View, Fragment and fallback:** Requirement 5.4, 5.5 and 5.8; Requirement 14; Requirement 15 except 15.5 and 15.9; Requirements 16 to 20; Requirement 21.2 and 21.3.
-4. **Uploads (optional; the user may skip this Delivery_Group):** Requirement 2.10; Requirement 3; Requirement 4.1 to 4.5; Requirement 15.5 and 15.9. Without Delivery_Group 4 the Label_Server accepts only Sample_IDs and the Create_Screen shows only the Samples.
+0. **Bundle_Switch:** Requirement 26; Requirement 1.2, 1.3, 1.9 and 1.10 on the app's bundle; Requirement 13.8.
+1. **Reader additions, Pre_Made_Labels and benchmark:** Requirement 1.6 and 1.7 (Reader_Core side); Requirement 13.5, 13.12 to 13.14; Requirement 21.1; Requirement 24.4 and 24.5; Requirement 25.
+2. **Vercel hosting next to GitHub Pages:** Requirement 24 except 24.4, 24.5 and 24.11 (24.12 is first tested in Delivery_Group 1); Requirement 22.1 (site URLs) and 22.6.
+3. **Label_Server with Samples only (no uploads):** Requirement 1.1, 1.4 to 1.8 (Label_Server side), 1.11, 1.12; Requirement 2 except 2.10; Requirement 4.6 and 4.7 (Sample size checks); Requirement 5.1 to 5.3, 5.6 and 5.7; Requirements 6 to 12; Requirement 23.10.
+4. **Create_Screen, Self_Check, Result_View, Fragment, Scanner_Page and fallback:** Requirement 5.4, 5.5 and 5.8; Requirement 14; Requirement 15 except 15.5 and 15.9; Requirements 16 to 20; Requirement 21.2 and 21.3.
+5. **Uploads (optional; the user may skip this Delivery_Group):** Requirement 2.10; Requirement 3; Requirement 4.1 to 4.5; Requirement 15.5 and 15.9. Without Delivery_Group 5 the Label_Server accepts only Sample_IDs and the Create_Screen shows only the Samples.
 
-Delivery_Groups 1 to 3 depend on no criterion of Delivery_Group 4.
+Delivery_Groups 1 to 4 depend on no criterion of Delivery_Group 5.
+
+After these groups and independent of them, two user-gated steps run only when the user asks: setting Wake_Timeout from the measured Cold_Start_Time (Requirement 20.10) and the Pages_Removal (Requirement 24.11).
 
 ## Glossary
 
@@ -45,7 +57,7 @@ Delivery_Groups 1 to 3 depend on no criterion of Delivery_Group 4.
 - **Pre_Made_IDs**: The Product_IDs 1001, 1002 and 1003, used by the Pre_Made_Labels.
 - **Model_Bundle**: The folder `/training/export/20261129-0c5d0ac/`, written by the training tool. Its files are never edited.
 - **Server_Model_Copy**: The byte-identical copy of the Model_Bundle in `/server/models/<bundle_id>/`.
-- **Web_Model_Copy**: The folder `/web/public/models/<bundle_id>/` holding byte-identical copies of the Model_Bundle files the browser needs: `reader.onnx`, `contract.json` and the `fixtures/` folder.
+- **Web_Model_Copy**: The folder `/web/public/models/<bundle_id>/` holding byte-identical copies of the Model_Bundle files the browser and the web tests need: `reader.onnx` and `contract.json` (committed), and the `fixtures/` folder (copied locally by `npm run copy-bundle`, git-ignored, never committed and never deployed, as master's root `.gitignore` states).
 - **Bundle_ID**: The `bundle_id` value in `contract.json` (currently `20261129-0c5d0ac`).
 - **Embedder**: The model file `embedder.onnx` of the Model_Bundle: inputs `tile` [1, 3, 384, 384] and `bits` [1, 64], output `marked` [1, 3, 384, 384], all float32 in [0, 1].
 - **Reader**: The model file `reader.onnx` of the Model_Bundle: input `image` [1, 3, 384, 384], output `logits` [1, 64].
@@ -74,29 +86,38 @@ Delivery_Groups 1 to 3 depend on no criterion of Delivery_Group 4.
 - **Whole_Label_Fixture**: The Model_Bundle folder `embedder_fixtures/whole_label/` (`artwork.png`, `label.png`, `label.json`, `fixture.json`).
 - **Embedder_Tolerance**: The Contract tolerance for marked pixels: no 8-bit value more than 1 level from the expected value, and at most 1% of the values differing at all.
 - **Reader_Fixtures**: The Model_Bundle files `fixtures/01..05` (`NN_frame.png`, `NN_patch.png`, `NN.json`).
-- **Reader_Check_1**: Check 1 of `/docs/model-contract.md`: decode `NN_patch.png`, build the input with `imageToInput`, run the Reader, and require every logit to be within L / 1000 of the expected logit, where L is the largest absolute expected logit of that fixture.
-- **Reader_Core**: The module in `/web/src/reader` that loads the Reader and the Contract, converts tiles, runs the Reader, averages logits, decodes and returns Run_Stats.
+- **Reader_Check_1**: Check 1 of `/docs/model-contract.md`: decode `NN_patch.png`, build the input with `imageToInput`, run the Reader, and require every logit to be within L / 1000 of the expected logit, where L is the largest absolute expected logit of that fixture. Master implements it in `web/src/reader/__tests__/reader.fixtures.test.ts` ("reader on the bundle fixtures (10.7)").
+- **Reader_Core**: Master's tile reader in `/web/src/reader` (spec `tile-reader`): `contract.ts`, `flatten.ts`, `onnx.ts`, `browser.ts`, `logitWindow.ts`, `layout.ts`, `pipeline.ts` and the other files there, plus the files this spec adds there (`labelImage.ts`, `runStats.ts`). It loads the Reader and the Contract, converts tiles, runs the Reader, averages logits, decodes and returns Run_Stats.
+- **Fixture_Test**: A web test that needs a git-ignored folder (the Web_Model_Copy's `fixtures/`, `/training/export/demo-fixtures/` or the Model_Bundle). Its file name ends in `.fixtures.test.ts`, it runs with `npm run test:fixtures`, and it fails with the missing path. `npm test` and the CI_Workflow run every other test.
 - **Server_Fixture_Tests**: The Label_Server tests that check the Embedder pipeline against the Tile_Fixtures and the Whole_Label_Fixture.
 - **Create_Screen**: The web screen at the Create_Route where the visitor makes a label.
-- **Create_Route**: The site path `/create` under the site's base path.
+- **Create_Route**: The site path `create/` under the site root (`<SITE_ORIGIN>/create/` on Vercel, `https://tiennguyentony.github.io/ShadowCode/create/` on the GitHub_Pages_Site).
 - **Result_View**: The web view that shows a Marked_Label after it passed the Self_Check.
 - **Self_Check**: The browser step that reads every Whole_Tile of a Marked_Label with the Reader_Core and counts the Whole_Tiles that decode to the embedded Product_ID.
 - **Self_Check_Threshold**: The named, configurable minimum number of Whole_Tiles that must decode to the embedded Product_ID for the Self_Check to pass. Approved 2026-11-29: 2, so both Whole_Tiles of the Label_Layout must decode on their own.
 - **Create_Attempt**: One round of choose Product_ID, build Message_Bits, call the Label_Endpoint and run the Self_Check.
 - **Max_Create_Attempts**: 3, the most Create_Attempts per press of Create.
 - **Product_Name**: The name the visitor types for the product.
-- **Pre_Made_Label**: One of the labels in `/training/export/demo-fixtures/synthetic/{1001,1002,1003}/` (`label.png`, `label.json`), copied byte-identical into `/web` under the named exception of the boundaries steering, and never edited. Each `label.json` names the `bundle_id` that made the label (currently `20261126-ba0ab4d`) and lists its Whole_Tiles in `whole_tiles` as [row, column, x mm, y mm] measured from the label's top-left corner.
+- **Pre_Made_Label**: One of the labels in `/training/export/demo-fixtures/synthetic/{1001,1002,1003}/` (`label.png`, `label.json`), copied byte-identical into `/web/public/premade/<Product_ID>/` under the named exception of the boundaries steering, committed (they are app files for the offline fallback, not test fixtures), and never edited. Master holds no committed copy of them (`/print/labels/` holds only a README). Each `label.json` names the `bundle_id` that made the label (currently `20261126-ba0ab4d`) and lists its Whole_Tiles in `whole_tiles` as [row, column, x mm, y mm] measured from the label's top-left corner.
 - **Pre_Made_Label_Test**: The Reader_Core test that reads the Whole_Tiles of each Pre_Made_Label and checks the decoded Product_ID and the label's `bundle_id` (Requirement 25).
 - **Reader_From_Bundle_ID**: The Contract value `reader_from.bundle_id` (currently `20261126-ba0ab4d`): the bundle whose `reader.onnx` and `fixtures/` the Model_Bundle carries byte for byte.
-- **Web_Copy_Test**: The test that checks the Web_Model_Copy against the Model_Bundle and the Contract (Requirement 1.9 and 1.10).
-- **Scanner_URL**: The site URL of the scanner screen with a Fragment that carries a Product_ID and a Product_Name. It is the Scanner_Path resolved against the site root, followed by the Fragment.
-- **Scanner_Path**: The named configuration value `SCANNER_PATH` that holds the path of the scanner screen relative to the site root. Approved 2026-11-29 as an interim value: `./`, the site root, until the scanner spec fixes its route.
+- **Web_Copy_Test**: The tests that check the Web_Model_Copy against the Model_Bundle and the Contract (Requirement 1.9 and 1.10): master's `bundle.test.ts` and `bundle.fixtures.test.ts`, and the manifest test `webCopy.test.ts` that this spec adds.
+- **Race_Page**: The race page `web/race/index.html` with its script `web/src/ui/race.ts` and the modules in `web/src/race/` (spec `race`), built to `dist/race/index.html`. On master it is the only page that runs the Scanner. This spec changes only its bundle ID (Bundle_Switch).
+- **Scanner_Page**: The standalone scan page `web/scan/index.html` with its script `web/src/ui/scan.ts` and the pure `web/src/ui/scanStatus.ts`, built to `dist/scan/index.html` (Vite input `scan`), added by this spec (decision 22). It runs the camera, the Reader_Core through `TILE_READER_SOURCE` of `web/src/race/readerSource.ts`, and master's `createScanner` unchanged, and shows the confirmed product. It holds no race logic.
+- **Scanner_URL**: The site URL of the Scanner_Page with a Fragment that carries a Product_ID and a Product_Name. It is the Scanner_Path resolved against the site root, followed by the Fragment.
+- **Scanner_Path**: The named configuration value `SCANNER_PATH` that holds the path of the Scanner_Page relative to the site root: `scan/` (decision 22, replacing `race/` of decision 14 and the interim `./`).
+- **Product_Catalog**: The set of Product_IDs in `SCANNER_CONFIGURATION.productCatalog` of `web/src/config.ts` (1001, 1002 and 1003 from `PRODUCTS`), which the Scanner tests for membership.
+- **Race_Catalog**: The Product_IDs the race times (`createRace(PRODUCTS.map(...))` in `web/src/ui/race.ts`): 1001, 1002 and 1003. This spec does not change it, and the Race_Page does not use the Fragment.
+- **Fragment_Product**: The Product_ID and Product_Name parsed from the Scanner_Page's Fragment, if it parses.
+- **Session_Scanner_Configuration**: The Scanner_Configuration the Scanner_Page (not the Race_Page) passes to `createScanner`: `SCANNER_CONFIGURATION` with the Fragment_Product's Product_ID added to the Product_Catalog for that page visit, built by `sessionProducts` in `web/src/sessionProducts.ts`. It is not a second catalog.
 - **Fragment**: The URL fragment of the form `#id=<decimal Product_ID>&name=<percent-encoded Product_Name>`.
 - **Fragment_Codec**: The web module that formats a Product_ID and Product_Name into a Fragment and parses a Fragment back.
-- **Session_Catalog**: The Product_Catalog of the scanner spec (`.kiro/specs/scanner/requirements.md`) for one browser session, extended with the Product_ID of a parsed Fragment.
 - **Server_URL**: The Label_Server base URL, supplied to the web build through a build-time environment variable.
-- **Site_Origin**: `https://tiennguyentony.github.io`, the origin of the GitHub Pages site.
-- **Allowed_Origins**: The Label_Server setting that lists the origins allowed by CORS. In production it holds only the Site_Origin.
+- **Site_Origin**: The origin of the Vercel production deployment, of the form `https://<project>.vercel.app`. It is unknown until the user creates the Vercel project; until the user reports it, the README and the Deploy_Commands use the placeholder `<SITE_ORIGIN>`.
+- **GitHub_Pages_Site**: The GitHub Pages deployment of the Web_App at `https://tiennguyentony.github.io/ShadowCode/`, made by `.github/workflows/deploy-web.yml`. It stays live until the Pages_Removal.
+- **GitHub_Pages_Origin**: `https://tiennguyentony.github.io`, the origin of the GitHub_Pages_Site.
+- **Pages_Removal**: The user-gated step (task 31) that deletes `deploy-web.yml` after the user confirms the Vercel site works on their phone and asks for the removal; the user then switches GitHub Pages off.
+- **Allowed_Origins**: The Label_Server setting that lists the origins allowed by CORS, comma-separated. In production it holds the Site_Origin and, until the Pages_Removal, the GitHub_Pages_Origin; no Vercel preview origin.
 - **Wake_Timeout**: The named, configurable time (`WAKE_TIMEOUT_MS`) the Create_Screen waits for the Health_Endpoint during a cold start before treating the Label_Server as unreachable. Its value is set from the Cold_Start_Time. Until the Cold_Start_Time is known, Wake_Timeout holds the placeholder 30 s, marked "unmeasured" in code and docs (approved 2026-11-29).
 - **Cold_Start_Time**: The time from a request to a Label_Server with zero running instances until the Health_Endpoint responds, measured by the user after the first deploy and reported to the Kiro_Agent.
 - **Label_Time**: The named, configurable time (`LABEL_TIME_MS`) allowed for the Label_Server to make one Marked_Label once it is awake. Until the user reports a measured warm label time, Label_Time holds the placeholder 20 s, marked "unmeasured" in code and docs (approved 2026-11-29).
@@ -109,18 +130,23 @@ Delivery_Groups 1 to 3 depend on no criterion of Delivery_Group 4.
 - **Max_Concurrency**: The named number of requests one Cloud Run instance of the Label_Server takes at once, set with `--concurrency` in the Deploy_Commands. Approved 2026-11-29: 4.
 - **Server_Request_Timeout**: The Cloud Run request timeout of the Label_Server, set with `--timeout` in the Deploy_Commands. Approved 2026-11-29: 120 s.
 - **Upload_Decode_Slots**: The named number (`UPLOAD_DECODE_SLOTS`) of Uploaded_Artworks one Label_Server process decodes and fits at once. Approved 2026-11-29: 1.
-- **Upload_Support**: The optional ability, delivered by Delivery_Group 4, of the Label_Server to accept an Uploaded_Artwork and of the Create_Screen to offer an upload control.
-- **Delivery_Group**: One of the four ordered groups of requirements in the Delivery order section. Delivery_Group 4 is optional.
-- **Run_Stats**: The facts the Reader_Core returns with each Reader run: the time taken in milliseconds, the Execution_Provider actually used, and the Multi_Threaded flag.
+- **Upload_Support**: The optional ability, delivered by Delivery_Group 5, of the Label_Server to accept an Uploaded_Artwork and of the Create_Screen to offer an upload control.
+- **Delivery_Group**: One of the five ordered groups of requirements in the Delivery order section, numbered 1 to 5. Delivery_Group 5 is optional.
+- **Bundle_Switch**: The step that moves the app from the Old_Bundle to the Model_Bundle (Requirement 26). It runs before Delivery_Group 1.
+- **Old_Bundle**: The bundle `20261126-ba0ab4d`, which the app used before the Bundle_Switch. Its copy is `/web/public/models/20261126-ba0ab4d/`.
+- **CI_Workflow**: The GitHub Actions workflow `.github/workflows/ci-web.yml` that runs `npm test` and `npm run build` in `/web` on push and pull request, without deploying. It runs next to `deploy-web.yml` until the Pages_Removal.
+- **Vercel_Config**: The file `/vercel.json` at the repository root that tells Vercel how to build `/web` and which response headers to send.
+- **Run_Stats**: The facts the Reader_Core gives for each Reader run: the time taken in milliseconds (per tile from `readWholeTiles`), and the Execution_Provider actually used, the Num_Threads value and the Multi_Threaded flag (on the source returned by `loadTileReader`).
 - **Execution_Provider**: The ONNX Runtime Web backend that ran the Reader, `wasm` or `webgpu`.
 - **Multi_Threaded**: A flag that is true when the Reader ran on `wasm` with more than 1 thread (`numThreads` > 1) in a cross-origin isolated page, and false otherwise.
 - **Cross_Origin_Isolation**: The browser state reported by the global `crossOriginIsolated` value, which needs COOP and COEP response headers and which `SharedArrayBuffer` and multi-threaded WASM require.
-- **Measure_Page**: The existing page `web/measure/index.html` with its script `web/src/ui/measure.ts`, built to `dist/measure/index.html`.
-- **Reader_Benchmark**: The section of the Measure_Page that runs the Reader_Core 20 times on one tile and shows the timing and threading facts of Requirement 24.5.
+- **Num_Threads**: The ONNX Runtime Web `ort.env.wasm.numThreads` value the Reader_Core sets before its first session: min(4, `navigator.hardwareConcurrency`) when the page has Cross_Origin_Isolation, else 1.
+- **Measure_Page**: The existing page `web/measure/index.html` with its script `web/src/ui/measure.ts`, built to `dist/measure/index.html`. On master it shows the camera stream, its resolution and track label, a ruler measurement and whether WebGPU is available; it has no reader.
+- **Reader_Benchmark**: The section added to the Measure_Page that runs the Reader 20 times on one Whole_Tile of the Pre_Made_Label 1001 and shows the timing and threading facts of Requirement 24.5.
 - **Design_Document**: The file `.kiro/specs/create-label/design.md` of this spec.
 - **Demo_Pipeline_Branch**: The git branch `training/demo-pipeline`.
-- **Work_Branch**: The git branch the Kiro_Agent creates from master after the user merged the Demo_Pipeline_Branch into master, and on which the Kiro_Agent commits the Feature.
-- **Web_App**: The Vite + TypeScript site in `/web`, deployed to GitHub Pages by `.github/workflows/deploy-web.yml`.
+- **Work_Branch**: The git branch `web/create-label`, created from master `8a424ef` after the user merged the Demo_Pipeline_Branch into master, on which the Kiro_Agent commits the Feature.
+- **Web_App**: The Vite + TypeScript site in `/web`, deployed by Vercel from the Repository as the Vercel_Config describes, and, until the Pages_Removal, also to the GitHub_Pages_Site by `.github/workflows/deploy-web.yml`. One build output serves both.
 - **Repository**: The git repository `tiennguyentony/ShadowCode`.
 - **Feature**: All code, configuration and documentation added or changed by this spec.
 - **Kiro_Agent**: Kiro (IDE, CLI or Crew) carrying out the tasks of this spec.
@@ -136,16 +162,17 @@ Delivery_Groups 1 to 3 depend on no criterion of Delivery_Group 4.
 #### Acceptance Criteria
 
 1. THE Server_Model_Copy SHALL contain every file of the Model_Bundle with bytes identical to the Model_Bundle file of the same relative path.
-2. THE Web_Model_Copy SHALL contain `reader.onnx`, `contract.json` and the `fixtures/` folder of the Model_Bundle with bytes identical to the Model_Bundle files of the same relative paths.
-3. THE Web_Model_Copy SHALL omit `embedder.onnx`, because the browser does not run the Embedder and the file (158,392,907 bytes) exceeds GitHub's 100 MiB limit for a plain file.
+2. THE Web_Model_Copy SHALL contain `reader.onnx` and `contract.json` of the Model_Bundle, committed, and, after `npm run copy-bundle`, the `fixtures/` folder of the Model_Bundle, git-ignored, each with bytes identical to the Model_Bundle file of the same relative path. (`reader.onnx` and `contract.json` done in task 1.1, commits `0a41b3d` and `0962cdf`.)
+3. THE Web_Model_Copy SHALL omit `embedder.onnx`, `embedder_fixtures/` and `samples/`, because the browser does not run the Embedder and `embedder.onnx` (158,392,907 bytes) exceeds GitHub's 100 MiB limit for a plain file; `web/scripts/copy-bundle.mjs` SHALL copy only `contract.json`, `reader.onnx` and `fixtures/`.
 4. WHEN the Label_Server starts, THE Label_Server SHALL compare the byte count and SHA-256 of `embedder.onnx` in the Server_Model_Copy with the Contract values `models.embedder.bytes` and `models.embedder.sha256`.
 5. IF the byte count or SHA-256 of `embedder.onnx` differs from the Contract values, THEN THE Label_Server SHALL stop with an error that names the file, the expected value and the found value, and SHALL NOT serve any request.
 6. THE Label_Server and the Reader_Core SHALL read MESSAGE_BITS, TILE_PX, PX_PER_MM and PRINT_DPI from the Contract.
-7. IF the Contract gives a MESSAGE_BITS other than 64 or a TILE_PX other than 384, THEN THE Label_Server and the Reader_Core SHALL stop with an error that names the value, because the 64-bit Message and the 384 px tile are frozen.
+7. IF the Contract gives a MESSAGE_BITS other than 64 or a TILE_PX other than 384, THEN THE Label_Server and the Reader_Core SHALL stop with an error that names the value, because the 64-bit Message and the 384 px tile are frozen. Reader_Core side: satisfied by existing code for MESSAGE_BITS (`parseContract` in `web/src/reader/contract.ts` compares it with the codec's `MESSAGE_BITS`); for TILE_PX, `parseContract` checks the reader input shape and `flatten.target_size` against TILE_PX, and the `embedding` check added by this spec requires `px_per_mm × tile_mm` = TILE_PX. The Reader_Core types no literal 384 (model-bundle steering: fixed numbers are read from `contract.json`).
 8. THE Repository SHALL store `embedder.onnx` in the Server_Model_Copy through Git LFS, as routed by the root `.gitattributes`.
-9. THE Web_Copy_Test SHALL pass only when the byte count and SHA-256 of `reader.onnx` in the Web_Model_Copy equal the Contract values `models.reader.bytes` and `models.reader.sha256`.
-10. THE Web_Copy_Test SHALL pass only when `contract.json` in the Web_Model_Copy is byte-identical to `contract.json` of the Model_Bundle.
-11. THE root `.gitattributes` comment SHALL state that `embedder.onnx` is committed through Git LFS under `/server/models/<bundle_id>/`, and that the Web_Model_Copy under `/web/public/models/<bundle_id>/` holds no `embedder.onnx`.
+9. THE Web_Copy_Test SHALL pass only when the byte count and SHA-256 of `reader.onnx` in the Web_Model_Copy equal the Contract values `models.reader.bytes` and `models.reader.sha256`. Satisfied by existing code: `web/src/reader/__tests__/bundle.test.ts` ("reader.onnx has the bytes and sha256 of models.reader"), once the Bundle_Switch points it at the Model_Bundle.
+10. THE Web_Copy_Test SHALL pass only when `contract.json` in the Web_Model_Copy is byte-identical to `contract.json` of the Model_Bundle: in `npm test` by the SHA-256 recorded in `web/src/reader/__tests__/bundle-manifest.json`, and in the Fixture_Test `bundle.fixtures.test.ts` by a byte comparison with the Model_Bundle.
+11. THE root `.gitattributes` comment SHALL state that `embedder.onnx` is committed through Git LFS under `/server/models/<bundle_id>/`, and that the Web_Model_Copy under `/web/public/models/<bundle_id>/` holds no `embedder.onnx`. (Done in task 1.1.)
+12. THE root `.gitattributes` SHALL mark `web/public/models/**`, `server/models/**`, `server/samples/**`, `web/public/premade/**`, `web/public/samples/**` and `training/export/**` as `-text`, each line added before the first copy under that path is staged, so that git never changes the line endings of a copied bundle or pre-made file; after each copy is committed, the SHA-256 of each committed blob (other than the LFS-stored `embedder.onnx`) SHALL equal the SHA-256 of its source file.
 
 ### Requirement 2: Label endpoint request
 
@@ -168,7 +195,7 @@ Delivery_Groups 1 to 3 depend on no criterion of Delivery_Group 4.
 
 **User Story:** As the operator, I want uploads capped and checked, so that a large, broken or non-image file cannot crash or overload the server.
 
-This requirement belongs to Delivery_Group 4 (optional) and applies only WHERE Upload_Support is delivered.
+This requirement belongs to Delivery_Group 5 (optional) and applies only WHERE Upload_Support is delivered.
 
 #### Acceptance Criteria
 
@@ -185,7 +212,7 @@ This requirement belongs to Delivery_Group 4 (optional) and applies only WHERE U
 
 **User Story:** As a visitor uploading my own artwork, I want it scaled and cropped to the label's artwork area, so that any picture shape gives a valid label.
 
-Criteria 1 to 5 belong to Delivery_Group 4 (optional) and apply only WHERE Upload_Support is delivered. Criteria 6 and 7 cover Samples and belong to Delivery_Group 2.
+Criteria 1 to 5 belong to Delivery_Group 5 (optional) and apply only WHERE Upload_Support is delivered. Criteria 6 and 7 cover Samples and belong to Delivery_Group 3.
 
 #### Acceptance Criteria
 
@@ -286,7 +313,7 @@ Criteria 1 to 5 belong to Delivery_Group 4 (optional) and apply only WHERE Uploa
 1. THE Label_Server SHALL read Allowed_Origins from an environment variable.
 2. WHEN a request carries an Origin header that is in Allowed_Origins, THE Label_Server SHALL respond with an `Access-Control-Allow-Origin` header equal to that origin.
 3. IF a request carries an Origin header that is not in Allowed_Origins, THEN THE Label_Server SHALL respond without any `Access-Control-Allow-Origin` header.
-4. THE Deploy_Commands SHALL set Allowed_Origins to the Site_Origin only.
+4. WHILE the GitHub_Pages_Site is live, THE Deploy_Commands SHALL set Allowed_Origins to the Site_Origin and the GitHub_Pages_Origin; after the Pages_Removal they SHALL set it to the Site_Origin only. In both cases Allowed_Origins SHALL hold no Vercel preview origin.
 5. THE README SHALL state that CORS limits only browser calls, and that the Label_Server is publicly reachable by non-browser clients.
 
 ### Requirement 12: Container image and Cloud Run deploy
@@ -303,27 +330,29 @@ Criteria 1 to 5 belong to Delivery_Group 4 (optional) and apply only WHERE Uploa
 6. THE Kiro_Agent SHALL run no command that uses Google Cloud credentials, and SHALL leave the Deploy_Commands to the user.
 7. THE Deploy_Commands SHALL set the Cloud Run `--concurrency` flag to Max_Concurrency (4), because image decoding, the Artwork_Fit and PNG writing run outside the one-Embedder-run-at-a-time rule of Requirement 9.5 and add memory per request.
 8. THE Deploy_Commands SHALL set the Cloud Run `--timeout` flag to Server_Request_Timeout (120 s).
+9. THE Deploy_Commands SHALL pass a multi-origin Allowed_Origins value so that `gcloud` keeps the commas inside the value, using the alternate delimiter form `--set-env-vars "^;^ALLOWED_ORIGINS=<origin 1>,<origin 2>"`.
 
 ### Requirement 13: Reader core
 
-**User Story:** As the developer, I want one in-browser reader core that matches the bundle's reader exactly, so that the self-check and the later camera scanner use the same tested code.
+**User Story:** As the developer, I want the self-check and the camera scanner to use the one in-browser reader that master already has, so that both run the same tested code.
 
 #### Acceptance Criteria
 
-1. THE Reader_Core SHALL load `reader.onnx` and `contract.json` from the Web_Model_Copy.
-2. THE Reader_Core SHALL convert a 384 × 384 RGBA tile into Reader input as `imageToInput` in `/docs/model-contract.md` defines: RGB channels only, value / 255, NCHW layout, alpha dropped.
-3. FOR ALL 384 × 384 RGBA tiles, THE Reader_Core input conversion SHALL put the red, green and blue value of the pixel at column j, row i at input positions [0][0][i][j], [0][1][i][j] and [0][2][i][j], each equal to the 8-bit value / 255.
-4. THE Reader_Core SHALL run the Reader with the ONNX Runtime Web `wasm` or `webgpu` execution provider, and SHALL use no `webgl` execution provider.
-5. WHEN the Reader_Core is given one or more tiles, THE Reader_Core SHALL average the logits element-wise across those tiles, set bit i to 1 when the averaged logit i is greater than 0 and to 0 otherwise, and decode the bits with `decodeMessage`.
-6. FOR ALL lists of logit arrays, THE Reader_Core averaging SHALL be independent of the order of the arrays (confluence property).
-7. FOR ALL logit arrays, THE Reader_Core SHALL give the same bits for a list holding that one array as for a list holding that array repeated k times, for k from 1 to 8 (idempotence of averaging).
-8. THE Reader_Core SHALL pass Reader_Check_1 on each of the Reader_Fixtures 01 to 05.
-9. IF a Reader_Fixture file is missing, THEN THE Reader_Check_1 test SHALL fail with an error that names the missing file, rather than skip.
-10. THE Reader_Core SHALL take plain pixel data (width, height and an RGBA byte array) and SHALL have no imports from UI modules, DOM APIs or camera APIs, so that the Reader_Core tests run in Node under Vitest.
-11. IF `reader.onnx` fails to load, THEN THE Reader_Core SHALL report an error that names the file and the execution provider tried.
-12. WHEN the Reader_Core completes a Reader run, THE Reader_Core SHALL return Run_Stats as part of the result: the time taken in milliseconds, the Execution_Provider actually used, and the Multi_Threaded flag.
-13. THE Reader_Core SHALL set the Multi_Threaded flag to true only when the Execution_Provider is `wasm`, `numThreads` is greater than 1, and the global `crossOriginIsolated` value is true.
-14. WHILE the page lacks Cross_Origin_Isolation, THE Reader_Core SHALL run the Reader on single-threaded WASM or on `webgpu`, and SHALL report the Multi_Threaded flag as false.
+1. THE Reader_Core SHALL load `reader.onnx` and `contract.json` from the Web_Model_Copy. Satisfied by existing code: `loadTileReader` in `web/src/reader/browser.ts` (fetches both, checks bytes and SHA-256 against the Contract).
+2. THE Reader_Core SHALL convert a 384 × 384 RGBA tile into Reader input as `imageToInput` in `/docs/model-contract.md` defines: RGB channels only, value / 255, NCHW layout, alpha dropped. Satisfied by existing code: `imageToInput` in `web/src/reader/flatten.ts`.
+3. FOR ALL 384 × 384 RGBA tiles, THE Reader_Core input conversion SHALL put the red, green and blue value of the pixel at column j, row i at input positions [0][0][i][j], [0][1][i][j] and [0][2][i][j], each equal to the 8-bit value / 255. Satisfied by existing code: `imageToInput`; this spec adds a property test (Property 10).
+4. THE Reader_Core SHALL run the Reader with the ONNX Runtime Web `wasm` or `webgpu` execution provider, and SHALL use no `webgl` execution provider. Satisfied by existing code: `EXECUTION_PROVIDERS` in `web/src/reader/onnx.ts`, `loadTileReader`, and `reader.isolation.test.ts` ("never names webgl").
+5. WHEN the Reader_Core is given the Whole_Tiles of a label image, THE Reader_Core SHALL read each Whole_Tile directly as a TILE_PX × TILE_PX patch, average the logits element-wise across those tiles with `meanOf`, set bit i to 1 when the averaged logit i is greater than 0 and to 0 otherwise (`logitsToBits`), and decode the bits with `decodeMessage`; it SHALL also decode each Whole_Tile on its own. Averaging, thresholding and decoding are existing code (`web/src/reader/logitWindow.ts`, `web/src/codec/message.ts`); reading a label image is added as `readWholeTiles` in `web/src/reader/labelImage.ts`.
+6. FOR ALL pairs of logit arrays, THE Reader_Core averaging SHALL be independent of the order of the two arrays, so that the 2 Whole_Tiles of the Label_Layout give the same result in either order. Satisfied by existing code: `meanOf` sums in double precision, and IEEE addition of two values is commutative.
+7. FOR ALL logit arrays, THE Reader_Core SHALL give the same bits for a list holding that one array as for a list holding that array repeated k times, for k from 1 to 8 (idempotence of averaging). Satisfied by existing code: `meanOf` (every partial sum j × x, j ≤ 8, of a float32 x is exact in double precision).
+8. THE Reader_Core SHALL pass Reader_Check_1 on each of the Reader_Fixtures 01 to 05. Satisfied by existing code: `reader.fixtures.test.ts` ("reader on the bundle fixtures (10.7)"), run on the Model_Bundle's `fixtures/` after the Bundle_Switch.
+9. IF a Reader_Fixture file is missing, THEN THE Reader_Check_1 test SHALL fail with an error that names the missing file, rather than skip. Satisfied by existing code: `requireDir` and `readPng` in `web/src/reader/__tests__/fixtures.ts`.
+10. THE Reader_Core SHALL take plain pixel data (width, height and an RGBA byte array) and SHALL have no imports from UI modules, DOM APIs or camera APIs outside `browser.ts`, so that the Reader_Core tests run in Node under Vitest. Satisfied by existing code: `reader.isolation.test.ts`; the files this spec adds are added to its expected-file list.
+11. IF `reader.onnx` fails to load, THEN THE Reader_Core SHALL report an error that names the file and the execution providers tried. Satisfied by existing code: `loadTileReader` ("no execution provider could run reader.onnx (webgpu: …; wasm: …)").
+12. WHEN the Reader_Core completes a Reader run on a Whole_Tile, THE Reader_Core SHALL give Run_Stats: the time taken in milliseconds for that run (`readWholeTiles`), and the Execution_Provider actually used, Num_Threads and the Multi_Threaded flag (on the source returned by `loadTileReader`). The provider is existing code (`executionProvider`); the rest is added.
+13. THE Reader_Core SHALL set the Multi_Threaded flag to true only when the Execution_Provider is `wasm`, Num_Threads is greater than 1, and the global `crossOriginIsolated` value is true.
+14. WHILE the page lacks Cross_Origin_Isolation, THE Reader_Core SHALL set Num_Threads to 1, run the Reader on single-threaded WASM or on `webgpu`, and report the Multi_Threaded flag as false.
+15. THE Feature SHALL add no second contract parser, input conversion, ONNX session loader or logit averaging next to the existing ones in `web/src/reader`.
 
 ### Requirement 14: Product_ID choice
 
@@ -382,8 +411,8 @@ Criteria 1 to 5 belong to Delivery_Group 4 (optional) and apply only WHERE Uploa
 4. THE Result_View SHALL offer a full-screen view of the Marked_Label that keeps the label's aspect ratio and scales the label with nearest-neighbour or no smoothing.
 5. THE Result_View SHALL show a QR code that encodes the Scanner_URL for the Product_ID and Product_Name of the shown label.
 6. THE Result_View SHALL show the Product_ID and the Product_Name of the shown label.
-7. THE Web_App SHALL define the Scanner_Path in exactly one named configuration value, `SCANNER_PATH`, set to `./` (the site root) until the scanner spec fixes the scanner route.
-8. THE Web_App SHALL keep the Fragment from the Scanner_URL in the QR code to the page at the Scanner_Path: the site entry at the Scanner_Path and any redirect, 404 handling or base-path normalisation in the Web_App SHALL keep `location.hash` unchanged.
+7. THE Web_App SHALL define the Scanner_Path in exactly one named configuration value, `SCANNER_PATH`, set to `scan/`, the route of the Scanner_Page.
+8. THE Web_App SHALL keep the Fragment from the Scanner_URL in the QR code to the Scanner_Page: the Scanner_Page entry and the modules it imports, any 404 page, and any redirect, trailing-slash redirect or base-path normalisation in the Web_App, the Vercel_Config or the GitHub_Pages_Site SHALL keep `location.hash` unchanged.
 
 ### Requirement 18: URL fragment
 
@@ -402,16 +431,19 @@ Criteria 1 to 5 belong to Delivery_Group 4 (optional) and apply only WHERE Uploa
 
 **User Story:** As a visitor scanning my own label, I want the scanner to know my new ID, so that the catalog check of the scanner spec does not discard it.
 
-The scanner screen itself is out of scope. In scope are the Fragment_Codec (Requirement 18) and one function that builds the Session_Catalog.
+The Fragment's Product_ID is added to the existing scanner catalog for the Scanner_Page visit; no second catalog is made. The Scanner (`createScanner`), `web/src/config.ts`, the race rules and the Race_Page stay unchanged (decision 22).
 
 #### Acceptance Criteria
 
-1. WHEN the scanner page opens with a Fragment that the Fragment_Codec parses, THE Session_Catalog SHALL contain the parsed Product_ID with the parsed Product_Name as its display name, in addition to the Product_IDs of the base Product_Catalog.
-2. IF the scanner page opens with a Fragment that the Fragment_Codec does not parse, THEN THE Session_Catalog SHALL equal the base Product_Catalog.
-3. FOR ALL base Product_Catalogs and parsed Fragments, THE Session_Catalog SHALL contain every Product_ID of the base Product_Catalog (the fragment only adds).
-4. THE Session_Catalog SHALL keep the Reserved_ID out, regardless of the Fragment.
-5. THE Session_Catalog SHALL leave the scanner spec's Confirmation_Count and consecutive-match rule unchanged, so that a fragment-provided Product_ID is shown only after 2 consecutive Decode_Attempts return the Product_ID.
-6. THE Session_Catalog SHALL last for the browser session of the scanner page only, and SHALL store nothing in persistent browser storage.
+1. WHEN the Scanner_Page opens with a Fragment that the Fragment_Codec parses, THE Scanner_Page SHALL create each Scanner with the Session_Scanner_Configuration, whose Product_Catalog holds the Fragment_Product's Product_ID in addition to the Product_IDs of `SCANNER_CONFIGURATION.productCatalog`, and SHALL use the Fragment_Product's Product_Name as the display name of that Product_ID when it is not in `PRODUCTS`; for a Product_ID in `PRODUCTS` the name from `PRODUCTS` SHALL be used.
+2. IF the Scanner_Page opens with a Fragment that the Fragment_Codec does not parse, or with no Fragment, THEN THE Session_Scanner_Configuration SHALL hold exactly the Product_IDs of `SCANNER_CONFIGURATION.productCatalog`.
+3. FOR ALL base Product_Catalogs and parsed Fragments, THE Session_Scanner_Configuration SHALL contain every Product_ID of the base Product_Catalog (the Fragment only adds).
+4. THE Session_Scanner_Configuration SHALL keep the Reserved_ID out, regardless of the Fragment.
+5. THE Session_Scanner_Configuration SHALL keep the Confirmation_Count of `SCANNER_CONFIGURATION`, and the Feature SHALL leave `createScanner` and its tests unchanged, so that a Fragment-provided Product_ID is shown only after 2 consecutive Decode_Attempts return the Product_ID.
+6. THE Session_Scanner_Configuration SHALL last for the page visit only, and SHALL store nothing in persistent browser storage.
+7. THE Feature SHALL leave the Race_Page unchanged except the Bundle_Switch's bundle ID (Requirement 26.1, 26.3): `web/race/index.html`, `web/src/ui/race.ts` and `web/src/race/**` get no other change, and the Race_Catalog, the race timers and the race totals stay as the race spec defines; a Fragment_Product is not a race product.
+8. WHEN the Scanner of the Scanner_Page reports a Shown_Product, THE Scanner_Page SHALL show its display name and Product_ID, and SHALL keep showing it until the Scanner reports another Shown_Product.
+9. THE Scanner_Page SHALL reuse master's `createScanner` unchanged, master's Reader_Core through `TILE_READER_SOURCE` of `web/src/race/readerSource.ts`, and the product names of `PRODUCTS` through `sessionProducts`, and SHALL import none of `web/src/race/race.ts`, `web/src/race/qrText.ts`, `web/src/race/frameRate.ts` or `web/src/ui/race.ts`.
 
 ### Requirement 20: Sleeping or unreachable server
 
@@ -440,8 +472,8 @@ The scanner screen itself is out of scope. In scope are the Fragment_Codec (Requ
 #### Acceptance Criteria
 
 1. THE Reader_Core SHALL load every file it needs from the site origin, without any request to the Label_Server.
-2. THE Web_App modules used for scanning (Reader_Core, Message_Codec, Fragment_Codec and Session_Catalog) SHALL have no imports of the module that calls the Label_Server.
-3. THE Web_App build SHALL read the Server_URL from a build-time environment variable, and SHALL contain no Label_Server URL in source code.
+2. THE Web_App modules used for scanning (Reader_Core, Message_Codec, Fragment_Codec, `sessionProducts`, the Scanner_Page scripts `web/src/ui/scan.ts` and `web/src/ui/scanStatus.ts`, and the Race_Page modules in `web/src/race` and `web/src/ui/race.ts`) SHALL have no imports of the module that calls the Label_Server.
+3. THE Web_App build SHALL read the Server_URL from the build-time environment variable `VITE_LABEL_SERVER_URL`, which the user sets in the Vercel project (Production environment), and SHALL contain no Label_Server URL in source code. The GitHub_Pages_Site build (`deploy-web.yml`, unchanged) sets no Server_URL, so its Create_Screen offers the Pre_Made_Labels as Requirement 20.5 states.
 
 ### Requirement 22: README
 
@@ -449,11 +481,12 @@ The scanner screen itself is out of scope. In scope are the Fragment_Codec (Requ
 
 #### Acceptance Criteria
 
-1. THE README SHALL list the live site URL and the live Label_Server URL, with the Label_Server URL marked as known after the first deploy.
+1. THE README SHALL list the live site URLs (the Site_Origin on Vercel and, until the Pages_Removal, the GitHub_Pages_Site, each with the Create_Route and the Scanner_Page) and the live Label_Server URL, each marked as known after the user's first deploy until the user reports it.
 2. THE README SHALL give the commands to install, test and run `/web` locally, including the environment variable for the Server_URL.
 3. THE README SHALL give the commands to install, test and run `/server` locally, including the environment variables for Allowed_Origins and the bundle path.
 4. THE README SHALL state that `embedder.onnx` is stored through Git LFS, that `git lfs install` and `git lfs pull` fetch the model, and that the Server_Model_Copy is a byte-identical copy of the Model_Bundle checked by size and SHA-256 at start.
 5. THE README SHALL give the Deploy_Commands of Requirement 12.
+6. THE README SHALL give the Vercel steps the user runs: import the Repository as a Vercel project, keep Git LFS support off and set `VITE_LABEL_SERVER_URL`; SHALL state that GitHub Pages stays on until the user confirms the Vercel site, and, after the Pages_Removal, that the user switches GitHub Pages off in the repository settings; and SHALL state why the COOP and COEP headers are sent.
 
 ### Requirement 23: Project rules
 
@@ -472,18 +505,26 @@ The scanner screen itself is out of scope. In scope are the Fragment_Codec (Requ
 9. WHEN the Kiro_Agent finishes a Delivery_Group, THE Repository SHALL build the Web_App, pass all Web_App and Label_Server tests that exist at that point, and keep the deployed site working.
 10. THE Label_Server property tests SHALL use plain pytest with a NumPy random generator created from a fixed seed, run at least 100 cases each, and use no Hypothesis (MPL-2.0).
 
-### Requirement 24: Hosting and single-threaded reading
+### Requirement 24: Hosting on Vercel with cross-origin isolation
 
-**User Story:** As the developer, I want the design to state what GitHub Pages hosting means for the reader's speed, so that timing results are read correctly.
+**User Story:** As the developer, I want the site on a host that sends the cross-origin isolation headers, so that the reader can run multi-threaded WASM and the benchmark shows real numbers.
+
+This requirement replaces the earlier "stay on GitHub Pages" requirement (decision 17, 2026-11-29). Decision 21 keeps the GitHub_Pages_Site live next to Vercel until the Pages_Removal.
 
 #### Acceptance Criteria
 
-1. THE Web_App SHALL stay hosted on GitHub Pages at the Site_Origin.
-2. THE Design_Document SHALL state that GitHub Pages cannot send the COOP and COEP headers needed for Cross_Origin_Isolation, so that `SharedArrayBuffer` is unavailable and ONNX Runtime Web's WASM runs single-threaded on the deployed site.
-3. THE Design_Document SHALL state what single-threaded WASM means for the time of one Reader run and of the Self_Check, measured against the targets of 100 ms per decode attempt and 500 ms per successful read.
-4. WHILE the deployed site lacks Cross_Origin_Isolation, THE Reader_Core SHALL read tiles and report Run_Stats as Requirement 13.12 to 13.14 state.
-5. THE Measure_Page SHALL offer a Reader_Benchmark that runs the Reader_Core 20 times on one tile after session creation and shows the time of each run in milliseconds, the median and mean, the Execution_Provider used, `numThreads` and the `crossOriginIsolated` value, readable on a phone on the deployed site.
-6. THE Feature SHALL add no coi-serviceworker and no other change to the hosting of the Web_App; the scanner spec decides the hosting from the Reader_Benchmark numbers.
+1. THE Web_App SHALL be hosted on Vercel at the Site_Origin, built from `/web` as the Vercel_Config states (install `npm ci` and build `npm run build` in `/web`, output `web/dist`).
+2. THE Vercel_Config SHALL send `Cross-Origin-Opener-Policy: same-origin` and `Cross-Origin-Embedder-Policy: require-corp` on every response, so that every page of the Web_App has Cross_Origin_Isolation.
+3. THE Design_Document SHALL state what multi-threaded and single-threaded WASM and WebGPU mean for the time of one Reader run and of the Self_Check, against the targets of 100 ms per decode attempt and 500 ms per successful read, and SHALL record the Reader_Benchmark numbers the user reports from the deployed site with their date.
+4. WHEN the Reader_Core loads the Reader, THE Reader_Core SHALL set Num_Threads as the glossary defines and report Run_Stats as Requirement 13.12 to 13.14 state.
+5. THE Measure_Page SHALL offer a Reader_Benchmark that runs the Reader 20 times on one Whole_Tile of the Pre_Made_Label 1001 after session creation, and shows the session-create time, the time of each run in milliseconds, the median and mean, the Execution_Provider used, Num_Threads, the `crossOriginIsolated` value, the Multi_Threaded flag and whether the tile decodes to 1001, readable on a phone on the deployed site.
+6. THE Repository SHALL hold the CI_Workflow, which runs `npm ci`, `npm test` and `npm run build` in `/web` on push and pull request and deploys nothing; until the Pages_Removal it SHALL also keep `.github/workflows/deploy-web.yml` unchanged, and after the Pages_Removal it SHALL hold no workflow that deploys to GitHub Pages.
+7. THE Web_App pages SHALL load every subresource from the origin that served the page (the Site_Origin or the GitHub_Pages_Origin), except the requests to the Label_Server, which are CORS requests answered with `Access-Control-Allow-Origin` (Requirement 11), so that COEP `require-corp` blocks nothing the pages need.
+8. THE Kiro_Agent SHALL hold no Vercel credentials and SHALL run no Vercel command that needs a login; the user links the Repository, sets `VITE_LABEL_SERVER_URL` and, after the Pages_Removal, switches GitHub Pages off.
+9. THE Vercel_Config SHALL send `Cache-Control: public, max-age=31536000, immutable` for the files under `/models/` and `/assets/`, because bundle folders are never overwritten and Vite asset names carry a content hash.
+10. THE Vercel_Config SHALL serve every page at a URL that ends in `/` (`trailingSlash: true`), so that the relative asset paths of Vite's `base: './'` resolve, and the redirect from a URL without the slash SHALL keep the Fragment.
+11. WHEN the user has confirmed that the Vercel site works on their phone and asks for the Pages_Removal, THE Kiro_Agent SHALL delete `.github/workflows/deploy-web.yml`, extend the hosting test to require that no workflow deploys to GitHub Pages, and update the README and the Deploy_Commands to the single-origin form; THE Kiro_Agent SHALL NOT do this before the user asks.
+12. WHILE the GitHub_Pages_Site is live, THE Web_App SHALL produce one build output that works both under the GitHub Pages sub-path `/ShadowCode/` and at the Vercel root `/`, with no build-time base-path variable: Vite's `base` SHALL stay `'./'`, every URL a page builds for models, Pre_Made_Labels, Sample_Previews and other pages SHALL be relative to the page URL or to the page's site-root meta tag, and no source file SHALL contain a root-absolute site path; a unit test SHALL check the URL helpers with a GitHub Pages base and a Vercel base.
 
 ### Requirement 25: Pre-made label checks
 
@@ -491,9 +532,23 @@ The scanner screen itself is out of scope. In scope are the Fragment_Codec (Requ
 
 #### Acceptance Criteria
 
-1. THE Web_App SHALL hold each Pre_Made_Label's `label.png` and `label.json` byte-identical to the file of the same name in `/training/export/demo-fixtures/synthetic/<Product_ID>/`.
-2. THE Pre_Made_Label_Test SHALL take the Whole_Tile positions of each Pre_Made_Label from the `whole_tiles` list of that label's `label.json`, at label pixel (round(x mm × PX_PER_MM), round(y mm × PX_PER_MM)).
-3. THE Pre_Made_Label_Test SHALL read each Whole_Tile of `label.png` directly as a TILE_PX × TILE_PX patch with the Reader_Core, without the flatten step, because `label.png` is drawn at PX_PER_MM.
+1. THE Web_App SHALL hold each Pre_Made_Label's `label.png` and `label.json` in `/web/public/premade/<Product_ID>/`, committed, byte-identical to the file of the same name in `/training/export/demo-fixtures/synthetic/<Product_ID>/`; `npm test` SHALL check the committed copies against the SHA-256 recorded in `bundle-manifest.json`, and a Fixture_Test SHALL compare them byte for byte with the source.
+2. THE Pre_Made_Label_Test SHALL take the Whole_Tile positions of each Pre_Made_Label from the `whole_tiles` list of that label's `label.json`, at label pixel (round(x mm × PX_PER_MM), round(y mm × PX_PER_MM)), and SHALL check that they equal `LABEL_LAYOUT.wholeTiles` of `web/src/reader/layout.ts`.
+3. THE Pre_Made_Label_Test SHALL read each Whole_Tile of `label.png` directly as a TILE_PX × TILE_PX patch with the Reader_Core (`readWholeTiles`), without the flatten step, because `label.png` is drawn at PX_PER_MM; it SHALL run in `npm test`, because all its inputs are committed.
 4. THE Pre_Made_Label_Test SHALL pass only when every Whole_Tile, read separately, decodes to 1001, 1002 and 1003 for the Pre_Made_Labels of folders 1001, 1002 and 1003 respectively.
 5. THE Pre_Made_Label_Test SHALL pass only when the `bundle_id` of each Pre_Made_Label's `label.json` equals either the Bundle_ID or the Reader_From_Bundle_ID.
 6. IF a Pre_Made_Label fails to decode to its Product_ID or names a `bundle_id` other than the Bundle_ID and the Reader_From_Bundle_ID, THEN THE Kiro_Agent SHALL stop work on the Pre_Made_Labels and report the label, the decoded result and the `bundle_id` to the user, without shipping that Pre_Made_Label and without any workaround.
+
+### Requirement 26: Bundle switch
+
+**User Story:** As the developer, I want the whole app on one bundle before the create-label work starts, so that the scanner reads labels with the same contract the Label_Server marks them with.
+
+#### Acceptance Criteria
+
+1. THE Bundle_Switch SHALL run as one task before Delivery_Group 1 and SHALL change the app's bundle from the Old_Bundle to the Model_Bundle in `web/src/race/readerSource.ts` (`BUNDLE_ID`), `web/src/reader/__tests__/fixtures.ts` (`BUNDLE_ID`) and `web/scripts/copy-bundle.mjs`.
+2. WHEN the Bundle_Switch is done, `npm test`, `npm run test:fixtures` (after `npm run copy-bundle` for the Model_Bundle) and `npm run build` in `/web` SHALL pass, including the scanner, race, print, codec and reader tests.
+3. THE Bundle_Switch SHALL change existing test expectations only where they pin the app's bundle ID (`TILE_READER_SOURCE` in `web/src/race/__tests__/tileReader.test.ts`) or the copied file set (`bundle.fixtures.test.ts`), and SHALL leave `STAND_IN_BUNDLE_ID` and every other test unchanged.
+4. IF any command of Requirement 26.2 fails after the Bundle_Switch, THEN THE Kiro_Agent SHALL restore the files the Bundle_Switch changed, keep the Old_Bundle for the app, keep the Model_Bundle's Web_Model_Copy for create-label only, and report the failing command, the failing tests and their output to the user.
+5. THE Design_Document SHALL state how the app treats labels printed from the Old_Bundle: the Model_Bundle's `reader.onnx` and `fixtures/` are the Old_Bundle's files byte for byte (same SHA-256 `3c8a9b67…9fea`), so the Reader's output on any label is the same before and after the Bundle_Switch, and only the bundle ID shown in debug views changes.
+6. THE Web_App SHALL keep `/web/public/models/20261126-ba0ab4d/` after a successful Bundle_Switch until the user confirms its removal.
+7. THE Bundle_Switch SHALL update `.kiro/steering/model-bundle.md` to name the Model_Bundle as the app's bundle.

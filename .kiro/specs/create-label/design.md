@@ -2,13 +2,35 @@
 
 ## Overview
 
-Create-label adds three parts to the repository:
+Create-label builds on master (merge `8a424ef`), which already has the tile reader (`web/src/reader`, spec `tile-reader`), the Scanner (`web/src/scanner`, spec `scanner`), the race page (`web/race/`, `web/src/ui/race.ts`, `web/src/race/`, spec `race`), the measure page, `web/src/config.ts` and the fixture-test split. It adds:
 
+- the **Bundle_Switch**: the app moves from `20261126-ba0ab4d` to `20261129-0c5d0ac`, whose `reader.onnx` is the same file;
+- small **Reader_Core additions** in `/web/src/reader`: the `embedding` block of the Contract, `labelImage.ts` (read the Whole_Tiles of a label image at TILE_PX) and Run_Stats;
+- **Vercel hosting** with COOP and COEP, next to the GitHub Pages site until the user confirms Vercel (decision 21), one build for both hosts, and a Reader_Benchmark on the measure page;
 - a Python **Label_Server** in `/server` that marks a Sample (later an upload) with `embedder.onnx` and returns a Marked_Label PNG;
-- a browser **Reader_Core** in `/web/src/reader` that reads 384 × 384 tiles with `reader.onnx`;
-- the **Create_Screen** and **Result_View** in `/web/src/ui/create`, plus the Fragment_Codec and the Session_Catalog function.
+- the **Create_Screen** and **Result_View** in `/web/src/ui/create`, the Fragment_Codec (`web/src/fragment.ts`), and `sessionProducts` (`web/src/sessionProducts.ts`), which adds the Fragment's Product_ID to the existing scanner catalog for one page visit;
+- a small standalone **Scan_Page** (`web/scan/`, `web/src/ui/scan.ts`), the target of the QR link, which runs master's reader and Scanner with the session catalog; the race page stays unchanged (decision 22).
 
-Every model number comes from `contract.json` of bundle `20261129-0c5d0ac` (`contract_version` 3). The design was checked against the actual bundle files on 2026-11-29. Facts measured for this design are marked "measured"; estimates are marked "unmeasured".
+Every model number comes from `contract.json` of bundle `20261129-0c5d0ac` (`contract_version` 3). The design was checked against the actual bundle files on 2026-11-29 and revised against master's code on 2026-11-29 (second round, decisions 11 to 20 in `tasks.md`; third round, decisions 21 to 23). Facts measured for this design are marked "measured"; estimates are marked "unmeasured".
+
+### What master already has and what this spec adds
+
+| Need | Master (reused unchanged unless stated) | Added by this spec |
+|---|---|---|
+| Contract parsing | `parseContract` in `web/src/reader/contract.ts` (MESSAGE_BITS = codec's 64; TILE_PX shapes; flatten; camera; reading) | optional `embedding` block (PX_PER_MM, PRINT_DPI, tile_mm), with `px_per_mm × tile_mm = TILE_PX` |
+| Tile to input | `imageToInput` in `web/src/reader/flatten.ts` | none |
+| ONNX session | `createOnnxRunReader`, `EXECUTION_PROVIDERS = ['webgpu', 'wasm']` in `onnx.ts`; `loadTileReader(baseUrl, options)` in `browser.ts` (fetch, bytes and SHA-256 check, one provider at a time, warm-up run, `executionProvider`) | `numThreads` option and default; `numThreads`, `multiThreaded` and `runReader` on the returned source |
+| Averaging | `meanOf`, `logitsToBits` in `logitWindow.ts` | none |
+| Label geometry | `LABEL_LAYOUT`, `WholeTile`, `tileCornersMm` in `layout.ts` | `wholeTilePixels`, `wholeTileOrigins`, `cropTile`, `readWholeTiles` in `labelImage.ts` |
+| Camera frames | `createFrameReader` in `pipeline.ts`, tags, homography, flatten | none |
+| Reader_Check_1 | `reader.fixtures.test.ts` "reader on the bundle fixtures (10.7)" | none (runs on the new bundle after the switch) |
+| Web copy checks | `bundle.test.ts`, `bundle.fixtures.test.ts`, `scripts/copy-bundle.mjs` | manifest test `webCopy.test.ts`; copy set limited to `contract.json`, `reader.onnx`, `fixtures/` |
+| Scanner and catalog | `createScanner` in `web/src/scanner/scanner.ts`; `PRODUCTS`, `SCANNER_CONFIGURATION` in `web/src/config.ts` | `sessionProducts(hash)` (catalog plus Fragment ID); the Scan_Page uses it |
+| Scanner route | `web/race/index.html` (Vite input `race`), unchanged except the bundle ID | new Scan_Page `web/scan/index.html` (Vite input `scan`), the QR target |
+| Reader source for a camera page | `TILE_READER_SOURCE` in `web/src/race/readerSource.ts` (wraps `loadTileReader`, `createReader()` gives `createFrameReader`) | none; the Scan_Page imports it |
+| Measure page | camera, resolution, track label, ruler, WebGPU check | Reader benchmark section |
+| QR matrix | `qrMatrix` in `web/src/print/qrSheet.ts` (`qrcode` 1.5.4, MIT) | SVG for the Result_View |
+| Pre-made labels | none committed (`print/labels/` holds only a README) | copies in `web/public/premade/` |
 
 ### Facts measured for this design
 
@@ -25,40 +47,52 @@ All runs on the development laptop (Intel Core i7-13620H, Windows), in throwaway
 | `label.png` of the Whole_Label_Fixture, outside the artwork rectangle and outside the 4 marker squares | 0 of 521,860 pixels are not white; each marker square holds only values 0 and 255 |
 | `label.png` of Pre_Made_Labels 1002 and 1003, outside the artwork rectangle | equal to the Whole_Label_Fixture's `label.png`; 1001's `label.png` is byte-identical to it (SHA-256 `a3917fbe…88bf`) |
 | `reader.onnx` (ONNX Runtime Python) on the Whole_Tiles of the Pre_Made_Labels, wrong bits of 63 against `message_bits` | 1001: [1, 0]; 1002: [0, 1]; 1003: [0, 2]. All 6 tiles within the 4-error correction, so Requirement 25.4 as written is expected to pass. |
+| `contract.json` of `20261126-ba0ab4d` and `20261129-0c5d0ac` (read 2026-11-29) | same `models.reader` (8,324,600 bytes, SHA-256 `3c8a9b67daf4d466d37c48faa88ee63802d6d9b761464a65031eaeee10149fea`), same `checkpoint_step` 140000, same `flatten`, `camera` and `reading`; 20261126 has no `embedding` and no `models.embedder`; 20261129 adds them and `reader_from` (bundle `20261126-ba0ab4d`, `max_abs_diff_against_this_checkpoint` 1.7 × 10⁻⁵) |
+| Line ends of the files to be committed (read 2026-11-29) | `contract.json` (20261129), `samples/manifest.json`, the pre-made `label.json` files and `embedder_fixtures/*.json` have CRLF line ends |
+| Tile reader timing (tile-reader design, "Measured timing") | Node, wasm, 4 threads: two reader runs 120 to 190 ms; browser production build on WebGPU: two reader runs about 71 ms (median); Edge without cross-origin isolation, wasm, 1 thread: two reader runs 352 to 1,114 ms |
 
 ### Decisions
 
-The user approved the design on 2026-11-29 with the decisions listed at the top of `tasks.md`. This document was updated on 2026-11-29 to agree with them.
+The user approved the design on 2026-11-29 with the decisions listed at the top of `tasks.md` (first round 1 to 10, second round 11 to 20, third round 21 to 23). This document agrees with all three rounds. The second-round choices R1 to R14 are approved (decision 23), except R6, changed by decision 21, and R7, replaced by decision 22.
 
 | # | Topic | Decision | Status |
 |---|---|---|---|
 | D1 | Self_Check_Threshold | 2 of 2 Whole_Tiles (rule A: both Whole_Tiles decode on their own) | Approved 2026-11-29 |
 | D2 | Max_Concurrency and request timeout | `--concurrency 4`, `--timeout 120`, `UPLOAD_DECODE_SLOTS = 1` | Approved 2026-11-29 |
 | D3 | Label surround | Start from the Whole_Label_Fixture's `label.png` and overwrite only the artwork rectangle. No OpenCV. | Decided (requested as "your call") |
-| D4 | Cross-origin isolation | No COOP/COEP on GitHub Pages; WASM runs with 1 thread; `webgpu` is tried first; no coi-serviceworker in this spec. The Measure_Page gets a Reader_Benchmark (20 runs on one tile) and the scanner spec decides the hosting from its numbers. | Approved 2026-11-29 (coi-serviceworker not adopted) |
+| D4 | Cross-origin isolation | *Superseded by D16 (decision 17).* Was: no COOP/COEP on GitHub Pages, WASM on 1 thread, hosting decided later. Now: Vercel sends COOP and COEP; coi-serviceworker is moot. | Superseded 2026-11-29 |
 | D5 | Wake_Timeout | 30 s placeholder, "unmeasured"; set from the measured Cold_Start_Time when the user reports it | Approved 2026-11-29 |
 | D6 | Web framework | Starlette + uvicorn (no FastAPI) | Decided |
 | D7 | Label_Request format | `multipart/form-data` for Samples and uploads | Decided |
-| D8 | `/create` route | Vite multi-page entry `web/create/index.html` (same pattern as `web/measure/index.html`) | Decided |
+| D8 | `/create/` route | Vite multi-page entry `web/create/index.html` (same pattern as `web/measure/index.html` and `web/race/index.html`) | Decided |
 | D9 | Python property tests | Seeded NumPy RNG with plain parametrised pytest, ≥ 100 cases each; no Hypothesis (MPL-2.0) | Approved 2026-11-29 |
-| D10 | QR library | `qrcode-generator` 2.0.4 (MIT, no dependencies) | Decided |
+| D10 | QR library | Reuse master's `qrcode` 1.5.4 (MIT) through `qrMatrix` in `web/src/print/qrSheet.ts`; `qrcode` moves to dependencies. `qrcode-generator` dropped. | Approved 2026-11-29 (R12, decision 23) |
 | D11 | Samples and previews | Six Samples: `sample-1` (default) plus the five Bundle_Samples `sample_01` … `sample_05`; `samples/manifest.json` copied too but not a Sample. Server and web copies byte-identical to the bundle files. | Approved 2026-11-29 (six Samples) |
 | D12 | Waking-up state and label-request timeout | "Waking up" only until the page's first Health_Endpoint 200; after that "Making your label (attempt k of 3)". Health request aborts at Wake_Timeout; each Label_Request aborts at Label_Request_Timeout = Wake_Timeout + Label_Time (20 s placeholder, "unmeasured"); a label-request timeout or network failure offers the Pre_Made_Labels exactly like the unreachable health path. | Approved 2026-11-29, with the label-request timeout added |
-| D13 | Scanner path in the QR code | `SCANNER_PATH = './'` (site root), one named value, interim until the scanner spec fixes its route; the Fragment must survive from the QR link to the scanner route | Approved 2026-11-29 (interim) |
+| D13 | Scanner path in the QR code | `SCANNER_PATH = 'scan/'`, the Scan_Page (D20); one named value; the Fragment must survive to it | Approved 2026-11-29 (decision 22 replaces `race/` of decision 14 and the interim `./`) |
+| D14 | Reuse master's reader | No second contract parser, input conversion, ONNX loader or averaging; add `embedding`, `labelImage.ts`, `runStats.ts` and three fields on the loader's source | Approved 2026-11-29 (decision 11) |
+| D15 | Bundle switch | The app moves to `20261129-0c5d0ac` in one task before group 1; revert and report on any failure; keep `web/public/models/20261126-ba0ab4d/` until the user confirms removal | Approved 2026-11-29 (decision 13); keeping the old folder approved (R2, decision 23) |
+| D16 | Hosting | Vercel next to GitHub Pages; `vercel.json` at the repository root; COOP `same-origin`, COEP `require-corp`; `trailingSlash: true`; immutable cache for `/models/` and `/assets/`; `ci-web.yml` added next to the unchanged `deploy-web.yml`; the Pages deploy removed only in user-gated task 31 | Approved 2026-11-29 (decision 17, amended by decision 21); R3 to R5 approved (decision 23); R6 changed by decision 21 |
+| D17 | Fragment and the scanner catalog | `sessionProducts(hash)` adds the Fragment's Product_ID to `SCANNER_CONFIGURATION.productCatalog` for the page visit; the Scan_Page passes it to `createScanner`; `config.ts` names win for `PRODUCTS` IDs; the race page does not use it | Approved 2026-11-29 (decision 15, amended by decision 22); R7's "Read" line replaced by D20 |
+| D18 | Fixture convention | `fixtures/` git-ignored, copied by `npm run copy-bundle`; Fixture_Tests named `*.fixtures.test.ts`; pre-made labels committed in `web/public/premade/`; the Pre_Made_Label_Test runs in `npm test` | Approved 2026-11-29 (decision 12; R10 approved by decision 23) |
+| D19 | Line endings | `-text` for every committed copy folder before its first staging, plus `training/export/**`; committed blob SHA-256 checked against the source | Approved 2026-11-29 (decision 18; R8 approved by decision 23) |
+| D20 | Scanner target of the QR link | Standalone Scan_Page `web/scan/` (Vite input `scan`) reusing `createScanner`, `TILE_READER_SOURCE` and `sessionProducts`; its own copy of about 45 lines of camera and frame code; race files untouched; size estimate small | Approved 2026-11-29 (decision 22); gate at task 18.7 |
+| D21 | Two hosts, one build | `base: './'` stays; every URL is page-relative or site-root-meta-relative; no build-time base variable; `ALLOWED_ORIGINS` = GitHub_Pages_Origin + Site_Origin until task 31 | Approved 2026-11-29 (decision 21) |
 
 ## Architecture
 
 ```mermaid
 flowchart LR
-  subgraph Pages["GitHub Pages: https://tiennguyentony.github.io/ShadowCode/"]
+  subgraph Vercel["Vercel: SITE_ORIGIN (COOP same-origin, COEP require-corp)"]
     CS["Create_Screen<br/>web/src/ui/create"]
-    RC["Reader_Core<br/>web/src/reader"]
+    RC["Reader_Core (master)<br/>web/src/reader + labelImage.ts, runStats.ts"]
     MC["Message_Codec<br/>web/src/codec"]
-    FC["Fragment_Codec + Session_Catalog<br/>web/src/ui"]
-    WMC["Web_Model_Copy<br/>public/models/20261129-0c5d0ac/<br/>reader.onnx, contract.json, fixtures/"]
+    FC["Fragment_Codec + sessionProducts<br/>web/src/fragment.ts, web/src/sessionProducts.ts"]
+    RP["Scan_Page (Scanner_Page)<br/>web/scan/, web/src/ui/scan.ts<br/>(race page unchanged)"]
+    WMC["Web_Model_Copy<br/>public/models/20261129-0c5d0ac/<br/>reader.onnx, contract.json"]
     PM["Pre_Made_Labels<br/>public/premade/1001..1003/"]
     SP["Sample previews<br/>public/samples/ (6 PNG files)"]
-    ORT["ORT wasm file<br/>public/ort/"]
+    ORT["ORT wasm file<br/>assets/ (Vite ?url import in browser.ts)"]
   end
   subgraph Run["Google Cloud Run (min 0, max 2)"]
     LS["Label_Server<br/>Starlette + uvicorn"]
@@ -75,9 +109,14 @@ flowchart LR
   RC --> ORT
   CS --> PM
   CS --> SP
+  CS -->|"QR: scan/#id=…&name=…"| RP
+  RP --> FC
+  RP --> RC
 ```
 
-Only `web/src/ui/create/labelClient.ts` talks to the Label_Server. The scanning modules (Reader_Core, Message_Codec, Fragment_Codec, Session_Catalog) never import it (Requirement 21.2), so scanning keeps working when the Label_Server is down.
+The diagram shows the Vercel host. Until task 31 the GitHub Pages site (`https://tiennguyentony.github.io/ShadowCode/`) serves the same `dist/` without COOP/COEP and without a Server_URL (D21).
+
+Only `web/src/ui/create/labelClient.ts` talks to the Label_Server. The scanning modules (Reader_Core, Message_Codec, Fragment_Codec, `sessionProducts`, `web/src/ui/scan.ts`, `web/src/ui/scanStatus.ts`, `web/src/race`, `web/src/ui/race.ts`) never import it (Requirement 21.2), so scanning keeps working when the Label_Server is down.
 
 ### One press of Create
 
@@ -96,8 +135,8 @@ sequenceDiagram
     LS->>LS: 6 Embedder runs under the instance lock, paste into label.png surround
     LS-->>CS: 200 image/png (pHYs 7680/m, tEXt bundle id)
     CS->>CS: createImageBitmap(colorSpaceConversion none) -> RGBA 876 x 1144
-    CS->>RC: read tile (169,169) and tile (169,553) separately
-    RC-->>CS: per tile: logits, decode result, Run_Stats
+    CS->>RC: readWholeTiles: tile (169,169) and tile (169,553), one run each
+    RC-->>CS: per tile: logits, decode result, ms; mean result
     alt passed tiles >= Self_Check_Threshold
       CS->>V: Result_View (label, download, full screen, QR)
     else attempts left
@@ -109,40 +148,110 @@ sequenceDiagram
 
 A status 4xx stops the loop and shows the server's message (15.8). A network error, a status 5xx or no response within Label_Request_Timeout (Wake_Timeout + Label_Time) stops the loop and shows the unreachable state with the Pre_Made_Labels, the same state as an unreachable health request (20.3, 20.13).
 
-### Hosting and cross-origin isolation (Requirement 24)
+### Bundle switch (Requirement 26, D15)
 
-The Web_App stays on GitHub Pages at the Site_Origin. GitHub Pages cannot send custom response headers, so it cannot send `Cross-Origin-Opener-Policy: same-origin` and `Cross-Origin-Embedder-Policy: require-corp`. Without them `crossOriginIsolated` is false, `SharedArrayBuffer` is unavailable, and ONNX Runtime Web's WASM backend runs with 1 thread.
+The app moves from `20261126-ba0ab4d` to `20261129-0c5d0ac` in one task (task 2) before Delivery_Group 1, so that the race page, the Create_Screen, the Label_Server and the tests use one Contract.
 
-What that means for time, against the targets of 100 ms per decode attempt and 500 ms per successful read:
+**What the two contracts say (read 2026-11-29).** `models.reader` is identical in both (8,324,600 bytes, SHA-256 `3c8a9b67daf4d466d37c48faa88ee63802d6d9b761464a65031eaeee10149fea`, same input `image` [1, 3, 384, 384] and output `logits` [1, 64]). 20261129's `reader_from` says its `reader.onnx` and `fixtures/` are the files of `20261126-ba0ab4d` byte for byte, and that a re-export from this bundle's checkpoint differs from the copied file by at most 1.7 × 10⁻⁵ (`max_abs_diff_against_this_checkpoint`). Both bundles have `checkpoint_step` 140000. `flatten`, `camera` and `reading` are identical. 20261126 has no `embedding` block and no `models.embedder`; 20261129 adds `models.embedder` (`embedder.onnx`) and `embedding`.
 
-| Step | Single-thread WASM | Source |
+**How the app treats labels printed from 20261126.** The reader file is the same, so the Reader computes the same logits for the same pixels before and after the switch, and the flatten, camera and frame-averaging numbers are the same. Labels printed from `20261126-ba0ab4d` (the three demo labels, whose `label.json` names that bundle) read exactly as before. The only visible change is the bundle ID on the race page's debug line (`bundle 20261129-0c5d0ac`). The demo labels were not marked by an exported embedder, since 20261126 has no embedder export (their `label.json` records only `bundle_id` 20261126 and `alpha` 0.3); new labels are marked by `embedder.onnx` of 20261129, exported from the same checkpoint step 140000 that the reader came from (`checkpoint_step` 140000; verified by `verification.embedder`, which reads every ONNX-marked held-out tile with `reader.onnx` and gets the same wrong-bit count as for the PyTorch-marked tile).
+
+**What changes in code.** The bundle ID in `web/src/race/readerSource.ts`, `web/src/reader/__tests__/fixtures.ts` and `web/scripts/copy-bundle.mjs`; the bundle ID expected by `TILE_READER_SOURCE` in `web/src/race/__tests__/tileReader.test.ts`; and the copy set. Master's `copy-bundle.mjs` copies every file of the source folder and `bundle.fixtures.test.ts` requires the copy's file list to equal the source's. For 20261129 that would copy `embedder.onnx` (158 MB), `embedder_fixtures/` and `samples/` into `web/public/models/`, where the root `.gitignore` line `!web/public/models/**/*.onnx` would let `embedder.onnx` be committed and Vite would put it into `dist/`. So both are limited to `contract.json`, `reader.onnx` and `fixtures/**`, and the test also requires that no `embedder.onnx` is in the copy. `STAND_IN_BUNDLE_ID` stays `20261126-ba0ab4d` (the stand-in reads nothing; its test stays unchanged).
+
+**Check and fallback.** `npm run copy-bundle`, `npm test`, `npm run test:fixtures` and `npm run build` must pass, scanner and race tests included. `reader.fixtures.test.ts` then runs Reader_Check_1 on the 20261129 `fixtures/` (the same files as 20261126's), and the demo-fixture tests (`pipeline.fixtures.test.ts`, `layout.fixtures.test.ts`) run the same `reader.onnx` on the same frames. If any check fails, the task restores its own changed files, the app stays on 20261126, the 20261129 Web_Model_Copy stays for create-label only, and the user gets the failing command and output.
+
+**Old folder (R2, approved by decision 23).** `web/public/models/20261126-ba0ab4d/` stays after a successful switch until the user confirms its removal: it is 8.3 MB in the deploy and never fetched after the switch, but `print/labels/README.md`, the demo fixtures' `label.json` and the printed labels name that bundle, and keeping it makes a revert a one-line change.
+
+**Steering.** `.kiro/steering/model-bundle.md` names `20261126-ba0ab4d` as the app's bundle; task 2 updates it (R11).
+
+### Hosting on Vercel (Requirement 24, D16, D21)
+
+Vercel becomes the main host (decision 17). GitHub Pages cannot send custom response headers; Vercel can, so every page is cross-origin isolated and ONNX Runtime Web's WASM backend can use threads. GitHub Pages and `deploy-web.yml` stay live, unchanged, until the user confirms the Vercel site on their phone and asks for task 31 (decision 21).
+
+**`vercel.json` at the repository root (R3, approved by decision 23).**
+
+```json
+{
+  "framework": null,
+  "installCommand": "npm ci --prefix web",
+  "buildCommand": "npm run build --prefix web",
+  "outputDirectory": "web/dist",
+  "trailingSlash": true,
+  "headers": [
+    { "source": "/(.*)", "headers": [
+      { "key": "Cross-Origin-Opener-Policy", "value": "same-origin" },
+      { "key": "Cross-Origin-Embedder-Policy", "value": "require-corp" } ] },
+    { "source": "/models/(.*)", "headers": [
+      { "key": "Cache-Control", "value": "public, max-age=31536000, immutable" } ] },
+    { "source": "/assets/(.*)", "headers": [
+      { "key": "Cache-Control", "value": "public, max-age=31536000, immutable" } ] }
+  ]
+}
+```
+
+At the root, Vercel needs no "Root Directory" dashboard setting, which is easy to miss. The alternative, `web/vercel.json` with Root Directory `web`, keeps the file beside the app but depends on that setting. Vercel clones the repository without LFS objects unless LFS support is switched on in the project settings; it stays off, so `server/models/…/embedder.onnx` arrives as a small pointer and is not used.
+
+**COEP `require-corp`, not `credentialless` (R4, approved by decision 23).** Both values give cross-origin isolation. `credentialless` is not supported by Safari ([Remotion docs](https://convert.remotion.dev/docs/miscellaneous/cross-origin-isolation)), so iPhones would not be isolated. `require-corp` blocks cross-origin subresources that send neither CORP nor CORS headers; the pages load none (below). Content was rephrased for compliance with licensing restrictions.
+
+**Resources the pages load.**
+
+| Page | Resources | Origin |
 |---|---|---|
-| Download `ort-wasm-simd-threaded.jsep.wasm` (29,520,971 bytes) and `reader.onnx` (8,324,600 bytes), first visit only | depends on the network; cached after that | file sizes measured |
-| Create the Reader session | about 0.3 to 0.4 s, once per page | measured in Node |
-| One Reader run on one 384 × 384 tile | about 200 ms on the laptop; slower on phones (unmeasured) | measured in Node |
-| Self_Check (2 Reader runs) | about 0.4 s on the laptop | 2 × measured run |
-| Scanner decode attempt (2 tiles per frame, as the tile-reader prompt describes) | about 0.4 s per attempt: **4 times the 100 ms target** | 2 × measured run |
-| Successful read with Confirmation_Count 2 | at least 2 attempts, about 0.8 s: **over the 500 ms target** | 2 × the line above |
+| all | Vite chunks and CSS in `assets/`, `favicon.svg`, `icons.svg` | same |
+| race, scan, measure, create | `models/<bundle_id>/contract.json` and `reader.onnx` (fetch from `loadTileReader`), `ort-wasm-simd-threaded.jsep.wasm` (Vite `?url` asset in `assets/`, `browser.ts`), ORT's worker for threads (started from the same-origin ORT chunk) | same |
+| race | `jsqr` (dynamic import, a Vite chunk), `BarcodeDetector`, camera | same / no network |
+| scan | `models/<bundle_id>/` through `TILE_READER_SOURCE` (`../models/…` from `scan/`), camera | same / no network |
+| measure | camera; `premade/1001/label.png` for the benchmark | same |
+| create | `samples/*.png`, `premade/<id>/*`; `GET /health` and `POST /label` on the Label_Server | same; the Label_Server is a CORS request (`mode: 'cors'`, `Access-Control-Allow-Origin` = Site_Origin), which `require-corp` allows |
+| main (`index.html`) | links to vite.dev, typescriptlang.org and social sites | navigation only (`<a>`), not subresources |
 
-For the Self_Check the WASM time is small next to the server's marking time (seconds), so the Self_Check is not the bottleneck. For the later camera scanner, single-thread WASM misses both targets on the laptop. Two ways out exist:
+The Marked_Label is shown from a `blob:` URL of the fetched response, which is same-origin. The hosting test (task 8.3) checks the HTML entries for absolute URLs in `src` and `<link href>`. With COOP `same-origin`, a link opened in a new tab loses `window.opener`, which no page uses.
 
-1. **WebGPU (adopted).** The Reader_Core tries `webgpu` first when `navigator.gpu` exists and falls back to `wasm`. WebGPU needs no cross-origin isolation. `docs/model-contract.md` records that `reader.onnx` matches the fixtures on WebGPU in Chromium 156. Its time per run is unmeasured; the Reader_Core reports it in Run_Stats so it can be measured on the deployed site.
-2. **coi-serviceworker (not adopted unless the user asks).** `coi-serviceworker` 0.1.7 (MIT) is a service worker that re-serves the site's own responses with COOP/COEP headers, which makes the page cross-origin isolated on GitHub Pages. Measured gain on the laptop: 2 threads 97 ms, 4 threads 57 ms per run. Trade-offs: the first visit reloads the page once after the worker installs; every cross-origin resource the page loads must then send CORP or CORS headers, so the Label_Server responses and any third-party resource need checking; a service worker adds a cache layer that can serve stale files after a deploy; it does not work in private windows of some browsers. **Approved 2026-11-29: not adopted in this spec.** The scanner spec decides the hosting (GitHub Pages as is, coi-serviceworker, or another host) from the Reader_Benchmark numbers below.
+**Threads.** `loadTileReader` sets `ort.env.wasm.numThreads = min(4, navigator.hardwareConcurrency)` when `crossOriginIsolated` is true, else 1, before its first session (Requirement 24.4; ORT reads the value once). The race page gets the same setting, since it uses the same loader. Risk (unmeasured): Vite bundles ORT into a chunk; ORT starts its WASM worker from its own module URL, and if bundling breaks that, session creation with threads fails. The benchmark shows `multiThreaded` on the deployed site at checkpoint 9; if it fails, the fallback is `numThreads = 1` on isolated pages, which still works.
 
-**Reader_Benchmark on the Measure_Page (Requirement 24.5, approved 2026-11-29).** The existing Measure_Page (`web/measure/index.html`, `web/src/ui/measure.ts`) gets a "Reader benchmark" section, with its logic in `web/src/ui/readerBench.ts` and the statistics in the pure `web/src/ui/benchStats.ts`. It works without camera access. Two buttons run the Reader_Core 20 times on `fixtures/01_patch.png` of the Web_Model_Copy, once with providers `['webgpu', 'wasm']` (WebGPU when available) and once with `['wasm']`, after session creation. It shows the session-create time, each run's ms, the median and mean, the Execution_Provider from Run_Stats, `numThreads`, `crossOriginIsolated`, `multiThreaded`, and whether the decoded Product_ID matches the fixture. The layout uses large monospace text, one value per line and no horizontal scroll, so the numbers can be read on a phone on the deployed site.
+**Time against the targets** (100 ms per decode attempt, 500 ms per successful read):
 
-Run_Stats (Requirement 13.12 to 13.14) are returned with every Reader run: `ms` (from `performance.now()`), `provider` (`'webgpu'` or `'wasm'`, the provider whose session was actually created) and `multiThreaded`, which is true only when the provider is `wasm`, `numThreads` > 1 and `globalThis.crossOriginIsolated === true`. On GitHub Pages it is always false.
+| Step | WASM, 1 thread (not isolated) | WASM, 4 threads (isolated) | WebGPU | Source |
+|---|---|---|---|---|
+| Create the Reader session | 0.3 to 0.4 s once per page | similar | similar plus shader compile (warm-up run in `loadTileReader`) | measured in Node (1 thread) |
+| One Reader run on one tile | about 200 ms laptop | about 57 ms laptop | about 35 ms (half of 71 ms for two runs) | Node 1 and 4 threads measured; WebGPU from the tile-reader design |
+| Self_Check (2 runs) | about 0.4 s | about 0.12 s | about 0.07 s | 2 × the line above |
+| Scanner decode attempt (tag detection about 45 ms, 2 flattens about 17 ms, 2 runs) | about 0.46 s | about 0.18 s | about 0.14 s (measured median 139 ms) | tile-reader design |
+| Successful read, Confirmation_Count 2 | about 0.9 s | about 0.36 s | about 0.28 s | 2 × the line above |
 
-**WASM file serving.** The browser imports `onnxruntime-web/webgpu` (the export maps it to `dist/ort.webgpu.bundle.min.mjs`, which holds the WebGPU and WASM backends and no WebGL). That build loads one file at run time, `ort-wasm-simd-threaded.jsep.wasm`. `ort.env.wasm.wasmPaths` must be an absolute URL, because a relative path is resolved against the ort module, not the page (`docs/model-contract.md`). `web/vite.config.ts` uses `base: './'`, so the deployed site root `/ShadowCode/` is not known at build time. Solution:
+The Self_Check is small next to the server's marking time (seconds) on every path. For the camera scanner, threads bring wasm under the 500 ms read target on the laptop but not under 100 ms per attempt; WebGPU stays the first choice (`EXECUTION_PROVIDERS`). Phone numbers are unmeasured; the user reports them from the benchmark at checkpoint 9, and they are recorded here with their date.
 
-- `web/scripts/copy-ort.mjs` copies `node_modules/onnxruntime-web/dist/ort-wasm-simd-threaded.jsep.wasm` to `web/public/ort/` before `dev` and `build` (`predev`, `prebuild` npm scripts). `web/public/ort/` is git-ignored; the file comes from the installed package version.
-- Each HTML entry declares its depth below the site root: `<meta name="tilemark-site-root" content="./">` in `index.html`, `content="../"` in `create/index.html`. `siteRoot()` in `web/src/ui/siteRoot.ts` returns `new URL(meta.content, document.baseURI)`, which is `https://tiennguyentony.github.io/ShadowCode/` on the deployed site and `http://localhost:5173/` in `vite dev`.
-- The UI sets `wasmPaths = new URL('ort/', siteRoot()).href` and the model URL `new URL('models/20261129-0c5d0ac/reader.onnx', siteRoot())`. Both are same-origin, so Requirement 21.1 holds.
-- If Vite's dependency pre-bundling breaks ort's own `import.meta.url` lookups in `vite dev`, the task adds `optimizeDeps: { exclude: ['onnxruntime-web'] }`; the explicit `wasmPaths` makes the build independent of that.
+**Trailing slash (R5, approved by decision 23).** Vite builds with `base: './'`, so `race/index.html` loads `../assets/…`. Served at `/race/` this resolves to `/assets/…`. `trailingSlash: true` makes Vercel redirect `/race` to `/race/` (308), so every page URL ends in `/`. A browser keeps the Fragment across a redirect whose `Location` has none, so `/scan#id=…` arrives at `/scan/#id=…` (Requirement 17.8, 24.10). GitHub Pages does the same for a directory without the slash (`/ShadowCode/scan` → `/ShadowCode/scan/`, 301). The QR code links to `scan/` directly, so the redirect is not normally hit.
 
-### Routing for `/create` (Requirement 15.1)
+**GitHub workflows (R6 changed by decision 21).** `.github/workflows/ci-web.yml` is added: on push and pull request, `npm ci`, `npm test`, `npm run build` in `/web`, `permissions: contents: read`, no Pages permissions and no deploy. `.github/workflows/deploy-web.yml` (on push to `main`/`master`: test, build, upload to Pages, deploy) stays unchanged until task 31. On a push to master both run the tests; the duplication costs one extra CI job and ends with task 31. No `VITE_LABEL_SERVER_URL` is needed in CI. Task 31 (user-gated) deletes `deploy-web.yml`, makes the hosting test require that no workflow deploys to Pages, and the user switches GitHub Pages off.
 
-`web/vite.config.ts` already builds two pages (`index.html` and `measure/index.html`). The Create_Screen becomes a third entry, `create: resolve(import.meta.dirname, 'create/index.html')`. Vite writes `dist/create/index.html`; GitHub Pages serves it at `/ShadowCode/create/` and redirects `/ShadowCode/create` to it. No 404.html redirect trick and no hash routing are needed, and the Fragment (`#id=…`) stays free for the scanner.
+**Site_Origin.** The Vercel production URL, `https://<project>.vercel.app`, is unknown until the user creates the project. The README and the Deploy_Commands use `<SITE_ORIGIN>` until the user reports it at checkpoint 9. `ALLOWED_ORIGINS` holds the production origins only: the Site_Origin and, until task 31, the GitHub_Pages_Origin `https://tiennguyentony.github.io` (an origin has no path, so `/ShadowCode/` is not part of it). Vercel preview deployments have other origins and are not listed, so the Create_Screen there falls back to the Pre_Made_Labels (R14, amended by decision 21). `deploy-web.yml` passes no `VITE_LABEL_SERVER_URL`, so the GitHub Pages build has no Server_URL and its Create_Screen offers the Pre_Made_Labels (20.5); listing the Pages origin costs nothing and only takes effect if the user later adds that variable to the Pages build.
+
+**User steps (Requirement 24.8).** Import the GitHub repository as a Vercel project (no Root Directory change), keep Git LFS support off, set `VITE_LABEL_SERVER_URL` for Production once the Label_Server URL is known and redeploy. After confirming the Vercel site on their phone and asking for task 31: switch GitHub Pages off and redeploy the Label_Server with the single-origin `ALLOWED_ORIGINS`. Kiro holds no Vercel credentials and runs no `vercel` command that needs a login.
+
+**Two hosts, one build (Requirement 24.12, D21).** The same `dist/` serves `https://tiennguyentony.github.io/ShadowCode/` and `https://<project>.vercel.app/`; no build-time base variable is needed:
+
+- `web/vite.config.ts` keeps `base: './'`, so every HTML entry loads `./assets/…` or `../assets/…`, relative to its own URL. That is how master already deploys to `/ShadowCode/`.
+- `web/src/race/readerSource.ts` (used by the race page and the Scan_Page, both one level below the site root) resolves `new URL('../models/<id>/', location.href)`: `/ShadowCode/scan/` → `/ShadowCode/models/<id>/`, `/scan/` → `/models/<id>/`.
+- `web/src/ui/siteRoot.ts` resolves `<meta name="tilemark-site-root" content="../">` against `document.baseURI` (`measure/`, `create/`): `/ShadowCode/create/` → `/ShadowCode/`, `/create/` → `/`. `modelUrl`, `premadeUrl`, the Sample_Preview URLs and `scannerUrl` are built from that root. The pure core `siteRootFrom(content, baseUri)` takes the base URI as an argument so it is tested in Node.
+- `browser.ts` sets `wasmPaths` from `new URL(jsepWasmUrl, import.meta.url)`, relative to the ORT chunk (unchanged from master).
+- No source string starts with `/models/`, `/premade/`, `/samples/`, `/assets/` or a page path.
+
+Tests: `siteRoot.test.ts` (task 6.1) runs the helpers with the base URIs `https://tiennguyentony.github.io/ShadowCode/measure/`, `https://example.vercel.app/measure/` and `http://localhost:4173/measure/`; `scannerUrl.test.ts` (task 22) does the same from `create/`; `hosting.test.ts` (task 8.3) checks `base: './'` and the absence of root-absolute site paths. Building twice with different bases is not needed, because the build has no base-dependent output.
+
+Differences between the hosts while both are live: GitHub Pages sends no COOP/COEP, so `crossOriginIsolated` is false, Num_Threads is 1 and the Reader runs on single-threaded WASM or WebGPU; it sends no immutable cache header; its Create_Screen has no Server_URL. Every page still works there.
+
+**Reader_Benchmark on the Measure_Page (Requirement 24.5, decision 16).** Master's `measure.ts` shows the camera stream, its resolution and track label, a ruler measurement and whether `navigator.gpu` has an adapter; it loads no reader. A "Reader benchmark" section is added, with its logic in `web/src/ui/readerBench.ts` (imported by `measure.ts`) and the statistics in the pure `web/src/ui/benchStats.ts`; the camera and ruler parts stay as they are, and the benchmark works with the camera denied. Two buttons load the reader with master's `loadTileReader(modelUrl('20261129-0c5d0ac'), { bundleId, executionProviders })`, once with `['webgpu', 'wasm']` and once with `['wasm']`, and run `source.runReader` 20 times after session creation on one input: Whole_Tile (row 0, column 0) of `premade/1001/label.png`, cropped with `cropTile` at `wholeTilePixels` and converted once with `imageToInput`. The bundle's `fixtures/` are not deployed (D18), so the committed pre-made label is the only tile that exists on the deployed site (R9). It shows the session-create time, each run's ms, the median and mean, the provider, `numThreads`, `crossOriginIsolated`, `multiThreaded`, and whether the tile decodes to 1001. Large monospace text, one value per line, no horizontal scroll.
+
+**Run_Stats (Requirement 13.12 to 13.14).** `readWholeTiles` times each `runReader` call with `performance.now()` and returns `ms` per tile. The source returned by `loadTileReader` already has `executionProvider` (the provider whose session was created, tried one at a time); it gains `numThreads` (the value set in `ort.env.wasm.numThreads`) and `multiThreaded` = `isMultiThreaded(provider, numThreads, crossOriginIsolated)`, true only for `wasm` with more than 1 thread on an isolated page (`web/src/reader/runStats.ts`).
+
+**WASM file serving.** Unchanged from master: `browser.ts` imports `onnxruntime-web/ort-wasm-simd-threaded.jsep.wasm?url` and sets `ort.env.wasm.wasmPaths = { wasm: new URL(jsepWasmUrl, import.meta.url).href }` (tile-reader D11). Vite emits the file into `assets/` with a hashed name, same-origin. The first plan's `copy-ort.mjs`, `web/public/ort/` and `onnxruntime-web/webgpu` import are dropped (decision 11).
+
+**Site root.** Vite's `base: './'` stays, so `vite preview`, GitHub Pages under `/ShadowCode/` and the Vercel root all work (see "Two hosts, one build"). `web/src/ui/siteRoot.ts` returns `siteRootFrom(meta.content, document.baseURI)` for `<meta name="tilemark-site-root">` (`content="../"` in `measure/index.html` and `create/index.html`), with `modelUrl(bundleId, root?)` and `premadeUrl(id, file, root?)`. The race page and the Scan_Page use `readerSource.ts`'s own `new URL('../models/…', location.href)`.
+
+### Routing for `/create/` (Requirement 15.1)
+
+`web/vite.config.ts` builds three pages (`index.html`, `measure/index.html`, `race/index.html`). The Scan_Page becomes a fourth entry, `scan: resolve(import.meta.dirname, 'scan/index.html')` (task 18.9), and the Create_Screen a fifth, `create: resolve(import.meta.dirname, 'create/index.html')` (task 20.3). Vite writes `dist/scan/index.html` and `dist/create/index.html`; Vercel serves them at `/scan/` and `/create/` and, with `trailingSlash: true`, redirects `/scan` and `/create` to them; GitHub Pages serves them at `/ShadowCode/scan/` and `/ShadowCode/create/`. No rewrites, no 404 trick and no hash routing are needed, and the Fragment (`#id=…`) stays free for the Scan_Page.
 
 ### Model file flow (Requirements 1, 12)
 
@@ -150,7 +259,7 @@ Run_Stats (Requirement 13.12 to 13.14) are returned with every Reader run: `ms` 
 flowchart TD
   B["/training/export/20261129-0c5d0ac/ (git-ignored, read-only)"]
   B -->|"copy every file unchanged"| S["/server/models/20261129-0c5d0ac/<br/>embedder.onnx via Git LFS, rest plain git"]
-  B -->|"copy reader.onnx, contract.json, fixtures/ unchanged"| W["/web/public/models/20261129-0c5d0ac/<br/>plain git, 8.3 MB model"]
+  B -->|"copy reader.onnx, contract.json (committed) and fixtures/ (npm run copy-bundle, git-ignored)"| W["/web/public/models/20261129-0c5d0ac/<br/>plain git, 8.3 MB model"]
   B -->|"copy embedder_fixtures/whole_label/artwork.png unchanged as sample-1.png;<br/>samples/sample_01..05.png and samples/manifest.json unchanged"| SS["/server/samples/"]
   B -->|"same 6 PNG files (no manifest.json)"| WS["/web/public/samples/"]
   D["/training/export/demo-fixtures/synthetic/1001..1003/<br/>label.png, label.json"] -->|"copy unchanged (named exception)"| P["/web/public/premade/1001..1003/"]
@@ -161,8 +270,9 @@ flowchart TD
 - **How the model file is obtained (README).** After a clone: `git lfs install` then `git lfs pull` fetches `embedder.onnx`. On Tony's machine the copy can also be made from `/training/export/20261129-0c5d0ac/` with a plain file copy; `server/app/model_check.py` then confirms bytes and SHA-256.
 - **Start-up check.** The Label_Server checks `embedder.onnx` against `models.embedder.bytes` (158,392,907) and `models.embedder.sha256` before it loads the model (1.4, 1.5). Hashing 158 MB adds a fraction of a second to every cold start (unmeasured on Cloud Run).
 - **Container build check (12.2).** The Dockerfile runs `python -m app.model_check models/20261129-0c5d0ac` right after copying the models. The check is stdlib-only. If the file starts with `version https://git-lfs.github.com/spec/v1`, the build fails with "embedder.onnx is a Git LFS pointer, not the model: run `git lfs install` and `git lfs pull`, then build again". Otherwise it compares bytes and SHA-256 with the Contract.
-- **GitHub Actions.** `.github/workflows/deploy-web.yml` uses `actions/checkout@v7` without `lfs: true`, so `server/models/…/embedder.onnx` is checked out as a small pointer file and no LFS bandwidth is used. `/web` has no LFS files, so the web build is unaffected. The workflow needs one addition: `env: VITE_LABEL_SERVER_URL: ${{ vars.LABEL_SERVER_URL }}` on the build step, so the Server_URL comes from a repository variable (not a secret; it is a public URL). Until the variable is set the build has no Server_URL and the Create_Screen offers the Pre_Made_Labels (20.5).
-- **Tests in CI.** `/training/export/` is git-ignored, so CI has no Model_Bundle. Every `/web` test therefore reads the committed copies in `/web`. The byte-identity checks against the Model_Bundle (1.1, 1.2, 1.10, 25.1) use a manifest of relative path, byte count and SHA-256 recorded from the Model_Bundle when the copy is made (`web/src/reader/__tests__/bundle-manifest.json`, `server/tests/bundle_manifest.json`; the manifests live outside the copy folders, so the copies stay byte-identical). When the Model_Bundle folder exists (path from `TILEMARK_BUNDLE_SRC`, default `../training/export/20261129-0c5d0ac` from `/web` or `/server`), the tests also compare against it directly. For `contract.json` the pinned SHA-256 is `4f4bf9a61127fcaa4865c851366e0099df94793db4c5e9063e968c99e12635a5`.
+- **Line endings (D19, decision 18).** Nothing under `training/export/` is tracked or ever was (`training/.gitignore` ignores `export/`; `git ls-files training/export` and `git log --all -- training/export` are empty), so no stored blob has changed line endings. The files to be committed include CRLF text (`contract.json`, `samples/manifest.json`, the pre-made `label.json`, `embedder_fixtures/*.json`). `.gitattributes` already has `web/public/models/** -text` (task 1.1). Each copy task adds its `-text` line before staging: `server/models/**` and `training/export/**` (task 10.1), `server/samples/**` (10.2), `web/public/premade/**` (3.1) and `web/public/samples/**` (20.1). After each commit, the SHA-256 of `git cat-file blob HEAD:<path>` must equal the source file (for `embedder.onnx`, the working-tree file, with the blob an LFS pointer).
+- **Vercel and CI checkouts.** Vercel clones without LFS objects (project setting off), and `ci-web.yml` and the unchanged `deploy-web.yml` use `actions/checkout` without `lfs: true`, so `server/models/…/embedder.onnx` arrives as a small pointer and no LFS bandwidth is used. `/web` has no LFS files. The Server_URL comes from the Vercel project's `VITE_LABEL_SERVER_URL` (a public URL, not a secret), set by the user. Until it is set the build has no Server_URL and the Create_Screen offers the Pre_Made_Labels (20.5).
+- **Tests in CI (D18, master's convention).** `/training/export/` and the Web_Model_Copy's `fixtures/` are git-ignored, so CI has neither. `npm test` (and `ci-web.yml`) runs every test except `*.fixtures.test.ts`, and reads only committed files: `bundle.test.ts` (reader.onnx bytes and SHA-256 against the Contract), `webCopy.test.ts` (committed files against `web/src/reader/__tests__/bundle-manifest.json`, `contract.json` SHA-256 `4f4bf9a61127fcaa4865c851366e0099df94793db4c5e9063e968c99e12635a5`, no `embedder.onnx` under `web/public/`) and `premade.test.ts`. `npm run test:fixtures` runs the Fixture_Tests: `bundle.fixtures.test.ts` (copy against the Model_Bundle, path from `TILEMARK_BUNDLE_SRC`), `reader.fixtures.test.ts` (Reader_Check_1), `premade.fixtures.test.ts` and the demo-fixture tests (`TILEMARK_DEMO_FIXTURES`). A missing folder fails with its path (`requireDir`). The server's manifest is `server/tests/bundle_manifest.json`; when the Model_Bundle folder exists the server tests also compare against it directly.
 
 ### Server design
 
@@ -196,9 +306,9 @@ Memory per instance (2 GiB limit):
 | Python, NumPy, ORT, Embedder session with weights and arena after the first runs | about 661 MB | measured RSS on the laptop; Linux is expected to be similar (unmeasured) |
 | `label.png` surround and Samples in memory | about 3 MB + 1.3 MB per Sample (6 Samples: about 8 MB) | 876 × 1144 × 3; 538 × 806 × 3 |
 | One Sample request: padded artwork 768 × 1152 × 3, one float32 square 1.77 MB in and out, the label 3 MB, the PNG about 0.5 MB | about 15 MB | computed |
-| One upload request at the limits (Delivery_Group 4): body 10 MiB, decoded 6000 × 6000 RGBA 144 MB, RGB 108 MB, EXIF transpose copy 108 MB, resize intermediates under 20 MB | about 390 MB peak | computed |
+| One upload request at the limits (Delivery_Group 5): body 10 MiB, decoded 6000 × 6000 RGBA 144 MB, RGB 108 MB, EXIF transpose copy 108 MB, resize intermediates under 20 MB | about 390 MB peak | computed |
 
-With uploads, 4 concurrent full-size decodes would need about 661 + 4 × 390 ≈ 2.2 GB, over the limit. Delivery_Group 4 therefore adds one more named setting, `UPLOAD_DECODE_SLOTS = 1`: a semaphore around decode and Artwork_Fit, so at most one large upload is decoded at a time. Peak with Max_Concurrency 4: about 661 + 390 + 3 × 15 ≈ 1.1 GB, leaving about 0.9 GB headroom. Without uploads (Delivery_Groups 2 and 3) 4 requests need under 0.75 GB.
+With uploads, 4 concurrent full-size decodes would need about 661 + 4 × 390 ≈ 2.2 GB, over the limit. Delivery_Group 5 therefore adds one more named setting, `UPLOAD_DECODE_SLOTS = 1`: a semaphore around decode and Artwork_Fit, so at most one large upload is decoded at a time. Peak with Max_Concurrency 4: about 661 + 390 + 3 × 15 ≈ 1.1 GB, leaving about 0.9 GB headroom. Without uploads (Delivery_Groups 3 and 4) 4 requests need under 0.75 GB.
 
 Why 4 and not 1: with `--concurrency 1`, every second simultaneous visitor makes Cloud Run start the second instance (another cold start), and a third waits in Cloud Run's queue. With 4, up to 4 requests per instance wait in the process's FIFO lock, which costs only their small buffers. Why not more: each queued label waits for all labels ahead of it; at an estimated 2 to 10 s per label on Cloud Run (unmeasured), the fourth waits up to about 40 s, which is close to the Label_Request_Timeout of 50 s. A higher number would only lengthen that queue.
 
@@ -217,9 +327,9 @@ Embedder time on Cloud Run (unmeasured): the laptop gives 1.41 s for one whole l
 3. parses the bytes in memory with `python_multipart`'s `MultipartParser` and callbacks that append to `bytearray`s;
 4. rejects an `artwork` part over Max_Upload_Bytes with 413.
 
-The same reader is used in Delivery_Group 2, so an upload sent to a server without Upload_Support gets the 400 of 2.9 rather than a size error.
+The same reader is used in Delivery_Group 3, so an upload sent to a server without Upload_Support gets the 400 of 2.9 rather than a size error.
 
-**Image checks (Delivery_Group 4).** `Image.open(BytesIO(data), formats=['PNG', 'JPEG'])` identifies the format from the content only (3.2); anything else raises and becomes 415. `Image.open` is lazy: it reads the header, so `im.size` is checked against Max_Image_Side (413) and Min_Image_Side (400) before `im.load()` decodes pixels (3.4). `Image.MAX_IMAGE_PIXELS` is set to Max_Image_Side² so Pillow's own decompression-bomb guard agrees with the setting. Then `ImageOps.exif_transpose`, transparency composited onto white with `Image.alpha_composite` on RGBA, conversion to RGB (3.6), and the Artwork_Fit (scale `max(538 / w, 806 / h)` with Lanczos, centre crop, as `fit_artwork` in `training/make_label.py` does; not imported). Every Pillow error class (`OSError`, `ValueError`, `SyntaxError`, `Image.DecompressionBombError`, `EOFError`) during decode maps to 415, so malformed bytes never give 500 (3.7).
+**Image checks (Delivery_Group 5).** `Image.open(BytesIO(data), formats=['PNG', 'JPEG'])` identifies the format from the content only (3.2); anything else raises and becomes 415. `Image.open` is lazy: it reads the header, so `im.size` is checked against Max_Image_Side (413) and Min_Image_Side (400) before `im.load()` decodes pixels (3.4). `Image.MAX_IMAGE_PIXELS` is set to Max_Image_Side² so Pillow's own decompression-bomb guard agrees with the setting. Then `ImageOps.exif_transpose`, transparency composited onto white with `Image.alpha_composite` on RGBA, conversion to RGB (3.6), and the Artwork_Fit (scale `max(538 / w, 806 / h)` with Lanczos, centre crop, as `fit_artwork` in `training/make_label.py` does; not imported). Every Pillow error class (`OSError`, `ValueError`, `SyntaxError`, `Image.DecompressionBombError`, `EOFError`) during decode maps to 415, so malformed bytes never give 500 (3.7).
 
 **Logging (9.3).** uvicorn's access log is switched off (`--no-access-log`), because it writes client addresses and paths. The app writes one JSON line per Label_Request: `{"status": 200, "ms": 2310, "source": "sample", "upload_bytes": 0}`. Nothing else about a request is logged. Cloud Run's own platform request log (outside the container) still records each HTTP request; the README says so.
 
@@ -241,15 +351,19 @@ gcloud run deploy tilemark-label `
   --memory 2Gi --cpu 2 --cpu-boost `
   --concurrency 4 --timeout 120 `
   --allow-unauthenticated `
-  --set-env-vars "ALLOWED_ORIGINS=https://tiennguyentony.github.io"
+  --set-env-vars "^;^ALLOWED_ORIGINS=https://tiennguyentony.github.io,<SITE_ORIGIN>"
 ```
+
+After task 31 (GitHub Pages removed) the last line becomes `--set-env-vars "ALLOWED_ORIGINS=<SITE_ORIGIN>"`.
 
 bash: the same, with `python -m pytest -q || { echo "Server tests failed: not deploying"; exit 1; }` and `\` line ends.
 
 - `--source .` sends `/server` to Cloud Build, which builds the Dockerfile there. `server/.gcloudignore` lists what to leave out (`tests/`, `.venv/`, `__pycache__/`, `.pytest_cache/`). It is needed because without it gcloud derives the ignore list from `.gitignore` files, and the root `.gitignore` ignores `*.onnx`.
 - `--cpu-boost` gives extra CPU during start-up, which shortens the model hash and load in a cold start.
 - Alternative for users with Docker: `docker build -t <REGION>-docker.pkg.dev/<PROJECT>/tilemark/label:<bundle_id> server`, `docker push …`, `gcloud run deploy tilemark-label --image … ` with the same flags. The test step stays first.
-- `ALLOWED_ORIGINS` holds only the Site_Origin (11.4). An origin is scheme + host, so the `/ShadowCode/` path is not part of it.
+- `ALLOWED_ORIGINS` holds the production origins (11.4): the GitHub_Pages_Origin `https://tiennguyentony.github.io` until task 31, and the Site_Origin, the Vercel production URL `https://<project>.vercel.app` that the user reports at checkpoint 9; `<SITE_ORIGIN>` is the placeholder until then. Vercel preview origins are not included (R14, amended by decision 21).
+- `gcloud --set-env-vars` splits on commas, so a comma-separated value needs gcloud's alternate delimiter: the leading `^;^` makes `;` the separator between variables and keeps the comma inside `ALLOWED_ORIGINS` (12.9; `gcloud topic escaping`). `server/app/config.py` splits the value on commas and trims each entry.
+- After the first deploy the user sets `VITE_LABEL_SERVER_URL` to the Cloud Run URL in the Vercel project and redeploys the site.
 
 ### Web design
 
@@ -257,7 +371,7 @@ bash: the same, with `python -m pytest -q || { echo "Server tests failed: not de
 
 **Samples and previews (D11, approved 2026-11-29: six Samples).** The Sample_Folder `server/samples/` holds `sample-1.png` (byte-identical to the bundle's `embedder_fixtures/whole_label/artwork.png`, the default Sample, 5.5) and the bundle's `samples/sample_01.png` … `sample_05.png` and `samples/manifest.json`, copied unchanged with their names kept (5.1). All 5 Bundle_Samples were checked on 2026-11-29: 538 × 806, RGB; the training tool checked each with Product_IDs 1001 to 1003 (`samples/manifest.json`). The Label_Server lists only PNG files of Artwork_Size; `manifest.json` and every other non-PNG file are ignored and are not Samples (5.6). The Sample list is exactly `sample-1`, `sample_01` … `sample_05` (5.7). The Create_Screen must show previews even when the Label_Server is down, so the same 6 PNG files are copied unchanged to `web/public/samples/` (5.8; `manifest.json` is not needed there). A static list in `web/src/ui/create/samples.ts` names the 6 Samples, `sample-1` first. The Create_Screen offers the Samples that are both in that list and in the Health_Endpoint's `samples`; before the health answer arrives it shows the static list. A Sample added only on the server (5.3) is accepted by the server but appears in the web only after its preview is copied to `/web` too.
 
-**Pre_Made_Labels.** `web/public/premade/<id>/label.png` and `label.json` for 1001, 1002, 1003, byte-identical to `/training/export/demo-fixtures/synthetic/<id>/`. `web/src/ui/create/premade.ts` lists the three ids; name and `bundle_id` come from each `label.json`.
+**Pre_Made_Labels (D18).** Master commits no pre-made label (`print/labels/` holds only a README that asks Tony to copy them there). `web/public/premade/<id>/label.png` and `label.json` for 1001, 1002, 1003 are copied byte-identical from `/training/export/demo-fixtures/synthetic/<id>/` and committed, because the offline fallback and the benchmark need them on the deployed site; they are app files, not fixtures. The rest of each demo-fixture folder (`NN_frame.png`, patches, `NN.json`) stays a git-ignored fixture. `web/src/ui/create/premade.ts` lists the three ids; name and `bundle_id` come from each `label.json`. Their `label.json` names `20261126-ba0ab4d`, the Reader_From_Bundle_ID, which Requirement 25.5 accepts.
 
 **PNG decode for the Self_Check (16.1).** `createImageBitmap(blob, { colorSpaceConversion: 'none', premultiplyAlpha: 'none' })`, drawn onto a canvas of the bitmap's size with smoothing off, then `getImageData`. The Marked_Label has no alpha, so the RGB values arrive unchanged. Risk: browsers with fingerprinting protection (Firefox `resistFingerprinting`, Brave) can add noise to `getImageData`; the Self_Check would then fail and retry. If that shows up, the alternative is the pure decoder `fast-png` 8.0.0 (MIT) in the browser. Not adopted now.
 
@@ -265,9 +379,35 @@ bash: the same, with `python -m pytest -q || { echo "Server tests failed: not de
 
 **Full screen (17.4).** The Result_View puts the label `<img>` in a container and calls `container.requestFullscreen()`. CSS `object-fit: contain` keeps the aspect ratio, `image-rendering: pixelated` turns smoothing off.
 
-**QR code (17.5, D10).** `qrcode-generator` 2.0.4 (MIT, no dependencies; the alternative `qrcode` 1.5.4 is also MIT but pulls in `pngjs`, `yargs` and `dijkstrajs`). Error correction level M, rendered as an SVG string. Content: the Scanner_URL, `new URL(SCANNER_PATH, siteRoot()).href + formatFragment(id, name)`. **Approved 2026-11-29 as interim (D13):** `SCANNER_PATH = './'`, the site root, until the scanner spec names its route. It is one named constant, defined only in `web/src/ui/create/config.ts` (17.7).
+**QR code (17.5, D10, R12 approved by decision 23).** Master already uses `qrcode` 1.5.4 (MIT) for the print QR sheet: `qrMatrix(text)` in `web/src/print/qrSheet.ts` returns the module matrix, and the sheet draws its own SVG. The Result_View reuses `qrMatrix` and draws an SVG in `web/src/ui/create/qr.ts`; `qrcode` moves from devDependencies to dependencies because it now ships in the browser bundle. Only `QRCode.create` is used, so its CLI dependencies are not bundled. Content: the Scanner_URL, `new URL(SCANNER_PATH, siteRoot()).href + formatFragment(id, name)`, with `SCANNER_PATH = 'scan/'` (D13, decision 22), one named constant defined only in `web/src/ui/create/config.ts` (17.7). From `<SITE_ORIGIN>/create/` this gives `<SITE_ORIGIN>/scan/#id=…&name=…`; from `https://tiennguyentony.github.io/ShadowCode/create/` it gives `https://tiennguyentony.github.io/ShadowCode/scan/#id=…&name=…`.
 
-**Fragment survives to the scanner route (17.8).** The QR link only works if the `#id=…&name=…` part reaches the scanner page. A test checks that the built Scanner_URL ends with the Fragment and that `new URL(url).hash` parses back to the same id and name. A static test checks the site entry at `SCANNER_PATH` (`web/index.html`, `web/src/main.ts` and the modules they import) and any `web/public/404.html` or redirect script: no `location.replace`, `location.assign`, `location.href =`, `history.replaceState` or `history.pushState` call unless the same expression carries `location.hash`. The test lists the files it checked. A comment at `SCANNER_PATH` and the README state that the future scanner route, and any redirect or base-path normalisation, must keep `location.hash`.
+**Fragment survives to the Scan_Page (17.8).** The QR link only works if the `#id=…&name=…` part reaches the Scan_Page. A test checks, for a Vercel, a GitHub Pages and a localhost base, that the built Scanner_URL is `<site root>scan/` plus the Fragment and that `new URL(url).hash` parses back to the same id and name. A static test checks the Scan_Page entry (`web/scan/index.html`, `web/src/ui/scan.ts` and the modules they import), any `web/public/404.html`, and the `redirects` and `rewrites` of `/vercel.json`: no `location.replace`, `location.assign`, `location.href =`, `history.replaceState` or `history.pushState` call unless the same expression carries `location.hash`, and no Vercel redirect for `/scan`. `scan.ts` makes none of these calls. The Vercel `trailingSlash` redirect and the GitHub Pages directory redirect keep the hash because the browser carries it across a redirect. The test lists the files it checked. A comment at `SCANNER_PATH` and the README say that the Scan_Page route, and any redirect or base-path normalisation, must keep `location.hash`.
+
+**Scan_Page (Requirement 19, D17, D20, decision 22).** A standalone page that scans one label and shows its product, with no race logic. The race page and its catalog stay unchanged.
+
+- Entry: `web/scan/index.html` (video, a status block, hint, error and debug lines; script `../src/ui/scan.ts`), Vite input `scan` in `web/vite.config.ts`. A new multi-page entry, like `measure` and `race`, so the route is `scan/` on both hosts with no rewrite.
+- Reader: `TILE_READER_SOURCE` from `web/src/race/readerSource.ts`, master's wrapper of `loadTileReader` (`createReader()` returns `createFrameReader({ contract, runReader })`, the 3-frame logit window). The module lives in `web/src/race/` but holds no race logic: it imports only `../reader/browser` and types from `./tileReader`. Reusing it keeps one `BUNDLE_ID` for both camera pages (the Bundle_Switch sets it once), and its `../models/` URL works from `scan/` as from `race/` on both hosts.
+- Scanner: `createScanner(session.configuration)` with `session = sessionProducts(location.hash)`, built once per page load. The 2-in-a-row rule and the catalog check are master's, unchanged. Names come from `session.nameOf`: `PRODUCTS` names (from `config.ts`) for 1001 to 1003, the Fragment's name for the Fragment's ID.
+- Camera and frames: the race page's camera code (`startCamera`, `nextVideoFrame`, `captureFrame`) is module-private in `web/src/ui/race.ts`, tied to that module's DOM elements and canvases, and importing `ui/race.ts` would run the race page. It is therefore not reusable without extraction. Extracting it into a shared module would change `ui/race.ts`, which decision 22 forbids, so `scan.ts` holds its own copy of about 45 lines (rear camera, ideal 1080 × 1920, `requestVideoFrameCallback` with `requestAnimationFrame` fallback, canvas `getImageData`). A later refactor may merge the two copies; this spec does not.
+- Loop: one Reader and one Scanner per page load; per frame `scanner.push((await read(frame)).result)`; the Reader_Hint is shown as on the race page; a Shown_Product stays on screen as its name and `ID <Product_ID>` until another is shown (19.8). No product name, not even the Fragment's, appears before the Scanner confirms a read, and the page has no aim box (ui-design steering). Styles use only the variables of `web/src/ui/tokens.css`; that file and the `design/tilemark-design/` handoff do not exist on the Work_Branch yet (checked 2026-11-29), so task 18.9 stops and asks if they are still missing. The display text comes from the pure `web/src/ui/scanStatus.ts` (`scanStatusLines`), so it is unit-tested in Node.
+- Imports of `scan.ts`: `../race/readerSource`, types from `../race/tileReader`, `../scanner/scanner`, `../sessionProducts`, `./scanStatus`. Never `../race/race`, `../race/qrText`, `../race/frameRate` or `./race` (19.9). No product name is typed in, so `race.isolation.test.ts`'s "names only in `config.ts`" rule holds for the new files too (checked by the Scan_Page test).
+
+**Scan page size: small.** Files created or changed, with approximate line counts:
+
+| File | Change | Lines (about) |
+|---|---|---|
+| `web/scan/index.html` | new | 35 |
+| `web/src/ui/scan.ts` | new: wiring, camera and frame copy (45), loop, render | 130 |
+| `web/src/ui/scanStatus.ts` | new, pure display text | 35 |
+| `web/src/ui/__tests__/scan.test.ts` | new: status text, static imports, Vite input, no product names | 90 |
+| `web/vite.config.ts` | changed: one `scan` input line | 1 |
+| `web/src/ui/create/config.ts` | `SCANNER_PATH = 'scan/'` (file is new in task 17.1 anyway) | 0 extra |
+| `web/src/__tests__/hosting.test.ts`, `scannerUrl.test.ts`, `isolation.test.ts` | list `scan/` files instead of race files | a few lines each |
+| race files (`web/race/`, `web/src/ui/race.ts`, `web/src/race/**`) | none | 0 |
+
+About 200 lines of non-test code, reusing `createScanner`, `TILE_READER_SOURCE` and `sessionProducts` (already planned in task 18.5). The one cost is the duplicated camera code. Task 18.7 re-checks this estimate before coding and stops for the user if a race file would have to change or the code grows well past it.
+
+**Fallback: Read line on the race page (former R7, only if the user chooses it at task 18.7).** `web/src/ui/race.ts` builds `sessionProducts(location.hash)` once at start-up; `onStart` passes `session.configuration` to `createScanner` in place of `SCANNER_CONFIGURATION`. The Race_Catalog, the QR parser, the timers and the totals stay `PRODUCTS`. In `tilemarkLoop`, a Shown_Product outside the Race_Catalog is written to a new `<div id="read">` in `web/race/index.html` as "Read: <name> (<Product_ID>)". `SCANNER_PATH` becomes `'race/'` and task 22 checks the race entry. Smaller (about 15 changed lines) but it changes two race files and mixes a non-race read into the race screen. Not planned.
 
 **Wake_Timeout, Label_Time and the waking-up state (D5, D12, approved 2026-11-29).**
 
@@ -298,7 +438,7 @@ server/
     samples.py       load Sample_Folder at start-up: PNG files of Artwork_Size only; non-PNG files ignored
     png.py           encode_label_png (pHYs, tEXt)
     request.py       capped body read, in-memory multipart parse, validation -> LabelRequest | ApiError
-    uploads.py       (Delivery_Group 4) sniff, header checks, decode, RGB, Artwork_Fit
+    uploads.py       (Delivery_Group 5) sniff, header checks, decode, RGB, Artwork_Fit
     main.py          Starlette app, lifespan, routes, CORS, JSON errors, request log line
   models/20261129-0c5d0ac/   Server_Model_Copy (embedder.onnx via LFS)
   samples/                    Sample_Folder: sample-1.png, sample_01.png … sample_05.png, manifest.json (ignored)
@@ -314,8 +454,8 @@ MAX_UPLOAD_BYTES = 10 * 1024 * 1024
 MAX_IMAGE_SIDE = 6000
 MIN_IMAGE_SIDE = 64
 MAX_BODY_BYTES = MAX_UPLOAD_BYTES + 64 * 1024
-UPLOAD_DECODE_SLOTS = 1          # Delivery_Group 4; approved 2026-11-29
-UPLOAD_SUPPORT = False           # True once Delivery_Group 4 ships
+UPLOAD_DECODE_SLOTS = 1          # Delivery_Group 5; approved 2026-11-29
+UPLOAD_SUPPORT = False           # True once Delivery_Group 5 ships
 SAMPLE_ID_RE = r"^[a-z0-9_-]{1,64}$"   # approved 2026-11-29 (six Samples, underscore allowed)
 
 # contract.py
@@ -353,10 +493,10 @@ HTTP interface:
 | Route | Request | Success | Notes |
 |---|---|---|---|
 | `GET /health` | none | 200 `{"status": "ok", "bundle_id": "20261129-0c5d0ac", "samples": ["sample-1", "sample_01", "sample_02", "sample_03", "sample_04", "sample_05"], "uploads": false}` | served only after start-up completed (10.2) |
-| `POST /label` | `multipart/form-data`: `bits` (64 characters `0`/`1`, Message index order) and exactly one of `sample_id` (text) or `artwork` (file, Delivery_Group 4) | 200 `image/png`, body = Marked_Label; headers `X-Tilemark-Bundle-Id`, `Cache-Control: no-store` | errors: JSON `{"error": "...", "field": "bits"}` |
+| `POST /label` | `multipart/form-data`: `bits` (64 characters `0`/`1`, Message index order) and exactly one of `sample_id` (text) or `artwork` (file, Delivery_Group 5) | 200 `image/png`, body = Marked_Label; headers `X-Tilemark-Bundle-Id`, `Cache-Control: no-store` | errors: JSON `{"error": "...", "field": "bits"}` |
 | `OPTIONS *` | CORS preflight | handled by `CORSMiddleware` | normally not sent, see below |
 
-**Request format (D7).** `multipart/form-data` is one of the three CORS-safelisted content types, so a `fetch` with a `FormData` body and no custom headers is a "simple" request and the browser sends no preflight. That saves one round trip on every label, and during a cold start the preflight would itself wait for the instance. The same format carries the upload in Delivery_Group 4, so there is one parser and one client call. JSON for Samples would need a preflight (`application/json` is not safelisted). `bits` is a 64-character string instead of 64 fields, so the 400 of 2.3 can name one field and the length check is a regex.
+**Request format (D7).** `multipart/form-data` is one of the three CORS-safelisted content types, so a `fetch` with a `FormData` body and no custom headers is a "simple" request and the browser sends no preflight. That saves one round trip on every label, and during a cold start the preflight would itself wait for the instance. The same format carries the upload in Delivery_Group 5, so there is one parser and one client call. JSON for Samples would need a preflight (`application/json` is not safelisted). `bits` is a 64-character string instead of 64 fields, so the 400 of 2.3 can name one field and the length check is a regex.
 
 **Validation order in `POST /label`.** (1) body size → 413; (2) content type not `multipart/form-data` or unparseable body → 400; (3) `bits` → 400 naming `bits`; (4) `sample_id` and `artwork` both present or both missing → 400 naming both; (5) `artwork` present without Upload_Support → 400 "uploads are not supported"; (6) `sample_id` not matching `^[a-z0-9_-]{1,64}$` → 400, before any lookup; (7) unknown Sample_ID → 404 naming it. Samples are looked up in the in-memory dictionary built at start-up, never by joining a path from the request, so the request cannot reach the file system at all.
 
@@ -384,80 +524,104 @@ No secrets, keys or credentials in code, config or image (9.4); the only env var
 
 ### Web (`/web`)
 
+Files marked (master) exist and are reused; (changed) exist and get the change named; the rest are new.
+
 ```
+vercel.json                       Vercel_Config (repository root)
+.github/workflows/ci-web.yml      CI_Workflow (next to deploy-web.yml)
+.github/workflows/deploy-web.yml  (master) GitHub Pages deploy, unchanged until task 31 deletes it
 web/
+  vite.config.ts                  (changed) inputs scan and create added; base './' unchanged
   create/index.html               Create_Route entry (meta tilemark-site-root "../")
-  public/models/20261129-0c5d0ac/ Web_Model_Copy: reader.onnx, contract.json, fixtures/
-  public/premade/1001..1003/      label.png, label.json
+  scan/index.html                 Scan_Page entry
+  measure/index.html              (changed) meta tilemark-site-root "../", benchmark section
+  race/index.html                 (master) unchanged
+  public/models/20261129-0c5d0ac/ Web_Model_Copy: reader.onnx, contract.json (committed); fixtures/ (git-ignored)
+  public/models/20261126-ba0ab4d/ (master) Old_Bundle copy, kept until the user confirms removal
+  public/premade/1001..1003/      label.png, label.json (committed)
   public/samples/                 Sample_Previews: sample-1.png, sample_01.png … sample_05.png
-  public/ort/                     git-ignored, filled by scripts/copy-ort.mjs
-  scripts/copy-ort.mjs
+  scripts/copy-bundle.mjs         (changed) bundle 20261129-0c5d0ac; copies contract.json, reader.onnx, fixtures/ only
+  src/config.ts                   (master) PRODUCTS, SCANNER_CONFIGURATION, productName
+  src/fragment.ts                 Fragment_Codec (pure, no imports)
+  src/sessionProducts.ts          sessionProducts (pure; imports ./config, ./fragment)
+  src/scanner/scanner.ts          (master) createScanner
+  src/race/readerSource.ts        (changed by task 2 only) BUNDLE_ID '20261129-0c5d0ac'; also used by the Scan_Page
   src/reader/
-    contract.ts    Contract type, parseContract (checks 64 / 384)
-    input.ts       imageToInput
-    average.ts     averageLogits, logitsToBits
-    tiles.ts       wholeTileOrigins, cropTile
-    reader.ts      createReaderCore
-    index.ts
-    __tests__/
+    contract.ts    (changed) parseContract + optional embedding
+    flatten.ts     (master) imageToInput, flatten
+    onnx.ts        (master) createOnnxRunReader, EXECUTION_PROVIDERS
+    browser.ts     (changed) loadTileReader + numThreads, multiThreaded, runReader
+    logitWindow.ts (master) LogitWindow, meanOf, logitsToBits
+    layout.ts      (master) LABEL_LAYOUT, WholeTile
+    labelImage.ts  wholeTilePixels, wholeTileOrigins, cropTile, readWholeTiles
+    runStats.ts    isMultiThreaded, defaultNumThreads
+    __tests__/     (master tests) + webCopy, premade, premade.fixtures, contract.embedding, labelImage, runStats tests
+  src/print/qrSheet.ts            (master) qrMatrix
   src/ui/
-    fragment.ts        Fragment_Codec (pure)
-    sessionCatalog.ts  buildSessionCatalog (pure)
-    siteRoot.ts
+    race.ts            (master) unchanged
+    scan.ts            Scan_Page: camera, TILE_READER_SOURCE, createScanner(sessionProducts(...).configuration)
+    scanStatus.ts      scanStatusLines (pure): the Scan_Page's display text
+    measure.ts         (changed) imports readerBench.ts
+    siteRoot.ts        siteRootFrom (pure), siteRoot, modelUrl, premadeUrl
     benchStats.ts      benchStats (pure): runs, each, median, mean, min, max
-    readerBench.ts     Reader_Benchmark section of the Measure_Page (imported by measure.ts)
+    readerBench.ts     Reader_Benchmark section of the Measure_Page
     create/
       main.ts          page entry: wires DOM, crypto, fetch, Reader_Core
-      config.ts        SELF_CHECK_THRESHOLD, MAX_CREATE_ATTEMPTS, WAKE_TIMEOUT_MS, WAKING_UP_AFTER_MS, LABEL_TIME_MS, LABEL_REQUEST_TIMEOUT_MS, MAX_PRODUCT_NAME_LENGTH, PRE_MADE_IDS, SCANNER_PATH, server URL
+      config.ts        SELF_CHECK_THRESHOLD, MAX_CREATE_ATTEMPTS, WAKE_TIMEOUT_MS, WAKING_UP_AFTER_MS, LABEL_TIME_MS, LABEL_REQUEST_TIMEOUT_MS, MAX_PRODUCT_NAME_LENGTH, PRE_MADE_IDS, BUNDLE_ID, SCANNER_PATH, server URL
       healthGate.ts    Health_Confirmed state: "waking up" vs "Making your label (attempt k of 3)"
       productId.ts     pickProductId (pure)
       productName.ts   validateProductName (pure)
       createFlow.ts    runCreate (pure orchestration with injected dependencies)
-      selfCheck.ts     selfCheck (pure, uses a TileReader)
+      selfCheck.ts     selfCheck (pure, uses readWholeTiles)
       labelClient.ts   the only module that calls the Label_Server
-      decodePng.ts     createImageBitmap -> Pixels
+      decodePng.ts     createImageBitmap -> RgbaFrame
       samples.ts  premade.ts  qr.ts  resultView.ts  createScreen.ts
       __tests__/
 ```
 
-**Reader_Core** (`web/src/reader`, Requirement 13). No imports from `/web/src/ui`, no DOM or camera APIs; it reads `globalThis.crossOriginIsolated` and `performance.now()`, which also exist in Node. The ORT module is passed in, so the browser passes `onnxruntime-web/webgpu` and the Node tests pass `onnxruntime-web` (its Node build, the one `docs/model-contract.md` measured).
+**Reader_Core** (`web/src/reader`, Requirement 13, D14). Master's reader, reused. Its pure files import only reader files, `../codec/message` and types from `onnxruntime-web`, and use no DOM or camera API (`reader.isolation.test.ts`); `browser.ts` is the one browser-only file. The existing signatures this spec relies on:
 
 ```ts
-export interface Pixels { width: number; height: number; data: Uint8Array | Uint8ClampedArray } // RGBA
-export type Provider = 'webgpu' | 'wasm'
-export interface RunStats { ms: number; provider: Provider; multiThreaded: boolean }
-export interface TileRead { logits: Float32Array; bits: Uint8Array; decoded: DecodeResult; stats: RunStats }
-export interface ReadResult { tiles: TileRead[]; logits: Float32Array; bits: Uint8Array; decoded: DecodeResult }
+// master, unchanged
+export interface RgbaFrame { readonly width: number; readonly height: number; readonly data: Uint8ClampedArray | Uint8Array } // types.ts
+export type RunReader = (input: Float32Array) => Promise<Float32Array>                                              // types.ts
+export function imageToInput(pixels: RgbaFrame): Float32Array                                                       // flatten.ts
+export function createOnnxRunReader(ort: OrtLike, session: InferenceSession, contract: ReaderContract): RunReader   // onnx.ts
+export const EXECUTION_PROVIDERS: readonly string[]  // ['webgpu', 'wasm']                                          // onnx.ts
+export function meanOf(vectors: readonly ArrayLike<number>[]): Float32Array                                         // logitWindow.ts
+export function logitsToBits(logits: ArrayLike<number>): Uint8Array                                                 // logitWindow.ts
+export const LABEL_LAYOUT: LabelLayout   // wholeTiles: (row 0, col 0, 22 mm, 22 mm), (row 1, col 0, 22 mm, 72 mm)  // layout.ts
 
-export interface ReaderCoreOptions {
-  ort: OrtLike                       // the onnxruntime-web module
-  model: Uint8Array | string         // bytes, or an absolute URL of reader.onnx
-  contract: Contract                 // from parseContract
-  providers: readonly Provider[]     // tried in order; UI: ['webgpu', 'wasm'] when navigator.gpu exists, else ['wasm']
-  numThreads: number                 // UI: crossOriginIsolated ? min(4, hardwareConcurrency) : 1
-  wasmPaths?: string                 // absolute URL prefix
-}
-export function createReaderCore(o: ReaderCoreOptions): Promise<ReaderCore>  // ReaderLoadError names file and providers tried
-export interface ReaderCore {
-  readonly contract: Contract
-  readonly provider: Provider
-  readTile(tile: Pixels): Promise<TileRead>                 // one run, decoded on its own
-  readTiles(tiles: readonly Pixels[]): Promise<ReadResult>  // one run per tile, then averageLogits
+// contract.ts (changed): one optional field
+export interface ReaderContract { /* master's fields */ readonly embedding: { pxPerMm: number; printDpi: number; tileMm: number } | null }
+
+// browser.ts (changed): one option, three fields
+export interface LoadOptions { executionProviders?: readonly ExecutionProvider[]; bundleId?: string; numThreads?: number }
+export interface TileReaderSource {
+  /* master: bundleId, standIn, contract, executionProvider, createReader() */
+  readonly numThreads: number
+  readonly multiThreaded: boolean
+  readonly runReader: RunReader          // the chosen session, for single-tile reads
 }
 
-export function parseContract(json: unknown): Contract       // ContractError names MESSAGE_BITS / TILE_PX value
-export function imageToInput(p: Pixels): Float32Array        // throws unless width = height = TILE_PX
-export function averageLogits(list: readonly Float32Array[]): Float32Array
-export function logitsToBits(logits: Float32Array): Uint8Array   // bit i = logits[i] > 0 ? 1 : 0
-export function wholeTileOrigins(art: { x: number; y: number; w: number; h: number }, tile: number): Array<[number, number]>
-export function cropTile(label: Pixels, x: number, y: number, tile: number): Pixels
+// runStats.ts (new, pure)
+export function isMultiThreaded(provider: 'webgpu' | 'wasm', numThreads: number, crossOriginIsolated: boolean): boolean
+export function defaultNumThreads(crossOriginIsolated: boolean, hardwareConcurrency: number): number  // isolated ? min(4, hc) : 1
+
+// labelImage.ts (new, pure)
+export function wholeTilePixels(layout: LabelLayout, pxPerMm: number): Array<{ row: number; col: number; x: number; y: number }>
+export function wholeTileOrigins(art: { x: number; y: number; w: number; h: number }, tilePx: number): Array<[number, number]>
+export function cropTile(label: RgbaFrame, x: number, y: number, size: number): RgbaFrame
+export interface TileRead { row: number; col: number; x: number; y: number; logits: Float32Array; bits: Uint8Array; result: DecodeResult; ms: number }
+export interface LabelRead { tiles: TileRead[]; logits: Float32Array; bits: Uint8Array; result: DecodeResult }
+export function readWholeTiles(label: RgbaFrame, o: { contract: ReaderContract; runReader: RunReader; layout?: LabelLayout; now?: () => number }): Promise<LabelRead>
 ```
 
-`createReaderCore` creates a session with `executionProviders: [p]` for each provider in turn and keeps the first that succeeds, so `provider` is the one actually used, not a silent ORT fallback. If all fail, `ReaderLoadError` names `reader.onnx` and the providers tried (13.11).
+`loadTileReader` already tries one provider at a time with `executionProviders: [p]`, keeps the first that runs a blank input, and names `reader.onnx` and every provider's error when none works (13.11). The change sets `ort.env.wasm.numThreads` before the first session to `options.numThreads ?? defaultNumThreads(globalThis.crossOriginIsolated === true, navigator.hardwareConcurrency ?? 1)` and returns the three fields. The `wasmPaths` line stays exactly as `reader.isolation.test.ts` checks it.
 
-`averageLogits` is exactly order-independent (13.6): for each index i it collects the n values, sorts them, sums them in float64 and divides by n. Float addition is not associative, so summing in input order could change the last bit of a near-zero logit and flip a bit. Sorting first fixes the order. For k copies of one float32 value x (13.7), every partial sum j·x (j ≤ 8) is exact in float64, so the average is exactly x.
+`readWholeTiles` requires `contract.embedding` (it throws naming `embedding` for a contract without it, such as 20261126's). For each entry of `wholeTilePixels(layout, embedding.pxPerMm)` it crops `contract.tilePx` square pixels, calls `imageToInput` and `runReader` once (timed with `now`), and decodes the tile's bits on their own; then it averages the tile logits with `meanOf` and decodes the mean. For the Label_Layout the origins are (round(22 × 7.68), round(22 × 7.68)) = (169, 169) and (169, round(72 × 7.68)) = (169, 553) (16.3, 25.2). `wholeTileOrigins` gives the floor(w / T) × floor(h / T) squares fully inside any artwork rectangle (16.4); for the Label_Layout's artwork rectangle it gives the same two origins.
 
-`wholeTileOrigins` returns the label-pixel origins of the floor(w / T) × floor(h / T) Artwork_Squares that lie fully inside the artwork, row by row: for the Label_Layout, (169, 169) and (169, 553) (16.3, 16.4). The Pre_Made_Label_Test computes the same positions from `whole_tiles` (25.2): (round(22 × 7.68), round(22 × 7.68)) = (169, 169) and (169, round(72 × 7.68)) = (169, 553).
+**Averaging (13.6, 13.7).** `meanOf` sums each index in double precision in input order and rounds once to float32. For the two Whole_Tiles of the Label_Layout, order does not matter, because IEEE addition of two values is commutative. For k copies of one float32 value x (k ≤ 8), every partial sum j × x is exact in double precision, so the mean is exactly x. The first plan's sorted `averageLogits` is not added (decision 11); a list of three or more tiles is not used by this spec.
 
 **Create flow** (`web/src/ui/create/createFlow.ts`), pure with injected dependencies, so the retry rules are tested in Node:
 
@@ -465,12 +629,12 @@ export function cropTile(label: Pixels, x: number, y: number, tile: number): Pix
 export interface CreateDeps {
   nextU32(): number                                        // crypto.getRandomValues in the browser
   requestLabel(bits: Uint8Array, sampleId: string): Promise<LabelResponse>
-  decodePng(png: Blob): Promise<Pixels>
-  reader: Pick<ReaderCore, 'readTile'>
+  decodePng(png: Blob): Promise<RgbaFrame>
+  reader: { contract: ReaderContract; runReader: RunReader }    // from the source loadTileReader returned
   onAttempt(k: number, of: number): void
 }
 export type CreateOutcome =
-  | { kind: 'shown'; productId: number; png: Blob; label: Pixels; bundleId: string; passed: number; attempts: number }
+  | { kind: 'shown'; productId: number; png: Blob; label: RgbaFrame; bundleId: string; passed: number; attempts: number }
   | { kind: 'too-plain'; attempts: number }
   | { kind: 'client-error'; status: number; message: string }   // 4xx: show message, re-enable Create
   | { kind: 'unreachable'; reason: 'timeout' | 'network' | 'server-error' | 'no-server-url' }
@@ -479,11 +643,11 @@ export function runCreate(sampleId: string, deps: CreateDeps, cfg: CreateConfig)
 
 `pickProductId(nextU32)` draws until the value is not in {0, 1001, 1002, 1003} and returns it unchanged (14.1 to 14.4). The bits come only from `encodeMessage` (14.5).
 
-`selfCheck(label, layout, reader, productId, threshold)` crops each Whole_Tile, calls `reader.readTile` for each, counts `decoded?.id === productId`, and returns `{ passed, total, pass: passed >= threshold, stats }`. `parseSelfCheckThreshold` rejects a value that is not an integer in [1, number of Whole_Tiles].
+`selfCheck(label, reader, productId, threshold)` calls `readWholeTiles(label, reader)`, counts the tiles with `result?.id === productId`, and returns `{ passed, total, pass: passed >= threshold, tiles }` (each tile with its `ms`). `parseSelfCheckThreshold` rejects a value that is not an integer in [1, number of Whole_Tiles].
 
 **Label client** (`labelClient.ts`): `checkHealth(serverUrl, timers)` and `requestLabel(serverUrl, bits, sampleId, timers)`. `checkHealth` calls `fetch` with an `AbortController` that fires at `WAKE_TIMEOUT_MS` and calls `onSlow()` after `WAKING_UP_AFTER_MS`. `requestLabel` builds a `FormData` (`bits`, `sample_id`, no custom headers) and calls `fetch` with an `AbortController` that fires at `LABEL_REQUEST_TIMEOUT_MS`. Both return `{ ok: true, … }` on success (`requestLabel`: `{ ok: true, png, bundleId }`), `{ ok: false, status, message }` for 4xx, or throw `Unreachable` with reason `timeout`, `network` or `server-error` for timeouts, network errors and 5xx.
 
-**Fragment_Codec** (`web/src/ui/fragment.ts`, Requirement 18). No imports except types.
+**Fragment_Codec** (`web/src/fragment.ts`, Requirement 18). No imports. It sits beside `config.ts`, not in `web/src/ui`, because `sessionProducts.ts` imports it and neither is UI code (R13).
 
 ```ts
 export function formatFragment(id: number, name: string): string   // '#id=<decimal>&name=<encodeURIComponent(name)>'; RangeError on invalid input
@@ -492,14 +656,25 @@ export function parseFragment(hash: string): { id: number; name: string } | null
 
 `parseFragment` strips one leading `#`, splits on `&`, splits each pair at the first `=`, and requires exactly one `id` and exactly one `name` (duplicates give `null`; other keys are ignored). `id` must match `^[1-9][0-9]{0,9}$` and be at most 4294967295. `name` is decoded with `decodeURIComponent` inside `try` (malformed escapes give `null`); the decoded name must be 1 to 60 code points. The name is not trimmed, so every name the formatter accepts parses back unchanged.
 
-**Session_Catalog** (`web/src/ui/sessionCatalog.ts`, Requirement 19):
+**Session scanner configuration** (`web/src/sessionProducts.ts`, Requirement 19, D17). The Fragment extends the existing catalog; there is no second catalog.
 
 ```ts
-export type ProductCatalog = ReadonlyMap<number, string>     // Product_ID -> display name
-export function buildSessionCatalog(base: ProductCatalog, hash: string): Map<number, string>
+import { PRODUCTS, SCANNER_CONFIGURATION, productName, type Product } from './config'
+import { parseFragment } from './fragment'
+import type { ScannerConfiguration } from './scanner/scanner'
+
+export interface SessionProducts {
+  readonly configuration: ScannerConfiguration      // SCANNER_CONFIGURATION + the Fragment's Product_ID
+  readonly fragmentProduct: Product | null
+  nameOf(id: number): string | undefined           // productName(id) for PRODUCTS ids, else the Fragment name
+}
+export function sessionProducts(
+  hash: string,
+  base: { products: readonly Product[]; configuration: ScannerConfiguration } = { products: PRODUCTS, configuration: SCANNER_CONFIGURATION },
+): SessionProducts
 ```
 
-It copies `base`, adds the parsed Fragment's id with its name (replacing the base name if the id is already there), and deletes the Reserved_ID. It never touches `localStorage`, `sessionStorage` or IndexedDB (19.6). Confirmation_Count and the 2-in-a-row rule stay in the scanner and are not touched (19.5).
+`configuration.productCatalog` is a new frozen `Set` of the base catalog's IDs plus the parsed Fragment's Product_ID, with 0 removed; `confirmationCount` is the base's (2). With no parsed Fragment the set holds exactly the base IDs. `createScanner` receives it unchanged, so the catalog check and the 2-in-a-row rule apply to the Fragment's ID like any other (19.5). Nothing is stored in `localStorage`, `sessionStorage` or IndexedDB (19.6). Why a separate module: `config.ts` may import only the Scanner types (`scanner.isolation.test.ts`), and `gen-print-pages.mjs` loads `config.ts` under Node type stripping, where an extension-less value import would fail (R13). `config.ts`, `scanner.ts` and their tests stay unchanged.
 
 ## Data Models
 
@@ -520,7 +695,7 @@ interface Contract {
 }
 ```
 
-The server reads the same fields from the same file with `json.load`. Input and output names are read from the Contract, not typed into code.
+The server reads these fields from the same file with `json.load`. The web reads them through master's `parseContract` (`ReaderContract`: `bundleId`, `tilePx`, `messageBits`, `trainedPxPerTile`, `streamShortSide`, `framesAveraged`, `flatten`, `reader`) plus the optional `embedding` added by this spec; the web does not read `models.embedder`, `embedder_fixtures` or `reader_from` except in the Pre_Made_Label_Test, which reads `reader_from.bundle_id` from the JSON. Input and output names are read from the Contract, not typed into code.
 
 ### Label_Layout
 
@@ -541,13 +716,13 @@ Derived from `embedder_fixtures/whole_label/label.json` at start-up (server) and
 POST /label
 Content-Type: multipart/form-data; boundary=...
   bits       = "0000000000000000000000111110100101101000110100100111000111100000"   (64 chars, index 0 first)
-  sample_id  = "sample-1"            | artwork = <file bytes>   (Delivery_Group 4)
+  sample_id  = "sample-1"            | artwork = <file bytes>   (Delivery_Group 5)
 
 200 OK
 Content-Type: image/png
 X-Tilemark-Bundle-Id: 20261129-0c5d0ac
 Cache-Control: no-store
-Access-Control-Allow-Origin: https://tiennguyentony.github.io      (when the Origin is allowed)
+Access-Control-Allow-Origin: <SITE_ORIGIN>      (when the Origin is allowed)
 Access-Control-Expose-Headers: X-Tilemark-Bundle-Id
 
 4xx / 5xx
@@ -581,10 +756,13 @@ Named configuration values (one place, `web/src/ui/create/config.ts`; the server
 | `LABEL_REQUEST_TIMEOUT_MS` | `WAKE_TIMEOUT_MS + LABEL_TIME_MS` (50,000 with the placeholders) | approved 2026-11-29 (D12), requirement 20.11 |
 | `MAX_PRODUCT_NAME_LENGTH` | 60 code points | requirement |
 | `MAX_UPLOAD_BYTES`, `MAX_IMAGE_SIDE`, `MIN_IMAGE_SIDE` | 10,485,760; 6000; 64 | requirement |
-| `UPLOAD_DECODE_SLOTS` | 1 (Delivery_Group 4) | approved 2026-11-29 (D2), requirement 3.8 |
+| `UPLOAD_DECODE_SLOTS` | 1 (Delivery_Group 5) | approved 2026-11-29 (D2), requirement 3.8 |
 | `SAMPLE_ID_RE` (server) | `^[a-z0-9_-]{1,64}$` | approved 2026-11-29 (D11), requirement 2.6 |
-| `SCANNER_PATH` | `'./'` (interim) | approved 2026-11-29 (D13), requirement 17.7 |
+| `SCANNER_PATH` | `'scan/'` | approved 2026-11-29 (D13, decision 22), requirement 17.7 |
 | `PRE_MADE_IDS` | 1001, 1002, 1003 | requirement |
+| `BUNDLE_ID` (create page) | `'20261129-0c5d0ac'` | Requirement 26; the race page and the Scan_Page use `BUNDLE_ID` in `readerSource.ts` |
+| `ALLOWED_ORIGINS` (server env) | `https://tiennguyentony.github.io,<SITE_ORIGIN>` until task 31, then `<SITE_ORIGIN>` | decision 21, requirement 11.4 |
+| Num_Threads | `min(4, hardwareConcurrency)` when isolated, else 1 (`defaultNumThreads` in `web/src/reader/runStats.ts`) | decision 17, requirement 24.4 |
 
 ### Self_Check_Threshold (D1, approved 2026-11-29: rule A, threshold 2)
 
@@ -613,7 +791,7 @@ Options, assuming tiles and attempts fail independently (each attempt uses a fre
 
 *A property is a characteristic or behavior that should hold true across all valid executions of a system — essentially, a formal statement about what the system should do. Properties serve as the bridge between human-readable specifications and machine-verifiable correctness guarantees.*
 
-These properties apply to this feature's pure logic: the codec glue, the server's cut/pad/paste pipeline, the Artwork_Fit, the reader input conversion and logit averaging, the retry orchestration, the Fragment_Codec and the Session_Catalog. It does not apply to the model inference against fixtures, the HTTP wiring, CORS, hosting, the PNG surround equality against a fixed file, or the UI; those are covered by the integration, example and smoke tests in the Testing Strategy.
+These properties apply to this feature's pure logic: the codec glue, the server's cut/pad/paste pipeline, the Artwork_Fit, the reader input conversion and logit averaging (master's `imageToInput` and `meanOf`, tested here for the uses this spec makes of them), the Whole_Tile selection, the retry orchestration, the Fragment_Codec and `sessionProducts`. It does not apply to the model inference against fixtures, the HTTP wiring, CORS, hosting, the PNG surround equality against a fixed file, or the UI; those are covered by the integration, example and smoke tests in the Testing Strategy.
 
 The property-test libraries are fast-check 4.10.2 (already a `/web` devDependency, MIT) under Vitest for `/web`, and a seeded NumPy RNG with `pytest.mark.parametrize` for `/server` (see D9). Each property test runs at least 100 generated cases and carries a tag of the form `Feature: create-label, Property <n>: <text>` (see the Testing Strategy for the exact format).
 
@@ -661,13 +839,13 @@ After the prework, redundant candidates were merged: the 6.3 "same positions" in
 
 **Validates: Requirements 7.6**
 
-### Property 8: upload decoding never raises (Delivery_Group 4)
+### Property 8: upload decoding never raises (Delivery_Group 5)
 
 *For all* byte strings up to Max_Upload_Bytes submitted as an Uploaded_Artwork, the decode path returns either a decoded RGB image or a classified error (400, 413 or 415) and never raises an unhandled exception.
 
 **Validates: Requirements 3.7**
 
-### Property 9: Artwork_Fit size, scale and centre (Delivery_Group 4)
+### Property 9: Artwork_Fit size, scale and centre (Delivery_Group 5)
 
 *For all* Uploaded_Artwork sizes (w, h) with w, h in [Min_Image_Side, Max_Image_Side], the Artwork_Fit produces an image of exactly 538 × 806, scales by max(538 / w, 806 / h), crops a region whose centre is within 1 px of the scaled picture's centre on each axis, and returns an input already 538 × 806 unchanged.
 
@@ -679,15 +857,15 @@ After the prework, redundant candidates were merged: the 6.3 "same positions" in
 
 **Validates: Requirements 13.2, 13.3**
 
-### Property 11: logit averaging is order-independent
+### Property 11: averaging two tiles is order-independent
 
-*For all* lists of 64-length logit arrays and all permutations of such a list, `averageLogits` returns the same array, and therefore `logitsToBits` returns the same bits.
+*For all* pairs (a, b) of 64-length float32 logit arrays, `meanOf([a, b])` equals `meanOf([b, a])`, and therefore `logitsToBits` returns the same bits.
 
 **Validates: Requirements 13.6**
 
 ### Property 12: logit averaging is idempotent under repetition
 
-*For all* 64-length logit arrays x and all k in [1, 8], the averaged logits and the resulting bits for the list holding x once equal those for the list holding x repeated k times.
+*For all* 64-length float32 logit arrays x and all k in [1, 8], `meanOf` of the list holding x repeated k times equals x, and `logitsToBits` of it equals `logitsToBits(x)`.
 
 **Validates: Requirements 13.5, 13.7**
 
@@ -705,7 +883,7 @@ After the prework, redundant candidates were merged: the 6.3 "same positions" in
 
 ### Property 15: Whole_Tile selection count and containment
 
-*For all* artwork widths w and heights h, `wholeTileOrigins` returns exactly floor(w / TILE_PX) × floor(h / TILE_PX) origins, each of which places a full TILE_PX × TILE_PX square inside the artwork; for the Label_Layout it returns (169, 169) and (169, 553).
+*For all* artwork widths w and heights h, `wholeTileOrigins` returns exactly floor(w / TILE_PX) × floor(h / TILE_PX) origins, each of which places a full TILE_PX × TILE_PX square inside the artwork; for the Label_Layout's artwork rectangle, and for `wholeTilePixels(LABEL_LAYOUT, 7.68)`, it returns (169, 169) and (169, 553).
 
 **Validates: Requirements 16.3, 16.4**
 
@@ -727,11 +905,11 @@ After the prework, redundant candidates were merged: the 6.3 "same positions" in
 
 **Validates: Requirements 18.5**
 
-### Property 19: Session_Catalog adds only, keeps the base, and excludes the Reserved_ID
+### Property 19: the Fragment only adds to the scanner catalog and never adds the Reserved_ID
 
-*For all* base Product_Catalogs and all hash strings, the Session_Catalog contains every Product_ID of the base catalog, never contains the Reserved_ID, equals the base catalog (minus the Reserved_ID) when the Fragment does not parse, and otherwise additionally contains the parsed Product_ID with the parsed Product_Name.
+*For all* base Scanner_Configurations and all hash strings, `sessionProducts(hash, base).configuration.productCatalog` contains every Product_ID of the base catalog except the Reserved_ID, never contains the Reserved_ID, equals the base catalog (minus the Reserved_ID) when the Fragment does not parse, and otherwise additionally contains the parsed Product_ID, whose `nameOf` is the parsed Product_Name unless the ID is in the base products; `confirmationCount` equals the base's, so a Scanner created with it reports the Fragment's Product_ID only on the second consecutive Decode_Result with that ID.
 
-**Validates: Requirements 19.1, 19.2, 19.3, 19.4**
+**Validates: Requirements 19.1, 19.2, 19.3, 19.4, 19.5**
 
 ## Error Handling
 
@@ -758,7 +936,10 @@ The Label_Endpoint answers every request with a Marked_Label or a JSON error, so
 | health request: network error, 5xx, or no response within Wake_Timeout | — | Create_Screen shows unreachable, offers Pre_Made_Labels | 20.3 |
 | Label_Request: network error, 5xx, or no response within Label_Request_Timeout | — | same unreachable state and same Pre_Made_Labels as the health path | 20.13 |
 | no Server_URL in the build | — | Create_Screen treats the server as unreachable | 20.5 |
-| `reader.onnx` fails to load on every provider | — | ReaderLoadError names the file and the providers tried | 13.11 |
+| `reader.onnx` fails to load on every provider | — | `loadTileReader` (master) throws "no execution provider could run reader.onnx (webgpu: …; wasm: …)" | 13.11 |
+| contract without `embedding` given to `readWholeTiles`, or `px_per_mm × tile_mm ≠ TILE_PX` | — | error naming `embedding` / `embedding.px_per_mm` | 1.7 |
+| any check of the Bundle_Switch fails | — | task restores its changed files, app stays on 20261126-ba0ab4d, user gets command and output | 26.4 |
+| a COEP-blocked subresource on Vercel | — | the browser console names the URL; the hosting test keeps absolute subresource URLs out of the HTML entries | 24.7 |
 | a Pre_Made_Label fails to decode, or names an unexpected `bundle_id` | — | test stops, reports label, decoded result and `bundle_id`; no workaround, no ship | 25.6 |
 | a fixture file is missing (server or reader tests) | — | test fails naming the file, does not skip | 8.6, 13.9 |
 
@@ -768,7 +949,7 @@ Client-side, the Create_Screen disables Create while attempts run (15.6), re-ena
 
 Dual approach: property tests (above) for universal logic, example and integration tests for fixed behaviour, external wiring and the UI. Fixture-backed tests read their paths from environment variables and **fail with the path in the message when a file is missing, never skip** (8.6, 13.9).
 
-- `/web`: Vitest in Node (`vitest.config.ts` `environment: 'node'`). Property tests use fast-check (≥ 100 runs each). The Reader_Core and Pre_Made_Label tests run the real model through the Node build of `onnxruntime-web` on `wasm`, the backend `docs/model-contract.md` measured. PNG fixtures are decoded in Node with `pngjs` 7.0.0 (MIT).
+- `/web`: Vitest in Node, master's split (D18): `npm test` (`vitest.config.ts`) runs everything except `*.fixtures.test.ts` and needs only committed files; `npm run test:fixtures` (`vitest.fixtures.config.ts`, 120 s timeout) runs the Fixture_Tests. Property tests use fast-check (≥ 100 runs each). Reader_Check_1 (master's `reader.fixtures.test.ts`) and the Pre_Made_Label_Test run the real model through the Node build of `onnxruntime-web` on `wasm`, as master's `ortNode.ts` does. PNGs are decoded in Node with `pngjs` (master's devDependency, MIT).
 - `/server`: pytest with Starlette's `TestClient` (httpx). Property tests use `numpy.random.default_rng(seed)` with a fixed seed and `@pytest.mark.parametrize` over ≥ 100 generated cases; the seed and case count are in the test so a failure reproduces. The Embedder runs through ONNX Runtime on CPU.
 
 **D9 — why not Hypothesis.** Hypothesis is licensed MPL-2.0 (file-level copyleft). The tech steering requires MIT-compatible dependencies only. MPL-2.0 is a weak copyleft that many projects accept, but it is not MIT, and keeping to "MIT-compatible only" avoids a judgement call in a hackathon repo. The seeded-RNG approach gives the same universal-input coverage for these pure NumPy functions (sizes, pixel arrays, byte strings) with only NumPy (BSD) and pytest (MIT). It loses Hypothesis's shrinking; to compensate, each property test prints the failing seed and case index so a failure can be replayed. **Approved 2026-11-29**: seeded NumPy RNG with plain pytest, fixed seeds, at least 100 cases each, no Hypothesis and no MPL-2.0 dependency (Requirement 23.10).
@@ -777,16 +958,24 @@ Dual approach: property tests (above) for universal logic, example and integrati
 
 Each Delivery_Group must leave the Web_App building and all tests passing before the next starts (23.9).
 
-**Delivery_Group 1 — Reader_Core and fixtures.**
-- Properties 10, 11, 12, 15 (reader input mapping, averaging confluence and idempotence, Whole_Tile selection).
-- Integration: Reader_Check_1 on Reader_Fixtures 01–05 (13.8); logit L / 1000 tolerance from the fixtures.
-- Integration: Web_Copy_Test — `reader.onnx` bytes and SHA-256, `contract.json` byte-identity against the Contract and the manifest (1.9, 1.10); `embedder.onnx` absent from the Web_Model_Copy (1.3).
-- Integration: Pre_Made_Label_Test — read the 2 Whole_Tiles of 1001/1002/1003 from `label.png` directly, decode to the id, check `bundle_id` ∈ {Bundle_ID, Reader_From_Bundle_ID}; byte-identity of the copies (25.1–25.6). Measured pre-check: wrong bits 0–2 per tile, all decode.
-- Example: `parseContract` throws naming the value for MESSAGE_BITS ≠ 64 / TILE_PX ≠ 384 (1.7); ReaderLoadError names the file and providers (13.11).
-- Example: Run_Stats fields present; `multiThreaded` false when not cross-origin isolated (13.12–13.14, 24.4).
-- Example: `benchStats` median and mean on known odd and even lists, empty list rejected (24.5). The Reader_Benchmark page itself is checked by the user on the deployed site.
+**Bundle_Switch (task 2).**
+- All existing tests on the new bundle: `npm test`, `npm run test:fixtures` (Reader_Check_1 in `reader.fixtures.test.ts` on the 20261129 `fixtures/`, the demo-fixture pipeline and layout tests, `bundle.fixtures.test.ts` with the limited copy set and no `embedder.onnx`), `npm run build` (26.2, 13.8, 1.2, 1.3, 1.9, 1.10).
+- Only `tileReader.test.ts`'s pinned bundle ID and `bundle.fixtures.test.ts`'s copy-set comparison change (26.3).
 
-**Delivery_Group 2 — Label_Server with Samples.**
+**Delivery_Group 1 — Reader additions, Pre_Made_Labels and benchmark.**
+- Properties 10, 11, 12, 15 (master's `imageToInput` mapping, `meanOf` order and repetition, Whole_Tile selection).
+- Example: `webCopy.test.ts` — committed copies against `bundle-manifest.json`, `contract.json` SHA-256 pinned, no `embedder.onnx` under `web/public/` (1.3, 1.10, 25.1); `premade.fixtures.test.ts` — pre-made copies byte-identical to the demo fixtures (25.1).
+- Integration (`npm test`): Pre_Made_Label_Test — `readWholeTiles` on 1001/1002/1003 `label.png` with the committed `reader.onnx`, each tile decodes to the id, `whole_tiles` equal `LABEL_LAYOUT.wholeTiles`, `bundle_id` ∈ {Bundle_ID, Reader_From_Bundle_ID} (25.2–25.6). Measured pre-check: wrong bits 0–2 per tile, all decode.
+- Example: `parseContract` `embedding` block for 20261129, `null` for 20261126, errors naming the field (1.6, 1.7); master's `bundle.test.ts` keeps its MESSAGE_BITS and shape checks.
+- Example: `isMultiThreaded` and `defaultNumThreads` truth table; `readWholeTiles` per-tile `ms` with a fake clock (13.12–13.14, 24.4).
+- Example: `benchStats` median and mean on known odd and even lists, empty list rejected (24.5).
+- Example: `siteRoot.test.ts` — `siteRootFrom`, `modelUrl` and `premadeUrl` under the GitHub Pages base `https://tiennguyentony.github.io/ShadowCode/measure/`, a Vercel base and a localhost base; `readerSource.ts`'s `../models/` rule from `race/` under both (24.12, D21). The benchmark page itself is checked by the user in `vite preview` and, after group 2, on the deployed site.
+
+**Delivery_Group 2 — Vercel hosting.**
+- Example: `hosting.test.ts` — `vercel.json` headers (COOP, COEP on `/(.*)`), `trailingSlash`, `outputDirectory`, immutable cache on `/models/(.*)`; `ci-web.yml` runs `npm test` and `npm run build` on push and pull request and deploys nothing (`deploy-web.yml` may still exist; task 31 adds "no Pages deploy workflow"); `base: './'` and no root-absolute site path in sources; no absolute subresource URL in the HTML entries (24.1, 24.2, 24.6, 24.7, 24.9, 24.10, 24.12).
+- User check at checkpoint 9: on the deployed site `crossOriginIsolated` is true and the benchmark reports provider, Num_Threads, Multi_Threaded and median ms on a phone and a laptop (24.3, 24.5).
+
+**Delivery_Group 3 — Label_Server with Samples.**
 - Properties 1, 2, 3, 4, 5, 6, 7 (bits, Sample_ID gate, grid count, padding, cut/paste round-trip, 8-bit round-trip, surround preservation).
 - Integration: Server_Fixture_Tests — Tile_Fixtures 01–03 within Embedder_Tolerance (8.1); Whole_Label_Fixture inside-tolerance, outside-equality and 6 runs (8.2–8.4), paths from the bundle or `TILEMARK_BUNDLE_SRC` (8.5), missing file fails (8.6). Measured: 1,160 of 1,300,884 values differ by 1 level (0.089%), outside equal, 6 runs.
 - Example: start-up model check pass and fail (1.4, 1.5); contract value guard (1.7); `embedder.onnx` via LFS, Server_Model_Copy byte-identity (1.1, 1.8).
@@ -795,18 +984,22 @@ Each Delivery_Group must leave the Web_App building and all tests passing before
 - Example: Health_Endpoint shape and Sample list (10.1, 10.3); CORS header present for an allowed Origin and absent otherwise (11.2, 11.3).
 - Example: the Sample list is exactly `sample-1`, `sample_01` … `sample_05`; `manifest.json` is not a Sample; an added 538 × 806 PNG becomes a Sample without code change; a PNG of another size is left out and logged; the Sample_Folder copies are byte-identical to the bundle files (5.1–5.3, 5.6, 5.7, 4.7).
 
-**Delivery_Group 3 — Create_Screen, Self_Check, Result_View, Fragment, fallback.**
-- Properties 13, 14, 16, 17, 18, 19 (Product_ID choice, codec round-trip, self-check/retry, Fragment round-trip, parser totality, Session_Catalog).
+**Delivery_Group 4 — Create_Screen, Self_Check, Result_View, Fragment, fallback.**
+- Properties 13, 14, 16, 17, 18, 19 (Product_ID choice, codec round-trip, self-check/retry, Fragment round-trip, parser totality, Fragment added to the scanner catalog).
 - Edge cases: Fragment bad-id and bad-name classes return null (18.3, 18.4).
-- Example: Product_Name trim and 1–60 code-point validation (15.3, 15.4); download filename carries Product_ID and Bundle_ID (17.3); QR content is the Scanner_URL for the shown id/name (17.5); isolation test (like `message.isolation.test.ts`) that the scanning modules do not import `labelClient` (21.2) and that `fragment.ts` and `sessionCatalog.ts` import no UI/DOM/camera modules (18.6).
+- Example: the Scan_Page (`scan.test.ts`): `scanStatusLines` names a base product by its `config.ts` name and a Fragment product by its Fragment name; `scan.ts` imports only `../race/readerSource`, `../race/tileReader` types, `../scanner/scanner`, `../sessionProducts` and `./scanStatus`; `vite.config.ts` has the `scan` input; no product name in the new files (19.1, 19.8, 19.9). The race files are unchanged apart from task 2 (checked at checkpoint 24), and master's scanner, config and race tests pass unchanged (19.5, 19.7).
+- Example: Product_Name trim and 1–60 code-point validation (15.3, 15.4); download filename carries Product_ID and Bundle_ID (17.3); QR content is the Scanner_URL for the shown id/name (17.5); isolation test (like `message.isolation.test.ts`) that the scanning modules do not import `labelClient` (21.2), that `fragment.ts` imports nothing and `sessionProducts.ts` only `./config` and `./fragment` (18.6).
 - Example: waking-up state after 2 s only before the page is Health_Confirmed, "skip the wait" offers Pre_Made_Labels (20.2, 20.8); after the first health 200 a slow Label_Request shows "Making your label (attempt k of 3)" (20.12); unreachable on health timeout/5xx/no-Server_URL offers Pre_Made_Labels (20.3, 20.5); Pre_Made_Label shown with its id, "pre-made" label and QR (20.6).
 - Example (fake timers, fake `fetch`): `LABEL_REQUEST_TIMEOUT_MS === WAKE_TIMEOUT_MS + LABEL_TIME_MS`; a Label_Request pending at Wake_Timeout is not aborted, one pending at Label_Request_Timeout is aborted; a label-request timeout or network error gives the same unreachable state and the same Pre_Made_Labels as the health path; the health request aborts at Wake_Timeout (20.11, 20.13).
 - Example: Sample_Previews byte-identical to the bundle files, `samples.ts` holds exactly the 6 ids with `sample-1` default (5.4, 5.5, 5.8).
-- Example: the Scanner_URL keeps the Fragment (`new URL(url).hash` parses back), `SCANNER_PATH` is defined only in `config.ts`, and the static check of the site entry and any redirect finds no hash-dropping navigation (17.7, 17.8).
+- Example: the Scanner_URL is `<site root>scan/` plus the Fragment, for a Vercel, a GitHub Pages and a localhost base, and keeps it (`new URL(url).hash` parses back), `SCANNER_PATH` is defined only in `config.ts`, and the static check of the Scan_Page entry, any 404 page and the `vercel.json` redirects finds no hash-dropping navigation (17.7, 17.8, 24.12).
 
-**Delivery_Group 4 — Uploads (optional).**
+**Delivery_Group 5 — Uploads (optional).**
 - Properties 8, 9 (upload decode never raises; Artwork_Fit size/scale/centre/identity).
 - Example: 413 over Max_Upload_Bytes and streaming stop (3.1); 415 non-image and format sniffing from content (3.2, 3.3); 413 over Max_Image_Side before decode and 400 under Min_Image_Side (3.4, 3.5); EXIF orientation and transparency-onto-white (3.6); endpoint accepts an upload when Upload_Support is on (2.10); Create_Screen upload control labelled "experimental" and client-side size/type rejection (15.5, 15.9).
+
+**User-gated: Pages_Removal (task 31, decision 21).**
+- Example: `hosting.test.ts` additionally requires that no workflow uses `deploy-pages` or `upload-pages-artifact` or requests `pages: write`; the two-host URL tests stay (24.6, 24.11).
 
 ### Property test configuration
 
