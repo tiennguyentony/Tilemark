@@ -907,3 +907,13 @@ Nothing recorded.
 - Chosen without asking (overnight run): squares are TILE_PX only, the size the Embedder sees, instead of random sizes; the extra all-values case makes sure every 8-bit value is covered.
 **Went wrong or had to redo:**
 Nothing recorded.
+**Feature:** spec (create-label task 12.1, `server/app/layout.py`)
+**Output:**
+- `server/app/layout.py`: `load_layout(label_json, px_per_mm)` derives the Label_Layout with `round(mm × PX_PER_MM)` as `make_label.py` does (Python `round`): label 876 × 1144 (from 114 × 149 mm, not the unrounded 875.52 × 1144.32), artwork origin (169, 169), artwork 538 × 806, Corner_Markers at round(centre × 7.68) − `tag_drawn_px / 2` = (30, 30), (737, 30), (737, 1006), (30, 1006), size 108, Whole_Tiles (169, 169), (169, 553). It raises `LayoutError` if the derived label size, origin or artwork size differ from the fixed constants or a marker leaves the label. `load_surround(label_png, layout)` checks RGB, 876 × 1144, all pixels outside the artwork and marker squares (255, 255, 255), and only values 0 and 255 inside each marker square; it returns a read-only uint8 array. `compose_label` copies the surround and overwrites rows 169 to 974, columns 169 to 706, with shape and dtype checks.
+- `server/tests/test_layout.py`: 7 sanity tests on the real `server/models/20261129-0c5d0ac/embedder_fixtures/whole_label/` files (layout values, surround passes, compose changes only the artwork rectangle) and on edited copies in `tmp_path` (one non-white outside pixel, one grey marker pixel, wrong size, other `label_mm`).
+- Checks: `python -m pytest -q` in `/server`: 550 passed in 29.9 s.
+**Caught, corrected, or changed my mind about:**
+- The real `label.png` passes the strict marker check (only 0 and 255), so the check stays as the task states it, with no loosening.
+- Chosen without asking (overnight run): `load_layout` also checks the derived sizes against fixed constants (876 × 1144, (169, 169), 538 × 806), so a changed `label.json` stops the server instead of producing a different layout. The half marker size comes from `tag_drawn_px` in `label.json` (108, so 54), and it must be even.
+**Went wrong or had to redo:**
+Nothing recorded.
