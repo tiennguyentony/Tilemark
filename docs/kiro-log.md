@@ -925,3 +925,11 @@ Nothing recorded.
 - Chosen without asking (overnight run): Property 7 says "all Message_Bits", but `compose_label` takes no bits; the bits only shape the marked artwork, so random artworks stand in for every Embedder output and no Embedder run is made.
 **Went wrong or had to redo:**
 Nothing recorded.
+**Feature:** spec (create-label task 12.3, `server/app/png.py`)
+**Output:**
+- `server/app/png.py`: `encode_label_png(label, bundle_id, print_dpi)` returns PNG bytes from `Image.fromarray(label).save(..., 'PNG', dpi=(print_dpi, print_dpi), pnginfo=info)` with `info.add_text('tilemark-bundle-id', bundle_id)`. It raises `ValueError` for a label that is not uint8[H, W, 3], an empty or non-ASCII Bundle_ID (a non-ASCII value would give an iTXt or zTXt chunk instead of tEXt), and a print_dpi that is not positive. Key exported as `BUNDLE_ID_KEY`.
+- Checks: a throwaway script (deleted, not committed) encoded a white 876 × 1144 label at 195.072 dpi and walked the chunks: IHDR 876 × 1144, bit depth 8, colour type 2; tEXt `tilemark-bundle-id` = `20261129-0c5d0ac`; pHYs 7680 × 7680, unit 1. `python -m pytest -q` in `/server`: 650 passed in 40.8 s. The chunk unit test is task 12.4.
+**Caught, corrected, or changed my mind about:**
+- Chosen without asking (overnight run): no `mode="RGB"` argument to `Image.fromarray`, because Pillow deprecated that parameter; the uint8[H, W, 3] check gives RGB anyway.
+**Went wrong or had to redo:**
+Nothing recorded.
