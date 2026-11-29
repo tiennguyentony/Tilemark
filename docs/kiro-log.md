@@ -955,3 +955,14 @@ Nothing recorded.
 - Dropped an explicit `ORT_SEQUENTIAL` execution mode I had first written; it is ONNX Runtime's default and the design does not ask for it.
 **Went wrong or had to redo:**
 Nothing recorded.
+**Feature:** spec (create-label task 12.6, `server/app/samples.py`)
+**Output:**
+- `server/app/samples.py`: `load_samples(samples_dir)` lists the Sample_Folder once (sorted by file name) and returns a dict `Sample_ID -> uint8[806, 538, 3]` (read-only arrays). Files without a `.png` suffix (`manifest.json` included) and folders are skipped silently. A `.png` file is left out with one warning naming the file when its name is not lower-case `.png` with a stem that fully matches `SAMPLE_ID_RE`, when Pillow cannot read it, when its format is not PNG, when its size is not 538 × 806 (the log line gives the size), or when its mode is not RGB. Samples are never fitted or converted. `SampleError` if the folder cannot be listed. Artwork_Size comes from `layout.ART_W` and `ART_H`.
+- Throwaway check (script in `%TEMP%`, deleted, not committed): the real `server/samples/` gives exactly `sample-1`, `sample_01` … `sample_05`, all 806 × 538 × 3 and read-only; a temp folder with `manifest.json`, an extra 538 × 806 RGB PNG, a 100 × 806 PNG, RGBA and palette PNGs, `Upper.png`, a JPEG named `.png`, a garbage `.png` and a folder named `sub.png` gives only the extra Sample, with one warning for each left-out PNG name. The Sample listing test stays task 12.7.
+- `python -m pytest -q` in `/server`: 671 passed in 35.0 s.
+**Caught, corrected, or changed my mind about:**
+- Chosen without asking (overnight run): PNGs that are not RGB (RGBA, palette, grey) are logged and left out instead of converted, because the design lists only RGB Samples and a conversion would make the server's pixels differ from the web's Sample_Preview. All six real Samples are RGB, so none is affected.
+- Chosen without asking (overnight run): names that fail `SAMPLE_ID_RE` are logged and left out, so a listed Sample can always be requested; the check uses `fullmatch` because `re.match` with `$` would accept a trailing newline.
+- Chosen without asking (overnight run): a file named `.png` that does not decode, or decodes as another format, is logged and left out rather than stopping start-up.
+**Went wrong or had to redo:**
+Nothing recorded.
