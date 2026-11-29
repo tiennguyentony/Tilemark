@@ -218,7 +218,12 @@ Added in `contract_version` 3, and only in a bundle exported with `python export
     01_tile.png  01_marked.png  01.json   ... to 03
     whole_label/
       artwork.png  label.png  label.json  fixture.json
+  samples/
+    sample_01.png ... sample_05.png   unmarked artworks, 538 x 806 px, for a sample list
+    manifest.json                     file, seed and size of each
 ```
+
+`samples/` is not part of `contract.json`. Its `manifest.json` lists each picture's `file`, `seed` and `size` (`[width, height]`). The pictures are generated labels with made-up words, not marked; mark one as "A whole label" below says. Each was kept only after it read back for Product_IDs 1001, 1002 and 1003 (`docs/runs.md`, "Sample artworks in the bundle").
 
 `reader_from` says where a reused reader came from: that bundle's id, commit and library versions. It is present only when `reader.onnx` and `fixtures/` were copied from an earlier bundle instead of exported again, so `models.reader.sha256` is the same in both bundles and nothing about reading changes.
 

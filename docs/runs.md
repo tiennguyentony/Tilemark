@@ -281,6 +281,75 @@ on a phone, and whether a half-precision copy (about 79 MB) still decodes.
 `scan_photo.py` and `make_demo_fixtures.py` still name bundle
 `20261126-ba0ab4d`; its reader is the same file.
 
+### Sample artworks in the bundle: `samples/`
+
+2026-11-29, for the web app's "pick a sample label" list.
+
+```
+python make_samples.py --bundle export/20261129-0c5d0ac
+```
+
+`training/make_samples.py` (new) added `samples/sample_01.png` to
+`sample_05.png` and `samples/manifest.json` to bundle `20261129-0c5d0ac`.
+Nothing else in the bundle changed: `contract.json` has the sha256 it had
+before, `embedder.onnx` and `reader.onnx` have the ones the contract
+states, and `embedder_fixtures/whole_label/artwork.png` was not touched.
+`contract.json` does not mention `samples/`; the manifest stands on its
+own. Log and the record of every seed: `training/runs/samples/`.
+
+**The pictures.** Unmarked generated labels (`labelgen.py`: every word and
+number made up, logos built from shapes, no photo), drawn straight at the
+artwork size of `make_label.py`'s default label, 70 x 105 mm = 538 x 806
+px, with no resampling. Looked at as a sheet
+(`training/runs/samples/sheet.png`): the titles are "Kiohygourt
+Neagrapea", "stuplea butyflail", "Vamovys Lokio", "Brouplezis" and
+"Klotistio Saibel"; no real brand or logo. They are labelgen's ordinary
+output, not designed: on sample 02 a panel covers part of the table.
+
+**The seeds** are taken in order from 2,000,000: outside the training
+seeds (1,000,000 to 1,999,999) and outside the held-out seeds that every
+evaluation draws from (0 to 99,999; so far 0 to 1,999 were used). A label
+is generated with any shape between 0.65 and 1.5 wide for 1 high; a seed
+is skipped, before anything is marked, when fitting it to the 2:3 artwork
+would cut off more than 5 percent of a side. 87 of the 92 seeds from
+2,000,000 to 2,000,091 were skipped for that; the other 5 were tried.
+
+**The check.** For each of Product_IDs 1001, 1002 and 1003 (the demo's
+products) the artwork was marked by `make_label.build_label` (on the
+laptop GPU) and the bundle's `reader.onnx` read each whole tile of
+`label.png` once, with nothing in between. A label of this size has 6
+embedder squares, of which 2 are whole tiles (rows 0 and 1), and only a
+whole tile can be read, so "every tile" is those 2. The same was asked of
+the artwork marked tile by tile with the bundle's `embedder.onnx` on the
+CPU, which is how the app will mark it. Kept only if all 12 reads decode
+(at most 4 wrong among the first 63 bits).
+
+**Result: the first 5 seeds tried were kept. No seed failed, so none was
+replaced.** Wrong bits of 63 for the two whole tiles, `make_label.py`'s
+marking; the `embedder.onnx` marking gave the same numbers except one (sample
+04, Product_ID 1001: 0 and 4):
+
+| File | Seed | 1001 | 1002 | 1003 | `make_label.py` self-check (1001, 1002, 1003) | Bytes |
+|---|---|---|---|---|---|---|
+| `sample_01.png` | 2000024 | 1, 2 | 1, 1 | 0, 3 | 1.000, 1.000, 1.000 | 107,378 |
+| `sample_02.png` | 2000050 | 2, 0 | 3, 0 | 3, 1 | 1.000, 1.000, 1.000 | 36,221 |
+| `sample_03.png` | 2000051 | 0, 1 | 2, 1 | 0, 2 | 1.000, 1.000, 1.000 | 75,311 |
+| `sample_04.png` | 2000053 | 1, 4 | 3, 3 | 0, 4 | 1.000, 1.000, 0.969 | 69,452 |
+| `sample_05.png` | 2000091 | 1, 1 | 1, 3 | 1, 1 | 1.000, 1.000, 1.000 | 44,150 |
+
+The self-check is the share of 32 simulated scans (3 frames averaged) that
+read; its pass line is 0.80. Sample 04 passes but has the least room: one
+tile reads 4 wrong bits, the most the error correction repairs, with two of
+the three IDs. All five are of labelgen's "normal" kind; no mostly-flat
+label came up among the five tried, so the list has none of the hardest
+case. With any other Product_ID a sample is as likely to read as any
+label: the three IDs are a screen, not a guarantee.
+
+`manifest.json` lists, per sample, `file`, `seed`, `size` (`[538, 806]`,
+width then height), `kind`, `bytes`, `sha256` and the check's numbers,
+and for the set the size in mm, the seed range, the rule and the failed
+seeds (none). With `samples/` the bundle is 37 files, 174,761,624 bytes.
+
 ## Generated-label pod run: the stop and the fix
 
 `configs/runpod_labels_generated.yaml`, RunPod, one RTX PRO 4000 Blackwell at
