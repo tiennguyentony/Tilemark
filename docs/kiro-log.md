@@ -933,3 +933,11 @@ Nothing recorded.
 - Chosen without asking (overnight run): no `mode="RGB"` argument to `Image.fromarray`, because Pillow deprecated that parameter; the uint8[H, W, 3] check gives RGB anyway.
 **Went wrong or had to redo:**
 Nothing recorded.
+**Feature:** spec (create-label task 12.4, `server/tests/test_png.py`)
+**Output:**
+- `server/tests/test_png.py`: encodes a seeded random 876 × 1144 RGB label with the contract's `bundle_id` and `print_dpi`, walks the PNG chunks with `struct` (signature, every CRC checked with `zlib.crc32`, IEND last) and checks IHDR 876 × 1144, bit depth 8, colour type 2; exactly one pHYs of 7680 × 7680, unit 1 (and `print_dpi` ≈ 195.072); exactly one tEXt equal to `tilemark-bundle-id\0<bundle_id>`; the Pillow-decoded pixels equal the input array; `ValueError` for a 2-D, RGBA, float32 or uint16 array, an empty or non-ASCII Bundle_ID, and print_dpi 0, −1 or NaN. 13 tests.
+- `python -m pytest -q` in `/server`: 663 passed in 35.5 s.
+**Caught, corrected, or changed my mind about:**
+- Chosen without asking (overnight run): the test reads the Bundle_ID from the contract instead of pinning `20261129-0c5d0ac`, so a later bundle switch does not break it.
+**Went wrong or had to redo:**
+Nothing recorded.
