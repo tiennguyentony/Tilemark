@@ -572,3 +572,13 @@ Nothing recorded.
 - No test reads the `premade` key yet; the Pre_Made_Label_Test (`premade.test.ts`) belongs to a later task, so none was added here.
 **Went wrong or had to redo:**
 Nothing recorded.
+**Feature:** spec (create-label, task 3.2, overnight run)
+**Output:**
+- `web/src/reader/__tests__/webCopy.test.ts` (`npm test`, 12 tests): the committed manifest entries (`reader.onnx`, `contract.json`, the 6 `premade` files) exist under `web/public/` with the recorded bytes and SHA-256; `contract.json` SHA-256 pinned to `4f4bf9a6…12635a5`; `web/public/premade/` holds exactly the manifest's premade files; no file named `embedder.onnx` under `web/public/`.
+- `web/src/reader/__tests__/premade.fixtures.test.ts` (`npm run test:fixtures`, 2 tests): each file in `web/public/premade/<id>/` is byte-identical to `synthetic/<id>/` under `FIXTURE_ROOT` (`TILEMARK_DEMO_FIXTURES` or the default in `fixtures.ts`); the manifest's 15 `fixtures/` entries equal the copied `fixtures/` file list, bytes and SHA-256. Missing folders fail through `requireDir`.
+- `npm test`: 34 files, 322 tests passed. `npm run test:fixtures`: 7 files, 77 tests passed. `npx tsc`: no errors.
+**Caught, corrected, or changed my mind about:**
+- First draft imported `bundle-manifest.json` as a module; `tsconfig.json` has no `resolveJsonModule`, so `tsc` (part of `npm run build`) would reject it. Both tests read the manifest with `readFileSync` instead; `tsconfig.json` left unchanged.
+- Question decided conservatively (user asleep): the task did not say whether the premade folder may hold files outside the manifest. Added a check that `web/public/premade/` holds exactly the manifest files and that the folders are exactly 1001, 1002, 1003, so an unrecorded file fails.
+**Went wrong or had to redo:**
+Nothing recorded.
