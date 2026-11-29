@@ -674,3 +674,13 @@ Nothing recorded.
 - `loadTileReader` imports `onnxruntime-web` directly and takes no ORT module, so a fake ORT module could only be injected with `vi.mock`. Decided conservatively (user asleep) to move the inline thread rule into the pure helper `chooseNumThreads` and test that, as the task's fallback allows, rather than mock the module and `fetch`.
 **Went wrong or had to redo:**
 - A first edit of `runStats.ts` added a needless wrapper around `defaultNumThreads`; the file was rewritten before any test ran.
+**Feature:** spec (create-label, task 5, overnight run)
+**Output:**
+- `web/src/reader/__tests__/premade.test.ts` (new, 7 tests, in `npm test`, test timeout 60 s): for `web/public/premade/{1001,1002,1003}/` checks `label.json` `product_id` equals the folder, `bundle_id` is the contract's `bundle_id` or `reader_from.bundle_id`, `whole_tiles` equal `LABEL_LAYOUT.wholeTiles`; reads `label.png` (pngjs) with `readWholeTiles` and `createOnnxRunReader` on the Node build of `onnxruntime-web` (`wasm`) through the existing `nodeRunReader` of `ortNode.ts`, which loads the committed `web/public/models/20261129-0c5d0ac/reader.onnx`; requires each Whole_Tile to decode to the folder's Product_ID. Failure messages name the label, the tile, the decoded result, the wrong-bit count and the `bundle_id`.
+- Result: all six tiles decode. 1001: r0c0 ID 1001 (1 bit wrong against `encodeMessage`), r1c0 ID 1001 (0). 1002: r0c0 (0), r1c0 (1). 1003: r0c0 (0), r1c0 (2). Reader runs 55 to 89 ms per tile. All three `label.json` name `bundle_id` `20261126-ba0ab4d`, which is `reader_from.bundle_id` of `20261129-0c5d0ac`.
+- `npm test`: 41 files, 359 tests passed. `tsc --noEmit`: no errors.
+**Caught, corrected, or changed my mind about:**
+- Reused `nodeRunReader` from `ortNode.ts` instead of a second ONNX session helper: it already reads the committed `reader.onnx` under `web/public/models/`, so no fixture folder is needed.
+- Tiles are taken from each `label.json` `whole_tiles` (mm, converted with PX_PER_MM 7.68 by `wholeTilePixels`), and a separate test checks those positions equal `LABEL_LAYOUT.wholeTiles`.
+**Went wrong or had to redo:**
+Nothing recorded.
