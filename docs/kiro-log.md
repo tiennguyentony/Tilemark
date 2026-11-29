@@ -591,3 +591,16 @@ Nothing recorded.
 - Unit tests for the block are task 4.2 and were not added here.
 **Went wrong or had to redo:**
 - A one-off `node -e` import of `contract.ts` for a manual check failed on extensionless imports; dropped, since task 4.2 covers the values in Vitest.
+
+**Feature:** spec (create-label, task 4.2, overnight run)
+
+**Output:**
+- `web/src/reader/__tests__/contract.embedding.test.ts` (`npm test`, 9 tests): the committed 20261129-0c5d0ac `contract.json` gives `{ pxPerMm: 7.68, printDpi: 195.072, tileMm: 50 }`; the committed 20261126-ba0ab4d `contract.json` has no `embedding` key and gives `null`; a missing `print_dpi`, `px_per_mm` 7, `px_per_mm` 0, a negative `print_dpi`, `tile_mm` 0 and a negative `tile_mm` each throw naming the field; a non-object `embedding` throws naming `embedding`.
+- `npm test`: 35 files, 331 tests passed. `npm run build`: passed.
+
+**Caught, corrected, or changed my mind about:**
+- No bug found in `web/src/reader/contract.ts`; it is unchanged.
+- No question needed deciding.
+
+**Went wrong or had to redo:**
+Nothing recorded.
