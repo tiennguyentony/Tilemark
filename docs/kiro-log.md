@@ -966,3 +966,12 @@ Nothing recorded.
 - Chosen without asking (overnight run): a file named `.png` that does not decode, or decodes as another format, is logged and left out rather than stopping start-up.
 **Went wrong or had to redo:**
 Nothing recorded.
+
+**Feature:** spec (create-label task 12.7, Sample listing test)
+**Output:**
+- `server/tests/test_samples.py` (16 tests): the shipped `server/samples/` lists exactly `sample-1`, `sample_01` … `sample_05` (806 × 538 × 3 uint8, read-only) with the file's pixels unchanged; `manifest.json` is not a Sample and gets no log line; an extra 538 × 806 PNG in a temp copy of the folder adds its Sample_ID; a 537 × 806 PNG is left out with one caplog warning giving its size; the 12.6 skip cases are each left out with one warning: bad names (`Upper.png`, `with space.png`, a 65-character stem, `dot.name.png`, `caps.PNG`), non-RGB (RGBA, L), unreadable bytes, a JPEG named `.png`; a folder named `sub.png` and a `.txt` file are skipped with no warning; a missing folder raises `SampleError`.
+- `python -m pytest -q` in `/server`: 687 passed in 39.3 s.
+**Caught, corrected, or changed my mind about:**
+- Chosen without asking (overnight run): the extra-PNG and skip cases run on a `tmp_path` copy of `server/samples/`, so the committed Sample_Folder is never written to. No code change to `server/app/samples.py` was needed.
+**Went wrong or had to redo:**
+Nothing recorded.
