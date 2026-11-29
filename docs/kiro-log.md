@@ -740,3 +740,12 @@ Nothing recorded. Not checked in a browser: the benchmark run itself, WebGPU, an
 - Decided (user asleep, overnight instruction): did not stop for the user at this checkpoint as the task says; the browser checks are recorded above instead.
 **Went wrong or had to redo:**
 Nothing recorded.
+**Feature:** spec (create-label, task 8.1, overnight run)
+**Output:**
+- `vercel.json` (new, repository root), as in design.md "Hosting on Vercel": `framework: null`, `installCommand` `npm ci --prefix web`, `buildCommand` `npm run build --prefix web`, `outputDirectory` `web/dist`, `trailingSlash: true`; headers COOP `same-origin` and COEP `require-corp` on `/(.*)`, `Cache-Control: public, max-age=31536000, immutable` on `/models/(.*)` and `/assets/(.*)`. No rewrites or redirects.
+- Checks: `JSON.parse` with node succeeded (6 keys, 3 header rules). From the repository root, `npm ci --prefix web` installed 97 packages with 0 vulnerabilities, and `npm run build --prefix web` passed (exit 0); `web/dist/` holds `index.html` and the folders `assets`, `licenses`, `measure`, `models`, `premade`, `race`.
+- `.github/workflows/deploy-web.yml` unchanged (Decision 21).
+**Caught, corrected, or changed my mind about:**
+- Decided: no Vercel CLI or dashboard step was run (Decision 17, no credentials). The headers and the trailing-slash redirect are not checked on a live Vercel deploy; Tony checks them after linking the repository.
+**Went wrong or had to redo:**
+- The first run chained `npm ci` and `npm run build` in one PowerShell line; PowerShell turned npm's `allow-scripts` warning on stderr (protobufjs postinstall) into a NativeCommandError and the output was cut. Re-ran each command through `cmd /c` with output in a log file; both passed.
