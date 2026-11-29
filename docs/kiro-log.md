@@ -987,3 +987,11 @@ Nothing recorded.
 - Chosen without asking (overnight run): a non-ASCII `sample_id` is rejected by the syntax gate (400), never decoded leniently.
 **Went wrong or had to redo:**
 - A first throwaway `python -c` check of the parser failed because PowerShell mangled the quotes in the inline multipart body; replaced by the unit tests.
+**Feature:** spec (create-label task 13.2, Property 1 for `parse_bits`)
+**Output:**
+- `server/tests/test_prop_bits.py`: seeded NumPy RNG (seed 20261203), plain pytest, no Hypothesis (Decision 6). 100 valid strings (all zeros, all ones, `01` alternating, 97 random) check float32, shape [1, 64], `[0][i]` equals character i and the read-back string equals the input. 120 invalid strings (fixed lengths 0, 63, 65 plus a 63- and 65-character random case; then cycling kinds: random wrong length 0 to 191, 1 to 3 characters replaced by other ASCII, leading/trailing/in-place whitespace including NBSP and ideographic space, trailing `\n` or `\r\n`, 1 to 3 characters replaced by Unicode digits 0/1 from Arabic-Indic, Devanagari, fullwidth, superscript and mathematical bold) check `ApiError` with status 400 and field `bits`. Each case is checked against the oracle before use, and one test asserts every invalid kind and the lengths 0, 63, 65 appear.
+- `server/.venv/Scripts/python -m pytest -q tests/test_prop_bits.py`: 221 passed in 0.42 s. Full `/server` suite: 938 passed in 39.0 s.
+**Caught, corrected, or changed my mind about:**
+- Chosen without asking (overnight run): the test asserts status 400 as well as field `bits`, since `parse_bits` is the 400 step of the validation order in `design.md`. No change to `server/app/request.py` was needed.
+**Went wrong or had to redo:**
+Nothing recorded.
