@@ -16,7 +16,7 @@ const sources = readdirSync(dir).filter((f) => f.endsWith('.ts') && !f.endsWith(
 
 describe('reader isolation (9.1)', () => {
   it('has the expected files', () => {
-    for (const f of ['contract.ts', 'flatten.ts', 'frame.ts', 'homography.ts', 'labelImage.ts', 'layout.ts', 'locate.ts', 'logitWindow.ts', 'onnx.ts', 'pipeline.ts', 'tags.ts', 'types.ts']) {
+    for (const f of ['contract.ts', 'flatten.ts', 'frame.ts', 'homography.ts', 'labelImage.ts', 'layout.ts', 'locate.ts', 'logitWindow.ts', 'onnx.ts', 'pipeline.ts', 'runStats.ts', 'tags.ts', 'types.ts']) {
       expect(sources).toContain(f)
     }
   })

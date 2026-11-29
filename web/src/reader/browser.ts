@@ -11,7 +11,8 @@ import jsepWasmUrl from 'onnxruntime-web/ort-wasm-simd-threaded.jsep.wasm?url'
 import { parseContract, type ReaderContract } from './contract'
 import { createOnnxRunReader, EXECUTION_PROVIDERS } from './onnx'
 import { createFrameReader } from './pipeline'
-import type { ReadFrame } from './types'
+import { defaultNumThreads, isMultiThreaded } from './runStats'
+import type { ReadFrame, RunReader } from './types'
 
 export type ExecutionProvider = 'webgpu' | 'wasm'
 
@@ -21,6 +22,12 @@ export interface TileReaderSource {
   readonly contract: ReaderContract
   /** The execution provider the session runs on. */
   readonly executionProvider: ExecutionProvider
+  /** The value set in ort.env.wasm.numThreads before the first session (Num_Threads). */
+  readonly numThreads: number
+  /** isMultiThreaded(executionProvider, numThreads, crossOriginIsolated) (Requirement 13.13). */
+  readonly multiThreaded: boolean
+  /** The RunReader of the chosen session, for readWholeTiles and the benchmark. */
+  readonly runReader: RunReader
   /** A fresh reader with an empty Logit_Window; call once per scan. */
   createReader(): Promise<ReadFrame>
 }
@@ -40,6 +47,12 @@ export interface LoadOptions {
   readonly executionProviders?: readonly ExecutionProvider[]
   /** If set, contract.json must have this bundle_id. */
   readonly bundleId?: string
+  /**
+   * Num_Threads for ort.env.wasm.numThreads, a positive integer. Default
+   * defaultNumThreads(crossOriginIsolated, navigator.hardwareConcurrency). Without
+   * cross-origin isolation it is always 1 (Requirement 13.14).
+   */
+  readonly numThreads?: number
 }
 
 /**
@@ -54,6 +67,15 @@ export async function loadTileReader(baseUrl: string, options: LoadOptions = {})
   const base = new URL(baseUrl.endsWith('/') ? baseUrl : `${baseUrl}/`) // throws for a relative URL
   // wasmPaths must be absolute: a relative path is resolved against the ort module, not the page.
   ort.env.wasm.wasmPaths = { wasm: new URL(jsepWasmUrl, import.meta.url).href }
+  // Num_Threads before the first session; ORT reads it once (Requirement 24.4).
+  const isolated = globalThis.crossOriginIsolated === true
+  if (options.numThreads !== undefined && (!Number.isInteger(options.numThreads) || options.numThreads < 1)) {
+    throw new RangeError(`tile reader: numThreads must be a positive integer, got ${options.numThreads}`)
+  }
+  const numThreads = isolated
+    ? (options.numThreads ?? defaultNumThreads(true, globalThis.navigator?.hardwareConcurrency ?? 1))
+    : 1
+  ort.env.wasm.numThreads = numThreads
 
   const contract = parseContract(await (await fetchOk(new URL('contract.json', base))).json())
   if (options.bundleId !== undefined && contract.bundleId !== options.bundleId) {
@@ -70,7 +92,7 @@ export async function loadTileReader(baseUrl: string, options: LoadOptions = {})
   // One provider at a time, so the one in use is known. One run on a blank input before
   // returning, so WebGPU compiles its shaders here and not on the first timed frame.
   const errors: string[] = []
-  let chosen: { provider: ExecutionProvider; runReader: ReturnType<typeof createOnnxRunReader> } | null = null
+  let chosen: { provider: ExecutionProvider; runReader: RunReader } | null = null
   for (const provider of providers) {
     try {
       const session = await ort.InferenceSession.create(new Uint8Array(model), { executionProviders: [provider] })
@@ -89,6 +111,9 @@ export async function loadTileReader(baseUrl: string, options: LoadOptions = {})
     standIn: false as const,
     contract,
     executionProvider: provider,
+    numThreads,
+    multiThreaded: isMultiThreaded(provider, numThreads, isolated),
+    runReader,
     async createReader(): Promise<ReadFrame> {
       return createFrameReader({ contract, runReader })
     },

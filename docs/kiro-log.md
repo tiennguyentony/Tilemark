@@ -651,3 +651,15 @@ Nothing recorded.
 - `Object.is` was not used, because the sum starts at +0 and turns a -0 logit into +0. Both give bit 0, so the bits check still holds. `meanOf` unchanged.
 **Went wrong or had to redo:**
 Nothing recorded.
+**Feature:** spec (create-label, task 4.8, overnight run)
+**Output:**
+- `web/src/reader/runStats.ts` (pure, no imports): `isMultiThreaded(provider, numThreads, crossOriginIsolated)` and `defaultNumThreads(crossOriginIsolated, hardwareConcurrency)`.
+- `web/src/reader/browser.ts`: `LoadOptions.numThreads?`; `ort.env.wasm.numThreads` set before the first session; the returned source gains `numThreads`, `multiThreaded` and `runReader`. The `wasmPaths` line is unchanged.
+- `web/src/reader/__tests__/reader.isolation.test.ts`: `runStats.ts` added to the expected-file list.
+- `npm test`: 39 files, 343 tests passed. `npm run test:fixtures`: 7 files, 77 tests passed. `npm run build` (tsc + vite) passed.
+**Caught, corrected, or changed my mind about:**
+- Decided conservatively (user asleep): without cross-origin isolation the loader sets 1 thread even if `numThreads` is passed, because Requirement 13.14 says Num_Threads is 1 there; the task text alone would have used the passed value.
+- Decided conservatively: a `numThreads` option that is not a positive integer throws a RangeError; `defaultNumThreads` treats a non-finite or below-1 `hardwareConcurrency` as 1 and floors it.
+- The race's own `TileReaderSource` (`web/src/race/tileReader.ts`) and its stand-in are a separate interface; `readerSource.ts` maps only the fields it needs, so no race file changed.
+**Went wrong or had to redo:**
+Nothing recorded.
