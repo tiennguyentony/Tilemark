@@ -917,3 +917,11 @@ Nothing recorded.
 - Chosen without asking (overnight run): `load_layout` also checks the derived sizes against fixed constants (876 × 1144, (169, 169), 538 × 806), so a changed `label.json` stops the server instead of producing a different layout. The half marker size comes from `tag_drawn_px` in `label.json` (108, so 54), and it must be even.
 **Went wrong or had to redo:**
 Nothing recorded.
+**Feature:** spec (create-label task 12.2, seeded property test for the surround, Property 7)
+**Output:**
+- `server/tests/test_prop_surround.py`: module fixture loads the Layout and the real surround once (`load_surround` on `server/models/20261129-0c5d0ac/embedder_fixtures/whole_label/label.png`) plus an independent Pillow read of the same file as the reference. 100 marked artworks of 538 × 806 (per-case RNG seeded `[20261130, index]`, ids `seed20261130-case<i>`) in four kinds: uniform noise, flat colour (including pure white and pure black), only 0 and 255, and a flat base with a ±12 residual. Each case checks that `compose_label` returns uint8 876 × 1144 × 3 not sharing memory with the surround, equals the reference at every pixel outside (169, 169)–(707, 975), equals the artwork inside, and leaves the surround array and the artwork unchanged. Plain pytest, no Hypothesis (Decision 6).
+- Checks: `test_prop_surround.py` alone: 100 passed in 4.8 s. `python -m pytest -q` in `/server`: 650 passed in 33.4 s.
+**Caught, corrected, or changed my mind about:**
+- Chosen without asking (overnight run): Property 7 says "all Message_Bits", but `compose_label` takes no bits; the bits only shape the marked artwork, so random artworks stand in for every Embedder output and no Embedder run is made.
+**Went wrong or had to redo:**
+Nothing recorded.
