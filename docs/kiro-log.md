@@ -468,3 +468,35 @@ Nothing recorded.
 - Did not change `requirements.md`; raised 25.4 alignment as a question.
 **Went wrong or had to redo:**
 - Spec format check first failed twice: the Correctness Properties intro lines beginning "Property-based testing" / "Property-test libraries" and a `Property N:` mention in the tag text were read as malformed property headings. Reworded the sentence starts and the tag description; the check then passed.
+
+
+**Feature:** spec (create-label, tasks phase)
+**Output:**
+- `.kiro/specs/create-label/tasks.md` created. Format check: no issues. No task run.
+- Top section "Decisions after design approval (2026-11-29)" records decisions that override `requirements.md` and `design.md`: Self_Check_Threshold 2 of 2; `--concurrency 4`, `--timeout 120`, one upload decoded at a time; Wake_Timeout 30 s unmeasured plus a task to set it from a measured cold start; label request timeout = Wake_Timeout + label time, with the pre-made fallback on timeout; one named SCANNER_PATH and a fragment-preservation test; seeded pytest instead of Hypothesis (MPL-2.0); bundle `samples/` copied byte-identical, Sample_ID rule `[a-z0-9_-]`, `sample-1` stays default; Reader benchmark (20 runs) on the measure page.
+**Caught, corrected, or changed my mind about:**
+- The training tool added `samples/sample_01.png` to `sample_05.png` and `manifest.json` to bundle `20261129-0c5d0ac` after the requirements were written; their underscore names needed the Sample_ID rule change.
+- Single-thread WASM measured at about 200 ms per reader run in Node, over the 100 ms target; coi-serviceworker left out, hosting decided in the scanner spec.
+**Went wrong or had to redo:**
+- Nothing recorded.
+**Feature:** spec (create-label, documents brought into agreement) and steering
+**Output:**
+- `.kiro/specs/create-label/requirements.md` and `design.md` updated to the decisions at the top of `tasks.md`: threshold 2, concurrency 4, timeout 120 s, one upload decode slot, Wake_Timeout 30 s and Label_Time 20 s marked unmeasured, label request timeout with pre-made fallback, SCANNER_PATH, seeded pytest, six Samples with Sample_ID `^[a-z0-9_-]{1,64}$`, no coi-serviceworker, Reader benchmark. Every "For approval" item in `design.md` now reads "Approved 2026-11-29".
+- `.kiro/specs/create-label/tasks.md`: decisions 9 (do not wait for the cold-start measurement) and 10 (`docs:` prefix) added; task 14 moved after group 4 with optional sub-tasks; new checkpoint task 27.
+- `.kiro/steering/boundaries.md`: `docs:` prefix for spec and documentation commits.
+- Format check: no issues in the three spec files.
+**Caught, corrected, or changed my mind about:**
+- `requirements.md`, `design.md` and `boundaries.md` were already on master (commit `1114044`), so task 0 carries over only the working-tree changes.
+**Went wrong or had to redo:**
+- Nothing recorded.
+
+**Feature:** spec (create-label task 0: Work_Branch and bundle check)
+**Output:**
+- Branch `web/create-label` created from `master` at `8a424ef` (`git fetch`, `git pull --ff-only`: already up to date).
+- Carried over from the `training/demo-pipeline` working tree: `.kiro/specs/create-label/tasks.md` (new), the 2026-11-29 changes to `.kiro/specs/create-label/requirements.md`, `.kiro/specs/create-label/design.md` and `.kiro/steering/boundaries.md`, and the two `docs/kiro-log.md` entries not on master. Backup copies in `%TEMP%\create-label-carry`. `.config.kiro` was already on master.
+- Bundle `training/export/20261129-0c5d0ac/` checked read-only: `contract.json` SHA-256 `4f4bf9a6…12635a5` as expected; `bundle_id` `20261129-0c5d0ac`; `contract_version` 3; MESSAGE_BITS 64; TILE_PX 384; `embedder.onnx` 158,392,907 bytes, SHA-256 `2a6f0d6e…f3cb` equals `models.embedder.sha256`; `reader.onnx` 8,324,600 bytes, SHA-256 `3c8a9b67…9fea` equals `models.reader`; `samples/sample_01.png` to `sample_05.png` all 538 × 806; `samples/manifest.json`, `embedder_fixtures/whole_label/` and `training/export/demo-fixtures/synthetic/1001`, `1002`, `1003` exist.
+**Caught, corrected, or changed my mind about:**
+- Master's `docs/kiro-log.md` is not a prefix of the working-tree log (master has the 2026-11-27 and 2026-11-28 entries that `training/demo-pipeline` lacks). Master's version was kept and only the two missing 2026-11-29 entries were appended; master's tail matched the `training/demo-pipeline` tail before them.
+- The untracked `.kiro/specs/create-label/tasks.meta.json` (task tooling state) and the root `design.md` were left untracked and not committed.
+**Went wrong or had to redo:**
+- Nothing recorded.

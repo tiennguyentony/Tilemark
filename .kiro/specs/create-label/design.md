@@ -26,23 +26,25 @@ All runs on the development laptop (Intel Core i7-13620H, Windows), in throwaway
 | `label.png` of Pre_Made_Labels 1002 and 1003, outside the artwork rectangle | equal to the Whole_Label_Fixture's `label.png`; 1001's `label.png` is byte-identical to it (SHA-256 `a3917fbe…88bf`) |
 | `reader.onnx` (ONNX Runtime Python) on the Whole_Tiles of the Pre_Made_Labels, wrong bits of 63 against `message_bits` | 1001: [1, 0]; 1002: [0, 1]; 1003: [0, 2]. All 6 tiles within the 4-error correction, so Requirement 25.4 as written is expected to pass. |
 
-### Decisions and proposals
+### Decisions
+
+The user approved the design on 2026-11-29 with the decisions listed at the top of `tasks.md`. This document was updated on 2026-11-29 to agree with them.
 
 | # | Topic | Decision | Status |
 |---|---|---|---|
-| D1 | Self_Check_Threshold | 2 (both Whole_Tiles decode on their own) | **For approval** |
-| D2 | Max_Concurrency and request timeout | `--concurrency 4`, `--timeout 120` | **For approval** |
+| D1 | Self_Check_Threshold | 2 of 2 Whole_Tiles (rule A: both Whole_Tiles decode on their own) | Approved 2026-11-29 |
+| D2 | Max_Concurrency and request timeout | `--concurrency 4`, `--timeout 120`, `UPLOAD_DECODE_SLOTS = 1` | Approved 2026-11-29 |
 | D3 | Label surround | Start from the Whole_Label_Fixture's `label.png` and overwrite only the artwork rectangle. No OpenCV. | Decided (requested as "your call") |
-| D4 | Cross-origin isolation | No COOP/COEP on GitHub Pages; WASM runs with 1 thread; `webgpu` is tried first; coi-serviceworker not adopted | Decided; coi-serviceworker **for approval** if wanted |
-| D5 | Wake_Timeout | 30 s placeholder, "unmeasured" | **For approval** |
+| D4 | Cross-origin isolation | No COOP/COEP on GitHub Pages; WASM runs with 1 thread; `webgpu` is tried first; no coi-serviceworker in this spec. The Measure_Page gets a Reader_Benchmark (20 runs on one tile) and the scanner spec decides the hosting from its numbers. | Approved 2026-11-29 (coi-serviceworker not adopted) |
+| D5 | Wake_Timeout | 30 s placeholder, "unmeasured"; set from the measured Cold_Start_Time when the user reports it | Approved 2026-11-29 |
 | D6 | Web framework | Starlette + uvicorn (no FastAPI) | Decided |
 | D7 | Label_Request format | `multipart/form-data` for Samples and uploads | Decided |
 | D8 | `/create` route | Vite multi-page entry `web/create/index.html` (same pattern as `web/measure/index.html`) | Decided |
-| D9 | Python property tests | Seeded NumPy RNG with parametrised pytest; no Hypothesis (MPL-2.0) | **For approval** |
+| D9 | Python property tests | Seeded NumPy RNG with plain parametrised pytest, ≥ 100 cases each; no Hypothesis (MPL-2.0) | Approved 2026-11-29 |
 | D10 | QR library | `qrcode-generator` 2.0.4 (MIT, no dependencies) | Decided |
-| D11 | Sample previews | Copied into `/web/public/samples/` unchanged from the bundle | Decided |
-| D12 | Waking-up state | Shown only until the first Health_Endpoint 200 of the page | **Question for the user** (reading of 20.2) |
-| D13 | Scanner path in the QR code | `SCANNER_PATH = './'` (site root) until the scanner spec fixes its route | **For approval** |
+| D11 | Samples and previews | Six Samples: `sample-1` (default) plus the five Bundle_Samples `sample_01` … `sample_05`; `samples/manifest.json` copied too but not a Sample. Server and web copies byte-identical to the bundle files. | Approved 2026-11-29 (six Samples) |
+| D12 | Waking-up state and label-request timeout | "Waking up" only until the page's first Health_Endpoint 200; after that "Making your label (attempt k of 3)". Health request aborts at Wake_Timeout; each Label_Request aborts at Label_Request_Timeout = Wake_Timeout + Label_Time (20 s placeholder, "unmeasured"); a label-request timeout or network failure offers the Pre_Made_Labels exactly like the unreachable health path. | Approved 2026-11-29, with the label-request timeout added |
+| D13 | Scanner path in the QR code | `SCANNER_PATH = './'` (site root), one named value, interim until the scanner spec fixes its route; the Fragment must survive from the QR link to the scanner route | Approved 2026-11-29 (interim) |
 
 ## Architecture
 
@@ -55,13 +57,13 @@ flowchart LR
     FC["Fragment_Codec + Session_Catalog<br/>web/src/ui"]
     WMC["Web_Model_Copy<br/>public/models/20261129-0c5d0ac/<br/>reader.onnx, contract.json, fixtures/"]
     PM["Pre_Made_Labels<br/>public/premade/1001..1003/"]
-    SP["Sample previews<br/>public/samples/sample-1.png"]
+    SP["Sample previews<br/>public/samples/ (6 PNG files)"]
     ORT["ORT wasm file<br/>public/ort/"]
   end
   subgraph Run["Google Cloud Run (min 0, max 2)"]
     LS["Label_Server<br/>Starlette + uvicorn"]
     SMC["Server_Model_Copy<br/>models/20261129-0c5d0ac/ (embedder.onnx via LFS)"]
-    SF["Sample_Folder<br/>samples/sample-1.png"]
+    SF["Sample_Folder<br/>samples/ (sample-1, sample_01..05, manifest.json)"]
   end
   CS -->|"GET /health, POST /label (multipart)"| LS
   LS --> SMC
@@ -105,7 +107,7 @@ sequenceDiagram
   CS->>V: "artwork too plain" message after 3 failed attempts
 ```
 
-A status 4xx stops the loop and shows the server's message (15.8). A network error, a status 5xx or no response within Wake_Timeout stops the loop and shows the unreachable state with the Pre_Made_Labels (20.3).
+A status 4xx stops the loop and shows the server's message (15.8). A network error, a status 5xx or no response within Label_Request_Timeout (Wake_Timeout + Label_Time) stops the loop and shows the unreachable state with the Pre_Made_Labels, the same state as an unreachable health request (20.3, 20.13).
 
 ### Hosting and cross-origin isolation (Requirement 24)
 
@@ -125,7 +127,9 @@ What that means for time, against the targets of 100 ms per decode attempt and 5
 For the Self_Check the WASM time is small next to the server's marking time (seconds), so the Self_Check is not the bottleneck. For the later camera scanner, single-thread WASM misses both targets on the laptop. Two ways out exist:
 
 1. **WebGPU (adopted).** The Reader_Core tries `webgpu` first when `navigator.gpu` exists and falls back to `wasm`. WebGPU needs no cross-origin isolation. `docs/model-contract.md` records that `reader.onnx` matches the fixtures on WebGPU in Chromium 156. Its time per run is unmeasured; the Reader_Core reports it in Run_Stats so it can be measured on the deployed site.
-2. **coi-serviceworker (not adopted unless the user asks).** `coi-serviceworker` 0.1.7 (MIT) is a service worker that re-serves the site's own responses with COOP/COEP headers, which makes the page cross-origin isolated on GitHub Pages. Measured gain on the laptop: 2 threads 97 ms, 4 threads 57 ms per run. Trade-offs: the first visit reloads the page once after the worker installs; every cross-origin resource the page loads must then send CORP or CORS headers, so the Label_Server responses and any third-party resource need checking; a service worker adds a cache layer that can serve stale files after a deploy; it does not work in private windows of some browsers. **For approval** only if WebGPU turns out too slow or unavailable on the demo devices.
+2. **coi-serviceworker (not adopted unless the user asks).** `coi-serviceworker` 0.1.7 (MIT) is a service worker that re-serves the site's own responses with COOP/COEP headers, which makes the page cross-origin isolated on GitHub Pages. Measured gain on the laptop: 2 threads 97 ms, 4 threads 57 ms per run. Trade-offs: the first visit reloads the page once after the worker installs; every cross-origin resource the page loads must then send CORP or CORS headers, so the Label_Server responses and any third-party resource need checking; a service worker adds a cache layer that can serve stale files after a deploy; it does not work in private windows of some browsers. **Approved 2026-11-29: not adopted in this spec.** The scanner spec decides the hosting (GitHub Pages as is, coi-serviceworker, or another host) from the Reader_Benchmark numbers below.
+
+**Reader_Benchmark on the Measure_Page (Requirement 24.5, approved 2026-11-29).** The existing Measure_Page (`web/measure/index.html`, `web/src/ui/measure.ts`) gets a "Reader benchmark" section, with its logic in `web/src/ui/readerBench.ts` and the statistics in the pure `web/src/ui/benchStats.ts`. It works without camera access. Two buttons run the Reader_Core 20 times on `fixtures/01_patch.png` of the Web_Model_Copy, once with providers `['webgpu', 'wasm']` (WebGPU when available) and once with `['wasm']`, after session creation. It shows the session-create time, each run's ms, the median and mean, the Execution_Provider from Run_Stats, `numThreads`, `crossOriginIsolated`, `multiThreaded`, and whether the decoded Product_ID matches the fixture. The layout uses large monospace text, one value per line and no horizontal scroll, so the numbers can be read on a phone on the deployed site.
 
 Run_Stats (Requirement 13.12 to 13.14) are returned with every Reader run: `ms` (from `performance.now()`), `provider` (`'webgpu'` or `'wasm'`, the provider whose session was actually created) and `multiThreaded`, which is true only when the provider is `wasm`, `numThreads` > 1 and `globalThis.crossOriginIsolated === true`. On GitHub Pages it is always false.
 
@@ -147,8 +151,8 @@ flowchart TD
   B["/training/export/20261129-0c5d0ac/ (git-ignored, read-only)"]
   B -->|"copy every file unchanged"| S["/server/models/20261129-0c5d0ac/<br/>embedder.onnx via Git LFS, rest plain git"]
   B -->|"copy reader.onnx, contract.json, fixtures/ unchanged"| W["/web/public/models/20261129-0c5d0ac/<br/>plain git, 8.3 MB model"]
-  B -->|"copy embedder_fixtures/whole_label/artwork.png unchanged"| SS["/server/samples/sample-1.png"]
-  B -->|"same file"| WS["/web/public/samples/sample-1.png"]
+  B -->|"copy embedder_fixtures/whole_label/artwork.png unchanged as sample-1.png;<br/>samples/sample_01..05.png and samples/manifest.json unchanged"| SS["/server/samples/"]
+  B -->|"same 6 PNG files (no manifest.json)"| WS["/web/public/samples/"]
   D["/training/export/demo-fixtures/synthetic/1001..1003/<br/>label.png, label.json"] -->|"copy unchanged (named exception)"| P["/web/public/premade/1001..1003/"]
 ```
 
@@ -183,22 +187,22 @@ No PyTorch and no OpenCV (Requirement 23.3, 6.8).
 
 **One Embedder run at a time (9.5).** One `asyncio.Lock` per process guards the whole marking of one label (all 6 runs). The runs themselves execute in a worker thread (`anyio.to_thread.run_sync`), so the event loop keeps answering `/health` while a label is being marked. `asyncio.Lock` wakes waiters in arrival order, so requests are served first come, first served. Locking per label instead of per run keeps two labels from interleaving and doubling each other's latency. uvicorn runs 1 worker process. The ONNX Runtime session uses `intra_op_num_threads = 2` (matching `--cpu 2`) and `inter_op_num_threads = 1`.
 
-**Max_Concurrency (D2, for approval): 4, request timeout 120 s.**
+**Max_Concurrency (D2, approved 2026-11-29): 4, request timeout 120 s, `UPLOAD_DECODE_SLOTS = 1`.**
 
 Memory per instance (2 GiB limit):
 
 | Item | Size | Basis |
 |---|---|---|
 | Python, NumPy, ORT, Embedder session with weights and arena after the first runs | about 661 MB | measured RSS on the laptop; Linux is expected to be similar (unmeasured) |
-| `label.png` surround and Samples in memory | about 3 MB + 1.3 MB per Sample | 876 × 1144 × 3; 538 × 806 × 3 |
+| `label.png` surround and Samples in memory | about 3 MB + 1.3 MB per Sample (6 Samples: about 8 MB) | 876 × 1144 × 3; 538 × 806 × 3 |
 | One Sample request: padded artwork 768 × 1152 × 3, one float32 square 1.77 MB in and out, the label 3 MB, the PNG about 0.5 MB | about 15 MB | computed |
 | One upload request at the limits (Delivery_Group 4): body 10 MiB, decoded 6000 × 6000 RGBA 144 MB, RGB 108 MB, EXIF transpose copy 108 MB, resize intermediates under 20 MB | about 390 MB peak | computed |
 
 With uploads, 4 concurrent full-size decodes would need about 661 + 4 × 390 ≈ 2.2 GB, over the limit. Delivery_Group 4 therefore adds one more named setting, `UPLOAD_DECODE_SLOTS = 1`: a semaphore around decode and Artwork_Fit, so at most one large upload is decoded at a time. Peak with Max_Concurrency 4: about 661 + 390 + 3 × 15 ≈ 1.1 GB, leaving about 0.9 GB headroom. Without uploads (Delivery_Groups 2 and 3) 4 requests need under 0.75 GB.
 
-Why 4 and not 1: with `--concurrency 1`, every second simultaneous visitor makes Cloud Run start the second instance (another cold start), and a third waits in Cloud Run's queue. With 4, up to 4 requests per instance wait in the process's FIFO lock, which costs only their small buffers. Why not more: each queued label waits for all labels ahead of it; at an estimated 2 to 10 s per label on Cloud Run (unmeasured), the fourth waits up to about 40 s, which is past Wake_Timeout. A higher number would only lengthen that queue.
+Why 4 and not 1: with `--concurrency 1`, every second simultaneous visitor makes Cloud Run start the second instance (another cold start), and a third waits in Cloud Run's queue. With 4, up to 4 requests per instance wait in the process's FIFO lock, which costs only their small buffers. Why not more: each queued label waits for all labels ahead of it; at an estimated 2 to 10 s per label on Cloud Run (unmeasured), the fourth waits up to about 40 s, which is close to the Label_Request_Timeout of 50 s. A higher number would only lengthen that queue.
 
-Request timeout `--timeout 120`: covers 4 queued labels at the high estimate (40 s) plus a cold start, with margin. The browser gives up earlier (Wake_Timeout), so the server timeout only stops runaway requests.
+Request timeout `--timeout 120`: covers 4 queued labels at the high estimate (40 s) plus a cold start, with margin. The browser gives up earlier (Label_Request_Timeout, 50 s with the placeholders), so the server timeout only stops runaway requests.
 
 Embedder time on Cloud Run (unmeasured): the laptop gives 1.41 s for one whole label in the best run and up to about 2.4 s per single run in noisy runs. Cloud Run's 2 vCPU are expected to be slower than the laptop's P-cores; estimate 2 to 10 s per label. The Label_Server logs the duration of each request (9.3), so the real number can be read from the Cloud Run logs after the first deploy.
 
@@ -251,7 +255,7 @@ bash: the same, with `python -m pytest -q || { echo "Server tests failed: not de
 
 **Server_URL.** `import.meta.env.VITE_LABEL_SERVER_URL`, read once in `web/src/ui/create/config.ts`. Accepted values: an `https://` URL, or `http://localhost:<port>` for local development. Empty or invalid means "no Server_URL" (20.5). No Label_Server URL appears in source code (21.3); `web/.env.example` documents the variable with an empty value.
 
-**Sample previews (D11).** The Create_Screen must show previews even when the Label_Server is down, so `sample-1.png` (byte-identical to the bundle's `embedder_fixtures/whole_label/artwork.png`) is copied to `web/public/samples/sample-1.png`. A static list in `web/src/ui/create/samples.ts` names the Samples the web knows. The Create_Screen offers the Samples that are both in that list and in the Health_Endpoint's `samples`; before the health answer arrives it shows the static list. A Sample added only on the server (5.3) is accepted by the server but appears in the web only after its preview is copied to `/web` too. The bundle's `samples/sample_01.png` to `sample_05.png` (each checked for 1001 to 1003 by the training tool, `samples/manifest.json`) are candidates for more Samples; adding them is a file copy, outside this spec unless the user asks.
+**Samples and previews (D11, approved 2026-11-29: six Samples).** The Sample_Folder `server/samples/` holds `sample-1.png` (byte-identical to the bundle's `embedder_fixtures/whole_label/artwork.png`, the default Sample, 5.5) and the bundle's `samples/sample_01.png` … `sample_05.png` and `samples/manifest.json`, copied unchanged with their names kept (5.1). All 5 Bundle_Samples were checked on 2026-11-29: 538 × 806, RGB; the training tool checked each with Product_IDs 1001 to 1003 (`samples/manifest.json`). The Label_Server lists only PNG files of Artwork_Size; `manifest.json` and every other non-PNG file are ignored and are not Samples (5.6). The Sample list is exactly `sample-1`, `sample_01` … `sample_05` (5.7). The Create_Screen must show previews even when the Label_Server is down, so the same 6 PNG files are copied unchanged to `web/public/samples/` (5.8; `manifest.json` is not needed there). A static list in `web/src/ui/create/samples.ts` names the 6 Samples, `sample-1` first. The Create_Screen offers the Samples that are both in that list and in the Health_Endpoint's `samples`; before the health answer arrives it shows the static list. A Sample added only on the server (5.3) is accepted by the server but appears in the web only after its preview is copied to `/web` too.
 
 **Pre_Made_Labels.** `web/public/premade/<id>/label.png` and `label.json` for 1001, 1002, 1003, byte-identical to `/training/export/demo-fixtures/synthetic/<id>/`. `web/src/ui/create/premade.ts` lists the three ids; name and `bundle_id` come from each `label.json`.
 
@@ -261,15 +265,19 @@ bash: the same, with `python -m pytest -q || { echo "Server tests failed: not de
 
 **Full screen (17.4).** The Result_View puts the label `<img>` in a container and calls `container.requestFullscreen()`. CSS `object-fit: contain` keeps the aspect ratio, `image-rendering: pixelated` turns smoothing off.
 
-**QR code (17.5, D10).** `qrcode-generator` 2.0.4 (MIT, no dependencies; the alternative `qrcode` 1.5.4 is also MIT but pulls in `pngjs`, `yargs` and `dijkstrajs`). Error correction level M, rendered as an SVG string. Content: the Scanner_URL, `new URL(SCANNER_PATH, siteRoot()).href + formatFragment(id, name)`. **For approval (D13):** `SCANNER_PATH = './'`, the site root, until the scanner spec names its route; it is one named constant.
+**QR code (17.5, D10).** `qrcode-generator` 2.0.4 (MIT, no dependencies; the alternative `qrcode` 1.5.4 is also MIT but pulls in `pngjs`, `yargs` and `dijkstrajs`). Error correction level M, rendered as an SVG string. Content: the Scanner_URL, `new URL(SCANNER_PATH, siteRoot()).href + formatFragment(id, name)`. **Approved 2026-11-29 as interim (D13):** `SCANNER_PATH = './'`, the site root, until the scanner spec names its route. It is one named constant, defined only in `web/src/ui/create/config.ts` (17.7).
 
-**Wake_Timeout and the waking-up state (D5, D12).**
+**Fragment survives to the scanner route (17.8).** The QR link only works if the `#id=…&name=…` part reaches the scanner page. A test checks that the built Scanner_URL ends with the Fragment and that `new URL(url).hash` parses back to the same id and name. A static test checks the site entry at `SCANNER_PATH` (`web/index.html`, `web/src/main.ts` and the modules they import) and any `web/public/404.html` or redirect script: no `location.replace`, `location.assign`, `location.href =`, `history.replaceState` or `history.pushState` call unless the same expression carries `location.hash`. The test lists the files it checked. A comment at `SCANNER_PATH` and the README state that the future scanner route, and any redirect or base-path normalisation, must keep `location.hash`.
 
-- `WAKE_TIMEOUT_MS = 30_000 // unmeasured` in `web/src/ui/create/config.ts`, and the README states "Wake_Timeout 30 s (unmeasured)". **For approval.** Basis: a Cloud Run cold start of a Python image of about 350 MB (Python slim, ORT, NumPy, Pillow and the 158 MB model) is estimated at 5 to 15 s including the model hash and load (unmeasured), and a warm label at 2 to 10 s (unmeasured).
+**Wake_Timeout, Label_Time and the waking-up state (D5, D12, approved 2026-11-29).**
+
+- `WAKE_TIMEOUT_MS = 30_000 // unmeasured` in `web/src/ui/create/config.ts`, and the README states "Wake_Timeout 30 s (unmeasured)". Approved 2026-11-29. Basis: a Cloud Run cold start of a Python image of about 350 MB (Python slim, ORT, NumPy, Pillow and the 158 MB model) is estimated at 5 to 15 s including the model hash and load (unmeasured), and a warm label at 2 to 10 s (unmeasured).
 - `WAKING_UP_AFTER_MS = 2_000` (the 2 seconds of Requirement 20.2).
 - Rule once the Cold_Start_Time is measured (20.10): `Wake_Timeout = max(20 s, 2 × Cold_Start_Time)` rounded up to the next 5 s. The 20 s floor covers a warm label at the high estimate with margin. The README then records the measured Cold_Start_Time and its date, and the "unmeasured" marks are removed.
-- Detection: the Create_Screen sends `GET /health` when it opens (20.1), and starts loading the Reader_Core at the same time. Each request to the Label_Server has its own timer. After 2 s without a response the "waking up" state appears, with the explanation that the server starts on demand and a "skip the wait" button that opens the Pre_Made_Labels (20.8). At Wake_Timeout the request is aborted (`AbortController`) and the unreachable state appears (20.3).
-- **Question for the user (D12).** Requirement 20.2 applies to any pending request. A warm label request also takes several seconds, so a literal reading would show "waking up" during every normal label. The design shows "waking up" only until the first Health_Endpoint 200 of the page; after that a pending label request shows "Making your label (attempt k of 3)" (16.9). Please confirm this reading or ask for the literal one.
+- `LABEL_TIME_MS = 20_000 // unmeasured` and `LABEL_REQUEST_TIMEOUT_MS = WAKE_TIMEOUT_MS + LABEL_TIME_MS` (50 s with the placeholders) in the same file; the README marks Label_Time "unmeasured" (20.11). Basis: the warm-label estimate of 2 to 10 s (unmeasured) with margin. Reason for the addition: the instance can go back to sleep while the page stays open, so a later Label_Request can meet a cold start followed by the marking itself. Label_Time is replaced only when the user reports a measured warm label time and says yes to the change.
+- Detection: the Create_Screen sends `GET /health` when it opens (20.1), and starts loading the Reader_Core at the same time. Each request to the Label_Server has its own timer. The health request is aborted (`AbortController`) at Wake_Timeout and each Label_Request at Label_Request_Timeout.
+- **Waking-up state (D12, approved 2026-11-29).** `web/src/ui/create/healthGate.ts` records whether the page is Health_Confirmed (a Health_Endpoint 200 has arrived since the page opened). Before that, a request pending for more than 2 s shows the "waking up" state with the explanation that the server starts on demand and a "skip the wait" button that opens the Pre_Made_Labels (20.2, 20.8). After that, a pending Label_Request shows "Making your label (attempt k of 3)" (16.9, 20.12), because a warm label also takes several seconds and "waking up" would be wrong.
+- **Unreachable.** A health request with no answer within Wake_Timeout, a network error or a 5xx gives the unreachable state with the Pre_Made_Labels (20.3). A Label_Request with no answer within Label_Request_Timeout, a network error or a 5xx gives the same state, with the same state kind and the same offered Pre_Made_IDs (20.13). A unit test with fake timers and a fake `fetch` covers both paths.
 
 **Product name.** Trimmed, then measured in Unicode code points (`[...name].length`), 1 to 60 (15.3). Names that are not well-formed UTF-16 (`String.prototype.isWellFormed()` false, a lone surrogate) are rejected with the same message, because `encodeURIComponent` throws on them. The name never leaves the browser except inside the QR code (15.7).
 
@@ -287,13 +295,13 @@ server/
     pipeline.py      pure NumPy: cut_squares, paste_squares, to_input, to_u8, mark_artwork
     embedder.py      ORT session, run counter, asyncio.Lock
     layout.py        Label_Layout from label.json; surround from label.png; compose_label
-    samples.py       load Sample_Folder at start-up
+    samples.py       load Sample_Folder at start-up: PNG files of Artwork_Size only; non-PNG files ignored
     png.py           encode_label_png (pHYs, tEXt)
     request.py       capped body read, in-memory multipart parse, validation -> LabelRequest | ApiError
     uploads.py       (Delivery_Group 4) sniff, header checks, decode, RGB, Artwork_Fit
     main.py          Starlette app, lifespan, routes, CORS, JSON errors, request log line
   models/20261129-0c5d0ac/   Server_Model_Copy (embedder.onnx via LFS)
-  samples/sample-1.png
+  samples/                    Sample_Folder: sample-1.png, sample_01.png … sample_05.png, manifest.json (ignored)
   tests/
   Dockerfile  .dockerignore  .gcloudignore  requirements.txt  requirements-dev.txt  pytest.ini
 ```
@@ -306,9 +314,9 @@ MAX_UPLOAD_BYTES = 10 * 1024 * 1024
 MAX_IMAGE_SIDE = 6000
 MIN_IMAGE_SIDE = 64
 MAX_BODY_BYTES = MAX_UPLOAD_BYTES + 64 * 1024
-UPLOAD_DECODE_SLOTS = 1          # Delivery_Group 4
+UPLOAD_DECODE_SLOTS = 1          # Delivery_Group 4; approved 2026-11-29
 UPLOAD_SUPPORT = False           # True once Delivery_Group 4 ships
-SAMPLE_ID_RE = r"^[a-z0-9-]{1,64}$"
+SAMPLE_ID_RE = r"^[a-z0-9_-]{1,64}$"   # approved 2026-11-29 (six Samples, underscore allowed)
 
 # contract.py
 def load_contract(bundle_dir: Path) -> Contract            # raises ContractError("MESSAGE_BITS is 63, must be 64")
@@ -344,13 +352,13 @@ HTTP interface:
 
 | Route | Request | Success | Notes |
 |---|---|---|---|
-| `GET /health` | none | 200 `{"status": "ok", "bundle_id": "20261129-0c5d0ac", "samples": ["sample-1"], "uploads": false}` | served only after start-up completed (10.2) |
+| `GET /health` | none | 200 `{"status": "ok", "bundle_id": "20261129-0c5d0ac", "samples": ["sample-1", "sample_01", "sample_02", "sample_03", "sample_04", "sample_05"], "uploads": false}` | served only after start-up completed (10.2) |
 | `POST /label` | `multipart/form-data`: `bits` (64 characters `0`/`1`, Message index order) and exactly one of `sample_id` (text) or `artwork` (file, Delivery_Group 4) | 200 `image/png`, body = Marked_Label; headers `X-Tilemark-Bundle-Id`, `Cache-Control: no-store` | errors: JSON `{"error": "...", "field": "bits"}` |
 | `OPTIONS *` | CORS preflight | handled by `CORSMiddleware` | normally not sent, see below |
 
 **Request format (D7).** `multipart/form-data` is one of the three CORS-safelisted content types, so a `fetch` with a `FormData` body and no custom headers is a "simple" request and the browser sends no preflight. That saves one round trip on every label, and during a cold start the preflight would itself wait for the instance. The same format carries the upload in Delivery_Group 4, so there is one parser and one client call. JSON for Samples would need a preflight (`application/json` is not safelisted). `bits` is a 64-character string instead of 64 fields, so the 400 of 2.3 can name one field and the length check is a regex.
 
-**Validation order in `POST /label`.** (1) body size → 413; (2) content type not `multipart/form-data` or unparseable body → 400; (3) `bits` → 400 naming `bits`; (4) `sample_id` and `artwork` both present or both missing → 400 naming both; (5) `artwork` present without Upload_Support → 400 "uploads are not supported"; (6) `sample_id` not matching `^[a-z0-9-]{1,64}$` → 400, before any lookup; (7) unknown Sample_ID → 404 naming it. Samples are looked up in the in-memory dictionary built at start-up, never by joining a path from the request, so the request cannot reach the file system at all.
+**Validation order in `POST /label`.** (1) body size → 413; (2) content type not `multipart/form-data` or unparseable body → 400; (3) `bits` → 400 naming `bits`; (4) `sample_id` and `artwork` both present or both missing → 400 naming both; (5) `artwork` present without Upload_Support → 400 "uploads are not supported"; (6) `sample_id` not matching `^[a-z0-9_-]{1,64}$` → 400, before any lookup; (7) unknown Sample_ID → 404 naming it. Samples are looked up in the in-memory dictionary built at start-up, never by joining a path from the request, so the request cannot reach the file system at all.
 
 **CORS (11).** `CORSMiddleware(allow_origins=ALLOWED_ORIGINS, allow_methods=['GET', 'POST'], allow_headers=[], expose_headers=['X-Tilemark-Bundle-Id'], allow_credentials=False)`. `ALLOWED_ORIGINS` is a comma-separated env var; unset means an empty list (no browser origin allowed) and a warning in the log. For an allowed origin Starlette answers with `Access-Control-Allow-Origin: <that origin>` and `Vary: Origin`; for any other origin it adds no `Access-Control-Allow-Origin`. The app's own error responses pass through the middleware, so the browser can read the JSON error of a 4xx (15.8). A catch-all handler inside the app turns unexpected exceptions into a JSON 500, so 2.8 holds and the 500 also carries CORS headers.
 
@@ -381,7 +389,7 @@ web/
   create/index.html               Create_Route entry (meta tilemark-site-root "../")
   public/models/20261129-0c5d0ac/ Web_Model_Copy: reader.onnx, contract.json, fixtures/
   public/premade/1001..1003/      label.png, label.json
-  public/samples/sample-1.png
+  public/samples/                 Sample_Previews: sample-1.png, sample_01.png … sample_05.png
   public/ort/                     git-ignored, filled by scripts/copy-ort.mjs
   scripts/copy-ort.mjs
   src/reader/
@@ -396,9 +404,12 @@ web/
     fragment.ts        Fragment_Codec (pure)
     sessionCatalog.ts  buildSessionCatalog (pure)
     siteRoot.ts
+    benchStats.ts      benchStats (pure): runs, each, median, mean, min, max
+    readerBench.ts     Reader_Benchmark section of the Measure_Page (imported by measure.ts)
     create/
       main.ts          page entry: wires DOM, crypto, fetch, Reader_Core
-      config.ts        SELF_CHECK_THRESHOLD, MAX_CREATE_ATTEMPTS, WAKE_TIMEOUT_MS, WAKING_UP_AFTER_MS, MAX_PRODUCT_NAME_LENGTH, SCANNER_PATH, server URL
+      config.ts        SELF_CHECK_THRESHOLD, MAX_CREATE_ATTEMPTS, WAKE_TIMEOUT_MS, WAKING_UP_AFTER_MS, LABEL_TIME_MS, LABEL_REQUEST_TIMEOUT_MS, MAX_PRODUCT_NAME_LENGTH, PRE_MADE_IDS, SCANNER_PATH, server URL
+      healthGate.ts    Health_Confirmed state: "waking up" vs "Making your label (attempt k of 3)"
       productId.ts     pickProductId (pure)
       productName.ts   validateProductName (pure)
       createFlow.ts    runCreate (pure orchestration with injected dependencies)
@@ -470,7 +481,7 @@ export function runCreate(sampleId: string, deps: CreateDeps, cfg: CreateConfig)
 
 `selfCheck(label, layout, reader, productId, threshold)` crops each Whole_Tile, calls `reader.readTile` for each, counts `decoded?.id === productId`, and returns `{ passed, total, pass: passed >= threshold, stats }`. `parseSelfCheckThreshold` rejects a value that is not an integer in [1, number of Whole_Tiles].
 
-**Label client** (`labelClient.ts`): `checkHealth(serverUrl, timers)` and `requestLabel(serverUrl, bits, sampleId, timers)`. Each builds a `FormData`, calls `fetch` with an `AbortController` that fires at Wake_Timeout, and calls `onSlow()` after `WAKING_UP_AFTER_MS`. It returns `{ ok: true, png, bundleId }`, `{ ok: false, status, message }` for 4xx, or throws `Unreachable` for network errors, 5xx and timeouts.
+**Label client** (`labelClient.ts`): `checkHealth(serverUrl, timers)` and `requestLabel(serverUrl, bits, sampleId, timers)`. `checkHealth` calls `fetch` with an `AbortController` that fires at `WAKE_TIMEOUT_MS` and calls `onSlow()` after `WAKING_UP_AFTER_MS`. `requestLabel` builds a `FormData` (`bits`, `sample_id`, no custom headers) and calls `fetch` with an `AbortController` that fires at `LABEL_REQUEST_TIMEOUT_MS`. Both return `{ ok: true, … }` on success (`requestLabel`: `{ ok: true, png, bundleId }`), `{ ok: false, status, message }` for 4xx, or throw `Unreachable` with reason `timeout`, `network` or `server-error` for timeouts, network errors and 5xx.
 
 **Fragment_Codec** (`web/src/ui/fragment.ts`, Requirement 18). No imports except types.
 
@@ -562,17 +573,20 @@ Named configuration values (one place, `web/src/ui/create/config.ts`; the server
 
 | Name | Value | Status |
 |---|---|---|
-| `SELF_CHECK_THRESHOLD` | 2 | **for approval** |
+| `SELF_CHECK_THRESHOLD` | 2 (of 2 Whole_Tiles) | approved 2026-11-29 (D1), requirement 16.5 |
 | `MAX_CREATE_ATTEMPTS` | 3 | requirement |
-| `WAKE_TIMEOUT_MS` | 30,000, marked "unmeasured" | **for approval** |
+| `WAKE_TIMEOUT_MS` | 30,000, marked "unmeasured" | approved 2026-11-29 (D5), requirement 20.9 |
 | `WAKING_UP_AFTER_MS` | 2,000 | requirement 20.2 |
+| `LABEL_TIME_MS` | 20,000, marked "unmeasured" | approved 2026-11-29 (D12), requirement 20.11 |
+| `LABEL_REQUEST_TIMEOUT_MS` | `WAKE_TIMEOUT_MS + LABEL_TIME_MS` (50,000 with the placeholders) | approved 2026-11-29 (D12), requirement 20.11 |
 | `MAX_PRODUCT_NAME_LENGTH` | 60 code points | requirement |
 | `MAX_UPLOAD_BYTES`, `MAX_IMAGE_SIDE`, `MIN_IMAGE_SIDE` | 10,485,760; 6000; 64 | requirement |
-| `UPLOAD_DECODE_SLOTS` | 1 (Delivery_Group 4) | **for approval** with D2 |
-| `SCANNER_PATH` | `'./'` | **for approval** |
+| `UPLOAD_DECODE_SLOTS` | 1 (Delivery_Group 4) | approved 2026-11-29 (D2), requirement 3.8 |
+| `SAMPLE_ID_RE` (server) | `^[a-z0-9_-]{1,64}$` | approved 2026-11-29 (D11), requirement 2.6 |
+| `SCANNER_PATH` | `'./'` (interim) | approved 2026-11-29 (D13), requirement 17.7 |
 | `PRE_MADE_IDS` | 1001, 1002, 1003 | requirement |
 
-### Self_Check_Threshold (D1, for approval)
+### Self_Check_Threshold (D1, approved 2026-11-29: rule A, threshold 2)
 
 Facts from the Contract (`verification.embedder.clean_single_read`): 247 of 256 held-out tiles decode on one clean read, p = 0.965 per tile, q = 0.035. Wrong-bit histogram {0: 87, 1: 84, 2: 45, 3: 19, 4: 12, 5: 8, 6: 1}: 9 tiles have 5 or 6 wrong bits, 1 or 2 over the 4 the BCH code corrects. The scanner later averages the logits of the label's tiles and of 3 frames, which is more forgiving than any single read.
 
@@ -584,7 +598,7 @@ Options, assuming tiles and attempts fail independently (each attempt uses a fre
 | B: ≥ 1 of 2 on their own and the 2-tile averaged read decodes | ≤ 1 − 0.035² = 0.9988 | ≈ 1.7 × 10⁻⁹ | 1.001 |
 | C: ≥ 1 of 2 on their own (threshold 1) | 0.9988 | ≈ 1.7 × 10⁻⁹ | 1.001 |
 
-**Proposal: rule A, Self_Check_Threshold = 2.** Reasons:
+**Approved 2026-11-29: rule A, Self_Check_Threshold = 2 of 2 Whole_Tiles.** Reasons:
 
 - The product promise is a read from a partial view. A phone that sees only one Whole_Tile needs that tile to carry the message on its own. Rule A proves this for both tiles before print and camera add their losses; rules B and C let through a label with one tile at 5 or 6 wrong bits, which already fails on a clean read.
 - The cost is small: about 7% of Create presses make a second server call, 0.5% a third.
@@ -593,7 +607,7 @@ Options, assuming tiles and attempts fail independently (each attempt uses a fre
 
 **Where the independence assumption fails.** Failures depend on the artwork: the 9 undecoded tiles are 9 specific labelgen seeds. For such artwork a fresh Product_ID rarely helps, and all 3 attempts fail together, which is when the "too plain" message of 16.8 appears. "Too plain" artwork looks like: large flat areas of one colour, little texture or edge detail, and especially large areas of pure white (255) or pure black (0). The Embedder's output is clipped to [0, 1] (its `Clip` operator; "already limited to the range" in the Contract), so in a saturated area half of the mark's up-and-down changes are cut off. A logo on a plain white background whose lower 50 mm tile (artwork rows 384 to 767) is almost empty is the typical case. The 2 sample artworks and the Samples in the bundle are busy generated labels and are not in this class.
 
-**Question for the user (Requirement 25.4).** 25.4 requires every Whole_Tile of each Pre_Made_Label to decode on its own, which is rule A. If you approve rule A, 25.4 already matches and needs no change. If you choose rule B or C, should 25.4 be relaxed to the same rule? The measured pre-check above suggests 25.4 as written passes either way (wrong bits 0 to 2 per tile). This design does not change `requirements.md`.
+**Requirement 25.4 (settled 2026-11-29).** 25.4 requires every Whole_Tile of each Pre_Made_Label to decode on its own, which is rule A. With rule A approved, 25.4 matches and needs no change. The measured pre-check above (wrong bits 0 to 2 per tile) suggests 25.4 passes.
 
 ## Correctness Properties
 
@@ -613,7 +627,7 @@ After the prework, redundant candidates were merged: the 6.3 "same positions" in
 
 ### Property 2: Sample_ID syntax gate
 
-*For all* strings, the Label_Endpoint's Sample_ID check accepts the string if and only if it matches `^[a-z0-9-]{1,64}$`, and a rejected string produces a 400 without any file-system access.
+*For all* strings, the Label_Endpoint's Sample_ID check accepts the string if and only if it matches `^[a-z0-9_-]{1,64}$`, and a rejected string produces a 400 without any file-system access.
 
 **Validates: Requirements 2.6**
 
@@ -732,7 +746,7 @@ The Label_Endpoint answers every request with a Marked_Label or a JSON error, so
 | Valid Label_Request | 200 | `image/png`, Marked_Label, `X-Tilemark-Bundle-Id` | 2.2 |
 | `bits` wrong length or non-0/1 char | 400 | `{"error": "...", "field": "bits"}` | 2.3 |
 | both `sample_id` and `artwork`, or neither | 400 | error naming both fields | 2.4 |
-| `sample_id` fails `^[a-z0-9-]{1,64}$` | 400 | before any lookup | 2.6 |
+| `sample_id` fails `^[a-z0-9_-]{1,64}$` | 400 | before any lookup | 2.6 |
 | unknown `sample_id` | 404 | names the Sample_ID | 2.5 |
 | `artwork` present, Upload_Support off | 400 | "uploads are not supported" | 2.9 |
 | body / upload over Max_Upload_Bytes | 413 | states Max_Upload_Bytes; stops reading | 3.1 |
@@ -741,7 +755,8 @@ The Label_Endpoint answers every request with a Marked_Label or a JSON error, so
 | upload side under Min_Image_Side | 400 | states Min_Image_Side | 3.5 |
 | unexpected server exception | 500 | `{"error": "internal error"}` | 2.8 |
 | Label_Server 4xx (browser) | — | Create_Screen shows the response message, re-enables Create | 15.8 |
-| network error, 5xx, or no response within Wake_Timeout | — | Create_Screen shows unreachable, offers Pre_Made_Labels | 20.3 |
+| health request: network error, 5xx, or no response within Wake_Timeout | — | Create_Screen shows unreachable, offers Pre_Made_Labels | 20.3 |
+| Label_Request: network error, 5xx, or no response within Label_Request_Timeout | — | same unreachable state and same Pre_Made_Labels as the health path | 20.13 |
 | no Server_URL in the build | — | Create_Screen treats the server as unreachable | 20.5 |
 | `reader.onnx` fails to load on every provider | — | ReaderLoadError names the file and the providers tried | 13.11 |
 | a Pre_Made_Label fails to decode, or names an unexpected `bundle_id` | — | test stops, reports label, decoded result and `bundle_id`; no workaround, no ship | 25.6 |
@@ -756,7 +771,7 @@ Dual approach: property tests (above) for universal logic, example and integrati
 - `/web`: Vitest in Node (`vitest.config.ts` `environment: 'node'`). Property tests use fast-check (≥ 100 runs each). The Reader_Core and Pre_Made_Label tests run the real model through the Node build of `onnxruntime-web` on `wasm`, the backend `docs/model-contract.md` measured. PNG fixtures are decoded in Node with `pngjs` 7.0.0 (MIT).
 - `/server`: pytest with Starlette's `TestClient` (httpx). Property tests use `numpy.random.default_rng(seed)` with a fixed seed and `@pytest.mark.parametrize` over ≥ 100 generated cases; the seed and case count are in the test so a failure reproduces. The Embedder runs through ONNX Runtime on CPU.
 
-**D9 — why not Hypothesis.** Hypothesis is licensed MPL-2.0 (file-level copyleft). The tech steering requires MIT-compatible dependencies only. MPL-2.0 is a weak copyleft that many projects accept, but it is not MIT, and keeping to "MIT-compatible only" avoids a judgement call in a hackathon repo. The seeded-RNG approach gives the same universal-input coverage for these pure NumPy functions (sizes, pixel arrays, byte strings) with only NumPy (BSD) and pytest (MIT). It loses Hypothesis's shrinking; to compensate, each property test prints the failing seed and case index so a failure can be replayed. **For approval**: if you would rather use Hypothesis and accept MPL-2.0, say so and the server property tests will use it instead.
+**D9 — why not Hypothesis.** Hypothesis is licensed MPL-2.0 (file-level copyleft). The tech steering requires MIT-compatible dependencies only. MPL-2.0 is a weak copyleft that many projects accept, but it is not MIT, and keeping to "MIT-compatible only" avoids a judgement call in a hackathon repo. The seeded-RNG approach gives the same universal-input coverage for these pure NumPy functions (sizes, pixel arrays, byte strings) with only NumPy (BSD) and pytest (MIT). It loses Hypothesis's shrinking; to compensate, each property test prints the failing seed and case index so a failure can be replayed. **Approved 2026-11-29**: seeded NumPy RNG with plain pytest, fixed seeds, at least 100 cases each, no Hypothesis and no MPL-2.0 dependency (Requirement 23.10).
 
 ### Per Delivery_Group
 
@@ -769,6 +784,7 @@ Each Delivery_Group must leave the Web_App building and all tests passing before
 - Integration: Pre_Made_Label_Test — read the 2 Whole_Tiles of 1001/1002/1003 from `label.png` directly, decode to the id, check `bundle_id` ∈ {Bundle_ID, Reader_From_Bundle_ID}; byte-identity of the copies (25.1–25.6). Measured pre-check: wrong bits 0–2 per tile, all decode.
 - Example: `parseContract` throws naming the value for MESSAGE_BITS ≠ 64 / TILE_PX ≠ 384 (1.7); ReaderLoadError names the file and providers (13.11).
 - Example: Run_Stats fields present; `multiThreaded` false when not cross-origin isolated (13.12–13.14, 24.4).
+- Example: `benchStats` median and mean on known odd and even lists, empty list rejected (24.5). The Reader_Benchmark page itself is checked by the user on the deployed site.
 
 **Delivery_Group 2 — Label_Server with Samples.**
 - Properties 1, 2, 3, 4, 5, 6, 7 (bits, Sample_ID gate, grid count, padding, cut/paste round-trip, 8-bit round-trip, surround preservation).
@@ -777,12 +793,16 @@ Each Delivery_Group must leave the Web_App building and all tests passing before
 - Example: endpoint happy path and each 4xx/404 branch (2.2–2.6, 2.9, 4.7); 413/415 size branches (4.6 Sample size, 6.2 run count = 6); PNG has pHYs 7680 and the bundle `tEXt` (7.7) — measured with Pillow.
 - Integration (robustness): Property-style over generated multipart field combinations that every request returns 200 or a 4xx/5xx with a JSON body (2.8).
 - Example: Health_Endpoint shape and Sample list (10.1, 10.3); CORS header present for an allowed Origin and absent otherwise (11.2, 11.3).
+- Example: the Sample list is exactly `sample-1`, `sample_01` … `sample_05`; `manifest.json` is not a Sample; an added 538 × 806 PNG becomes a Sample without code change; a PNG of another size is left out and logged; the Sample_Folder copies are byte-identical to the bundle files (5.1–5.3, 5.6, 5.7, 4.7).
 
 **Delivery_Group 3 — Create_Screen, Self_Check, Result_View, Fragment, fallback.**
 - Properties 13, 14, 16, 17, 18, 19 (Product_ID choice, codec round-trip, self-check/retry, Fragment round-trip, parser totality, Session_Catalog).
 - Edge cases: Fragment bad-id and bad-name classes return null (18.3, 18.4).
 - Example: Product_Name trim and 1–60 code-point validation (15.3, 15.4); download filename carries Product_ID and Bundle_ID (17.3); QR content is the Scanner_URL for the shown id/name (17.5); isolation test (like `message.isolation.test.ts`) that the scanning modules do not import `labelClient` (21.2) and that `fragment.ts` and `sessionCatalog.ts` import no UI/DOM/camera modules (18.6).
-- Example: waking-up state after 2 s, "skip the wait" offers Pre_Made_Labels (20.2, 20.8); unreachable on timeout/5xx/no-Server_URL offers Pre_Made_Labels (20.3, 20.5); Pre_Made_Label shown with its id, "pre-made" label and QR (20.6).
+- Example: waking-up state after 2 s only before the page is Health_Confirmed, "skip the wait" offers Pre_Made_Labels (20.2, 20.8); after the first health 200 a slow Label_Request shows "Making your label (attempt k of 3)" (20.12); unreachable on health timeout/5xx/no-Server_URL offers Pre_Made_Labels (20.3, 20.5); Pre_Made_Label shown with its id, "pre-made" label and QR (20.6).
+- Example (fake timers, fake `fetch`): `LABEL_REQUEST_TIMEOUT_MS === WAKE_TIMEOUT_MS + LABEL_TIME_MS`; a Label_Request pending at Wake_Timeout is not aborted, one pending at Label_Request_Timeout is aborted; a label-request timeout or network error gives the same unreachable state and the same Pre_Made_Labels as the health path; the health request aborts at Wake_Timeout (20.11, 20.13).
+- Example: Sample_Previews byte-identical to the bundle files, `samples.ts` holds exactly the 6 ids with `sample-1` default (5.4, 5.5, 5.8).
+- Example: the Scanner_URL keeps the Fragment (`new URL(url).hash` parses back), `SCANNER_PATH` is defined only in `config.ts`, and the static check of the site entry and any redirect finds no hash-dropping navigation (17.7, 17.8).
 
 **Delivery_Group 4 — Uploads (optional).**
 - Properties 8, 9 (upload decode never raises; Artwork_Fit size/scale/centre/identity).

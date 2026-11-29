@@ -14,7 +14,9 @@ All numbers about the model come from the Model_Bundle `20261129-0c5d0ac` (`cont
 
 Why "every tile" means every Whole_Tile: the Label_Layout holds a 70 × 105 mm artwork, which is 538 × 806 px at 7.68 px per mm. That artwork holds 1 column and 2 rows of complete 384 px squares (`whole_tiles` in the bundle's `label.json`: row 0 and row 1 of column 0). The other 4 Artwork_Squares are marked but cover less than one tile period of the artwork, so the reader cannot be given a full 384 × 384 patch from them without the flatten step. The self-check therefore reads the 2 Whole_Tiles.
 
-Hosting: the Web_App stays on GitHub Pages at the Site_Origin. GitHub Pages cannot send the COOP and COEP headers that cross-origin isolation needs, so `SharedArrayBuffer` is unavailable there and ONNX Runtime Web's WASM runs single-threaded (Requirement 24).
+Hosting: the Web_App stays on GitHub Pages at the Site_Origin. GitHub Pages cannot send the COOP and COEP headers that cross-origin isolation needs, so `SharedArrayBuffer` is unavailable there and ONNX Runtime Web's WASM runs single-threaded (Requirement 24). This spec adds no coi-serviceworker. The Measure_Page gets a Reader_Benchmark, and the scanner spec decides the hosting from its numbers (Requirement 24.5, 24.6).
+
+Decisions approved 2026-11-29: the user approved the design with 8 decisions, listed at the top of `tasks.md`. This document was updated on 2026-11-29 to agree with them: Self_Check_Threshold 2 (16.5), Max_Concurrency 4 with a 120 s request timeout (12.7, 12.8), Upload_Decode_Slots 1 (3.8), Wake_Timeout and Label_Time placeholders and the Label_Request_Timeout (20.2, 20.3, 20.9, 20.11 to 20.13), the Scanner_Path (17.7, 17.8), seeded server property tests (23.10), six Samples and the Sample_ID rule (2.6, 5.1, 5.6 to 5.8), and the Reader_Benchmark (24.5, 24.6).
 
 Out of scope: tag detection, the flatten step, the scanner screen beyond the Fragment_Codec and the Session_Catalog function (Requirement 19), artwork layouts other than the fixed Label_Layout, user accounts, storing labels, and any change to `/training`.
 
@@ -23,8 +25,8 @@ Out of scope: tag detection, the flatten step, the scanner screen beyond the Fra
 The tasks follow four Delivery_Groups in this order. Each Delivery_Group SHALL leave the Web_App building, all tests passing and the site working before the next Delivery_Group starts (Requirement 23.9). Requirements 22 (README) and 23 (project rules) apply to every Delivery_Group; each Delivery_Group adds its own part of the README.
 
 1. **Reader_Core and its fixture tests:** Requirement 1.2, 1.3, 1.6, 1.7 (Reader_Core side), 1.9, 1.10; Requirement 13; Requirement 21.1; Requirement 24; Requirement 25 (Pre_Made_Label copies and decode test).
-2. **Label_Server with Samples only (no uploads):** Requirement 1.1, 1.4 to 1.8 (Label_Server side), 1.11; Requirement 2 except 2.10; Requirement 4.6 and 4.7 (Sample size checks); Requirement 5.1 to 5.3; Requirements 6 to 12.
-3. **Create_Screen, Self_Check, Result_View, Fragment and fallback:** Requirement 5.4 and 5.5; Requirement 14; Requirement 15 except 15.5 and 15.9; Requirements 16 to 20; Requirement 21.2 and 21.3.
+2. **Label_Server with Samples only (no uploads):** Requirement 1.1, 1.4 to 1.8 (Label_Server side), 1.11; Requirement 2 except 2.10; Requirement 4.6 and 4.7 (Sample size checks); Requirement 5.1 to 5.3, 5.6 and 5.7; Requirements 6 to 12; Requirement 23.10.
+3. **Create_Screen, Self_Check, Result_View, Fragment and fallback:** Requirement 5.4, 5.5 and 5.8; Requirement 14; Requirement 15 except 15.5 and 15.9; Requirements 16 to 20; Requirement 21.2 and 21.3.
 4. **Uploads (optional; the user may skip this Delivery_Group):** Requirement 2.10; Requirement 3; Requirement 4.1 to 4.5; Requirement 15.5 and 15.9. Without Delivery_Group 4 the Label_Server accepts only Sample_IDs and the Create_Screen shows only the Samples.
 
 Delivery_Groups 1 to 3 depend on no criterion of Delivery_Group 4.
@@ -54,9 +56,11 @@ Delivery_Groups 1 to 3 depend on no criterion of Delivery_Group 4.
 - **PRINT_DPI**: The Contract value `embedding.print_dpi`, 195.072. One printed tile at PRINT_DPI is 50 mm wide.
 - **Artwork**: An RGB picture of exactly Artwork_Size, ready for marking.
 - **Artwork_Size**: 538 × 806 px (width × height), which is 70 × 105 mm at PX_PER_MM.
-- **Sample**: An Artwork file in the Sample_Folder, named by a Sample_ID.
-- **Sample_ID**: The name of a Sample, for example `sample-1`.
-- **Sample_Folder**: The folder under `/server` from which the Label_Server lists and reads Samples. `sample-1` is a byte-identical copy of the Model_Bundle's `embedder_fixtures/whole_label/artwork.png`.
+- **Sample**: A PNG Artwork file in the Sample_Folder, named by a Sample_ID. Files in the Sample_Folder that are not PNG files (for example `manifest.json`) are not Samples.
+- **Sample_ID**: The name of a Sample, equal to its file name without the `.png` extension, for example `sample-1` or `sample_01`. A Sample_ID uses only the characters `[a-z0-9_-]` and has 1 to 64 characters.
+- **Sample_Folder**: The folder `/server/samples/` from which the Label_Server lists and reads Samples. It holds `sample-1.png`, a byte-identical copy of the Model_Bundle's `embedder_fixtures/whole_label/artwork.png`, and byte-identical copies of the Model_Bundle's `samples/sample_01.png` to `samples/sample_05.png` and `samples/manifest.json`, with their names kept.
+- **Bundle_Samples**: The files `samples/sample_01.png` to `samples/sample_05.png` of the Model_Bundle, each 538 × 806 RGB (checked 2026-11-29).
+- **Sample_Preview**: The copy of a Sample's PNG file in `/web/public/samples/`, byte-identical to the Model_Bundle file it came from, used by the Create_Screen to show the Sample without a request to the Label_Server.
 - **Uploaded_Artwork**: An image file the visitor uploads in a Label_Request.
 - **Artwork_Fit**: The step that turns an Uploaded_Artwork into an Artwork: scale with Lanczos resampling so the picture covers Artwork_Size, then crop the centre to Artwork_Size. Reference: `fit_artwork` in `training/make_label.py` (reference only, never imported).
 - **Artwork_Square**: One TILE_PX × TILE_PX square of the Artwork grid that starts at the Artwork's top-left pixel. Square (r, c) has its top-left at pixel (c × TILE_PX, r × TILE_PX) of the Artwork.
@@ -77,7 +81,7 @@ Delivery_Groups 1 to 3 depend on no criterion of Delivery_Group 4.
 - **Create_Route**: The site path `/create` under the site's base path.
 - **Result_View**: The web view that shows a Marked_Label after it passed the Self_Check.
 - **Self_Check**: The browser step that reads every Whole_Tile of a Marked_Label with the Reader_Core and counts the Whole_Tiles that decode to the embedded Product_ID.
-- **Self_Check_Threshold**: The named, configurable minimum number of Whole_Tiles that must decode to the embedded Product_ID for the Self_Check to pass. Its value is proposed in the design and awaits user approval.
+- **Self_Check_Threshold**: The named, configurable minimum number of Whole_Tiles that must decode to the embedded Product_ID for the Self_Check to pass. Approved 2026-11-29: 2, so both Whole_Tiles of the Label_Layout must decode on their own.
 - **Create_Attempt**: One round of choose Product_ID, build Message_Bits, call the Label_Endpoint and run the Self_Check.
 - **Max_Create_Attempts**: 3, the most Create_Attempts per press of Create.
 - **Product_Name**: The name the visitor types for the product.
@@ -85,26 +89,34 @@ Delivery_Groups 1 to 3 depend on no criterion of Delivery_Group 4.
 - **Pre_Made_Label_Test**: The Reader_Core test that reads the Whole_Tiles of each Pre_Made_Label and checks the decoded Product_ID and the label's `bundle_id` (Requirement 25).
 - **Reader_From_Bundle_ID**: The Contract value `reader_from.bundle_id` (currently `20261126-ba0ab4d`): the bundle whose `reader.onnx` and `fixtures/` the Model_Bundle carries byte for byte.
 - **Web_Copy_Test**: The test that checks the Web_Model_Copy against the Model_Bundle and the Contract (Requirement 1.9 and 1.10).
-- **Scanner_URL**: The site URL of the scanner screen with a Fragment that carries a Product_ID and a Product_Name.
+- **Scanner_URL**: The site URL of the scanner screen with a Fragment that carries a Product_ID and a Product_Name. It is the Scanner_Path resolved against the site root, followed by the Fragment.
+- **Scanner_Path**: The named configuration value `SCANNER_PATH` that holds the path of the scanner screen relative to the site root. Approved 2026-11-29 as an interim value: `./`, the site root, until the scanner spec fixes its route.
 - **Fragment**: The URL fragment of the form `#id=<decimal Product_ID>&name=<percent-encoded Product_Name>`.
 - **Fragment_Codec**: The web module that formats a Product_ID and Product_Name into a Fragment and parses a Fragment back.
 - **Session_Catalog**: The Product_Catalog of the scanner spec (`.kiro/specs/scanner/requirements.md`) for one browser session, extended with the Product_ID of a parsed Fragment.
 - **Server_URL**: The Label_Server base URL, supplied to the web build through a build-time environment variable.
 - **Site_Origin**: `https://tiennguyentony.github.io`, the origin of the GitHub Pages site.
 - **Allowed_Origins**: The Label_Server setting that lists the origins allowed by CORS. In production it holds only the Site_Origin.
-- **Wake_Timeout**: The named, configurable time the Create_Screen waits for the Label_Server during a cold start before treating the Label_Server as unreachable. Its value is set from the Cold_Start_Time. Until the Cold_Start_Time is known, Wake_Timeout holds a placeholder value marked "unmeasured" in code and docs; the design proposes the placeholder.
+- **Wake_Timeout**: The named, configurable time (`WAKE_TIMEOUT_MS`) the Create_Screen waits for the Health_Endpoint during a cold start before treating the Label_Server as unreachable. Its value is set from the Cold_Start_Time. Until the Cold_Start_Time is known, Wake_Timeout holds the placeholder 30 s, marked "unmeasured" in code and docs (approved 2026-11-29).
 - **Cold_Start_Time**: The time from a request to a Label_Server with zero running instances until the Health_Endpoint responds, measured by the user after the first deploy and reported to the Kiro_Agent.
+- **Label_Time**: The named, configurable time (`LABEL_TIME_MS`) allowed for the Label_Server to make one Marked_Label once it is awake. Until the user reports a measured warm label time, Label_Time holds the placeholder 20 s, marked "unmeasured" in code and docs (approved 2026-11-29).
+- **Label_Request_Timeout**: The time (`LABEL_REQUEST_TIMEOUT_MS`) after which the Create_Screen aborts a pending Label_Request: Wake_Timeout + Label_Time. It covers a Label_Server that went back to sleep while the page stayed open.
+- **Health_Confirmed**: The page state reached when the Health_Endpoint has answered with status 200 at least once since the page was opened.
 - **Max_Upload_Bytes**: The largest accepted Uploaded_Artwork, 10 MiB (10,485,760 bytes), as a named setting.
 - **Max_Image_Side**: The largest accepted width or height of an Uploaded_Artwork, 6000 px, as a named setting.
 - **Min_Image_Side**: The smallest accepted width or height of an Uploaded_Artwork, 64 px, as a named setting.
 - **Max_Product_Name_Length**: The largest accepted Product_Name length, 60 characters, as a named setting.
-- **Max_Concurrency**: The named number of requests one Cloud Run instance of the Label_Server takes at once, set with `--concurrency` in the Deploy_Commands. Its value is proposed in the design.
+- **Max_Concurrency**: The named number of requests one Cloud Run instance of the Label_Server takes at once, set with `--concurrency` in the Deploy_Commands. Approved 2026-11-29: 4.
+- **Server_Request_Timeout**: The Cloud Run request timeout of the Label_Server, set with `--timeout` in the Deploy_Commands. Approved 2026-11-29: 120 s.
+- **Upload_Decode_Slots**: The named number (`UPLOAD_DECODE_SLOTS`) of Uploaded_Artworks one Label_Server process decodes and fits at once. Approved 2026-11-29: 1.
 - **Upload_Support**: The optional ability, delivered by Delivery_Group 4, of the Label_Server to accept an Uploaded_Artwork and of the Create_Screen to offer an upload control.
 - **Delivery_Group**: One of the four ordered groups of requirements in the Delivery order section. Delivery_Group 4 is optional.
 - **Run_Stats**: The facts the Reader_Core returns with each Reader run: the time taken in milliseconds, the Execution_Provider actually used, and the Multi_Threaded flag.
 - **Execution_Provider**: The ONNX Runtime Web backend that ran the Reader, `wasm` or `webgpu`.
 - **Multi_Threaded**: A flag that is true when the Reader ran on `wasm` with more than 1 thread (`numThreads` > 1) in a cross-origin isolated page, and false otherwise.
 - **Cross_Origin_Isolation**: The browser state reported by the global `crossOriginIsolated` value, which needs COOP and COEP response headers and which `SharedArrayBuffer` and multi-threaded WASM require.
+- **Measure_Page**: The existing page `web/measure/index.html` with its script `web/src/ui/measure.ts`, built to `dist/measure/index.html`.
+- **Reader_Benchmark**: The section of the Measure_Page that runs the Reader_Core 20 times on one tile and shows the timing and threading facts of Requirement 24.5.
 - **Design_Document**: The file `.kiro/specs/create-label/design.md` of this spec.
 - **Demo_Pipeline_Branch**: The git branch `training/demo-pipeline`.
 - **Work_Branch**: The git branch the Kiro_Agent creates from master after the user merged the Demo_Pipeline_Branch into master, and on which the Kiro_Agent commits the Feature.
@@ -146,7 +158,7 @@ Delivery_Groups 1 to 3 depend on no criterion of Delivery_Group 4.
 3. IF a Label_Request carries Message_Bits whose count is not MESSAGE_BITS, or any bit that is not 0 or 1, THEN THE Label_Endpoint SHALL respond with status 400 and an error message that names the Message_Bits field.
 4. IF a Label_Request carries both a Sample_ID and an Uploaded_Artwork, or neither, THEN THE Label_Endpoint SHALL respond with status 400 and an error message that names the two fields.
 5. IF a Label_Request carries a Sample_ID that is not a Sample in the Sample_Folder, THEN THE Label_Endpoint SHALL respond with status 404 and an error message that names the Sample_ID.
-6. IF a Label_Request carries a Sample_ID that contains characters outside `[a-z0-9-]` or is longer than 64 characters, THEN THE Label_Endpoint SHALL respond with status 400 without reading the file system.
+6. IF a Label_Request carries a Sample_ID that is empty, contains characters outside `[a-z0-9_-]` or is longer than 64 characters, THEN THE Label_Endpoint SHALL respond with status 400 without reading the file system.
 7. THE Label_Endpoint SHALL use the Message_Bits unchanged as the `bits` input of every Embedder run, with bit i of the Message_Bits as `bits[0][i]`.
 8. FOR ALL Label_Requests, THE Label_Endpoint SHALL respond with either a Marked_Label or a status 4xx or 5xx error with a JSON error message, so that no request ends without a response.
 9. IF a Label_Request carries an Uploaded_Artwork and the Label_Server lacks Upload_Support, THEN THE Label_Endpoint SHALL respond with status 400 and an error message that states that uploads are not supported.
@@ -167,6 +179,7 @@ This requirement belongs to Delivery_Group 4 (optional) and applies only WHERE U
 5. IF an Uploaded_Artwork has a width or height less than Min_Image_Side, THEN THE Label_Endpoint SHALL respond with status 400 and an error message that states Min_Image_Side.
 6. WHEN an Uploaded_Artwork passes the checks in this requirement, THE Label_Server SHALL convert the image to 8-bit RGB, using the EXIF orientation and compositing any transparency onto white, before the Artwork_Fit.
 7. FOR ALL byte strings up to Max_Upload_Bytes sent as an Uploaded_Artwork, THE Label_Endpoint SHALL respond with either a Marked_Label or a status 400, 413 or 415 error, so that malformed input does not cause a status 500 response.
+8. THE Label_Server SHALL decode and fit at most Upload_Decode_Slots (1) Uploaded_Artworks at a time per process, so that Max_Concurrency 4 stays within the 2 GiB memory limit.
 
 ### Requirement 4: Artwork fit for uploads
 
@@ -190,11 +203,14 @@ Criteria 1 to 5 belong to Delivery_Group 4 (optional) and apply only WHERE Uploa
 
 #### Acceptance Criteria
 
-1. THE Sample_Folder SHALL contain `sample-1`, a byte-identical copy of the Model_Bundle's `embedder_fixtures/whole_label/artwork.png`.
+1. THE Sample_Folder SHALL contain `sample-1.png`, a byte-identical copy of the Model_Bundle's `embedder_fixtures/whole_label/artwork.png`, and byte-identical copies of the Bundle_Samples and of the Model_Bundle's `samples/manifest.json`, each with its file name kept.
 2. THE Label_Server SHALL list as Samples the PNG files of Artwork_Size in the Sample_Folder, with each Sample_ID equal to the file name without its extension.
 3. WHEN a PNG file of Artwork_Size is added to the Sample_Folder and the Label_Server is restarted, THE Label_Server SHALL accept the new Sample_ID in Label_Requests without any code change.
 4. THE Create_Screen SHALL show a preview image of each Sample next to its choice control.
 5. THE Create_Screen SHALL select `sample-1` as the default artwork choice.
+6. THE Label_Server SHALL ignore every file in the Sample_Folder that is not a PNG file, including `manifest.json`, and SHALL not list such a file as a Sample.
+7. THE Label_Server SHALL list exactly the Sample_IDs `sample-1`, `sample_01`, `sample_02`, `sample_03`, `sample_04` and `sample_05` for the Sample_Folder of this spec.
+8. THE Web_App SHALL hold a Sample_Preview for each of the 6 Samples in `/web/public/samples/`, byte-identical to the Model_Bundle file the Sample was copied from.
 
 ### Requirement 6: Square cutting and edge padding
 
@@ -285,7 +301,8 @@ Criteria 1 to 5 belong to Delivery_Group 4 (optional) and apply only WHERE Uploa
 4. THE Deploy_Commands SHALL run the Server_Fixture_Tests before the image build, and SHALL stop before the image build if any Server_Fixture_Test fails.
 5. THE README SHALL give the Deploy_Commands for the user to run with the user's own Google Cloud credentials.
 6. THE Kiro_Agent SHALL run no command that uses Google Cloud credentials, and SHALL leave the Deploy_Commands to the user.
-7. THE Deploy_Commands SHALL set the Cloud Run `--concurrency` flag to Max_Concurrency, because image decoding, the Artwork_Fit and PNG writing run outside the one-Embedder-run-at-a-time rule of Requirement 9.5 and add memory per request.
+7. THE Deploy_Commands SHALL set the Cloud Run `--concurrency` flag to Max_Concurrency (4), because image decoding, the Artwork_Fit and PNG writing run outside the one-Embedder-run-at-a-time rule of Requirement 9.5 and add memory per request.
+8. THE Deploy_Commands SHALL set the Cloud Run `--timeout` flag to Server_Request_Timeout (120 s).
 
 ### Requirement 13: Reader core
 
@@ -347,7 +364,7 @@ Criteria 1 to 5 belong to Delivery_Group 4 (optional) and apply only WHERE Uploa
 2. THE Self_Check SHALL read each Whole_Tile separately with the Reader_Core and SHALL count a Whole_Tile as passed when `decodeMessage` returns the Product_ID of the current Create_Attempt.
 3. THE Self_Check SHALL take the Whole_Tile positions from the Label_Layout, so that a Marked_Label of Artwork_Size gives 2 Whole_Tiles at label pixels (169, 169) and (169, 553).
 4. FOR ALL Artwork sizes, THE Self_Check SHALL select exactly the Artwork_Squares that lie fully inside the Artwork, which is floor(w / TILE_PX) × floor(h / TILE_PX) Whole_Tiles for an Artwork of width w and height h.
-5. THE Self_Check SHALL read Self_Check_Threshold from a named configuration value, whose number the design proposes and the user approves.
+5. THE Self_Check SHALL read Self_Check_Threshold from a named configuration value set to 2 (of 2 Whole_Tiles), as approved on 2026-11-29.
 6. WHEN the number of passed Whole_Tiles is greater than or equal to Self_Check_Threshold, THE Create_Screen SHALL show the Marked_Label in the Result_View.
 7. IF the number of passed Whole_Tiles is less than Self_Check_Threshold and fewer than Max_Create_Attempts Create_Attempts have run, THEN THE Create_Screen SHALL start a new Create_Attempt with a fresh random Product_ID chosen as Requirement 14 states.
 8. IF Max_Create_Attempts Create_Attempts have run and none passed the Self_Check, THEN THE Create_Screen SHALL show a message that the artwork is too plain to carry a mark and suggest choosing a sample or a busier picture.
@@ -365,6 +382,8 @@ Criteria 1 to 5 belong to Delivery_Group 4 (optional) and apply only WHERE Uploa
 4. THE Result_View SHALL offer a full-screen view of the Marked_Label that keeps the label's aspect ratio and scales the label with nearest-neighbour or no smoothing.
 5. THE Result_View SHALL show a QR code that encodes the Scanner_URL for the Product_ID and Product_Name of the shown label.
 6. THE Result_View SHALL show the Product_ID and the Product_Name of the shown label.
+7. THE Web_App SHALL define the Scanner_Path in exactly one named configuration value, `SCANNER_PATH`, set to `./` (the site root) until the scanner spec fixes the scanner route.
+8. THE Web_App SHALL keep the Fragment from the Scanner_URL in the QR code to the page at the Scanner_Path: the site entry at the Scanner_Path and any redirect, 404 handling or base-path normalisation in the Web_App SHALL keep `location.hash` unchanged.
 
 ### Requirement 18: URL fragment
 
@@ -401,15 +420,18 @@ The scanner screen itself is out of scope. In scope are the Fragment_Codec (Requ
 #### Acceptance Criteria
 
 1. WHEN the Create_Screen opens, THE Create_Screen SHALL send a request to the Health_Endpoint.
-2. WHILE a request to the Label_Server is pending for longer than 2 seconds and less than Wake_Timeout, THE Create_Screen SHALL show a "waking up" state that explains that the server starts on demand.
-3. IF the Label_Server gives no response within Wake_Timeout, or the request fails with a network error or a status 5xx error, THEN THE Create_Screen SHALL show that the server is unreachable and offer the Pre_Made_Labels.
+2. WHILE the page is not yet Health_Confirmed and a request to the Label_Server is pending for longer than 2 seconds and less than Wake_Timeout, THE Create_Screen SHALL show a "waking up" state that explains that the server starts on demand.
+3. IF the Health_Endpoint gives no response within Wake_Timeout, or the health request fails with a network error or a status 5xx error, THEN THE Create_Screen SHALL show that the server is unreachable and offer the Pre_Made_Labels.
 4. THE Create_Screen SHALL label each offered Pre_Made_Label as "pre-made" next to the label image.
 5. IF the web build has no Server_URL, THEN THE Create_Screen SHALL treat the Label_Server as unreachable and offer the Pre_Made_Labels.
 6. WHEN the visitor chooses a Pre_Made_Label, THE Create_Screen SHALL show the Pre_Made_Label in the Result_View with its Product_ID from the Pre_Made_IDs, a QR code for its Scanner_URL, and the "pre-made" label.
 7. THE Web_App SHALL serve the Pre_Made_Labels from files in `/web`, so that offering them needs no request to the Label_Server.
 8. WHILE the Create_Screen shows the "waking up" state, THE Create_Screen SHALL offer the Pre_Made_Labels as a "skip the wait" choice.
-9. WHILE the Cold_Start_Time is unknown, THE Web_App SHALL set Wake_Timeout to the placeholder value proposed in the design, marked "unmeasured" next to the value in code and in the README.
+9. WHILE the Cold_Start_Time is unknown, THE Web_App SHALL set Wake_Timeout to the placeholder 30 s, marked "unmeasured" next to the value in code and in the README.
 10. WHEN the user reports the measured Cold_Start_Time, THE Kiro_Agent SHALL set Wake_Timeout from the Cold_Start_Time as the design states, record the measured Cold_Start_Time and its date in the README, and remove the "unmeasured" marks.
+11. WHILE the user has not reported a measured warm label time, THE Web_App SHALL set Label_Time to the placeholder 20 s, marked "unmeasured" next to the value in code and in the README, and SHALL set Label_Request_Timeout to Wake_Timeout + Label_Time.
+12. WHILE the page is Health_Confirmed and a Label_Request is pending, THE Create_Screen SHALL show "Making your label (attempt k of 3)", with k the running Create_Attempt, in place of the "waking up" state.
+13. IF a Label_Request gives no response within Label_Request_Timeout, or fails with a network error or a status 5xx error, THEN THE Create_Screen SHALL show that the server is unreachable and offer the Pre_Made_Labels exactly as Requirement 20.3 states for the health request.
 
 ### Requirement 21: Scanning without the server
 
@@ -444,10 +466,11 @@ The scanner screen itself is out of scope. In scope are the Fragment_Codec (Requ
 3. THE Feature SHALL use only dependencies with MIT-compatible licences and no paid dependencies, and SHALL use no PyTorch in `/server`.
 4. THE Repository SHALL keep `/.kiro` committed and out of `.gitignore`.
 5. THE Repository SHALL contain no secrets, `.env` files, model checkpoints or datasets.
-6. THE Feature SHALL be committed on the Work_Branch, with commit messages that start with `web:` for `/web` work and `server:` for `/server` work.
+6. THE Feature SHALL be committed on the Work_Branch, with commit messages that start with `web:` for `/web` work, `server:` for `/server` work, and `docs:` for spec and documentation work (`/.kiro/specs`, `/.kiro/steering`, `/docs`, `README.md`).
 7. THE Web_App test suite SHALL keep all existing Message_Codec property tests passing.
 8. THE Kiro_Agent SHALL do the Feature's work only on the Work_Branch, created from master after the user merged the Demo_Pipeline_Branch into master, and SHALL commit nothing on the Demo_Pipeline_Branch or on master.
 9. WHEN the Kiro_Agent finishes a Delivery_Group, THE Repository SHALL build the Web_App, pass all Web_App and Label_Server tests that exist at that point, and keep the deployed site working.
+10. THE Label_Server property tests SHALL use plain pytest with a NumPy random generator created from a fixed seed, run at least 100 cases each, and use no Hypothesis (MPL-2.0).
 
 ### Requirement 24: Hosting and single-threaded reading
 
@@ -459,6 +482,8 @@ The scanner screen itself is out of scope. In scope are the Fragment_Codec (Requ
 2. THE Design_Document SHALL state that GitHub Pages cannot send the COOP and COEP headers needed for Cross_Origin_Isolation, so that `SharedArrayBuffer` is unavailable and ONNX Runtime Web's WASM runs single-threaded on the deployed site.
 3. THE Design_Document SHALL state what single-threaded WASM means for the time of one Reader run and of the Self_Check, measured against the targets of 100 ms per decode attempt and 500 ms per successful read.
 4. WHILE the deployed site lacks Cross_Origin_Isolation, THE Reader_Core SHALL read tiles and report Run_Stats as Requirement 13.12 to 13.14 state.
+5. THE Measure_Page SHALL offer a Reader_Benchmark that runs the Reader_Core 20 times on one tile after session creation and shows the time of each run in milliseconds, the median and mean, the Execution_Provider used, `numThreads` and the `crossOriginIsolated` value, readable on a phone on the deployed site.
+6. THE Feature SHALL add no coi-serviceworker and no other change to the hosting of the Web_App; the scanner spec decides the hosting from the Reader_Benchmark numbers.
 
 ### Requirement 25: Pre-made label checks
 
