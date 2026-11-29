@@ -633,3 +633,12 @@ Nothing recorded.
 - Decided conservatively (user asleep): the artwork origin is generated too (not fixed at 0), so containment is checked relative to the rectangle, and distinctness and row-by-row order were added as part of "selection" checks within Property 15 rather than as a new property.
 **Went wrong or had to redo:**
 Nothing recorded.
+**Feature:** spec (create-label, task 4.6, overnight run)
+**Output:**
+- `web/src/reader/__tests__/mean.properties.test.ts` (`npm test`, fast-check, 200 runs, fixed seed): Property 11 on master's `meanOf` (`web/src/reader/logitWindow.ts`). For pairs of 64-length Float32Arrays it checks `meanOf([a, b])` and `meanOf([b, a])` are equal element by element with `Object.is` (exact, including the sign of 0), and that `logitsToBits` gives the same bits. Logits are finite float32 values, mixed with values in [-1e-6, 1e-6], ±0 and the smallest subnormals. PBT passed.
+- `npm test`: 39 files, 341 tests passed.
+**Caught, corrected, or changed my mind about:**
+- `meanOf` unchanged; no counterexample.
+- Decided conservatively (user asleep): NaN and ±Infinity are excluded from the generated logits, since the reader's logits are finite and Property 11 speaks of logit arrays.
+**Went wrong or had to redo:**
+Nothing recorded.
