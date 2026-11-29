@@ -874,3 +874,12 @@ Nothing recorded.
 - Conservative choice made without asking (overnight run): the conversion arithmetic is float32, matching the reference's float32 tensors, rather than float64. The fixture comparison against `embedder_fixtures/whole_label/label.png` (design: 1,160 of 1,300,884 values off by 1) was not rerun here, because it needs the ONNX Runtime session of a later task.
 **Went wrong or had to redo:**
 - The first commit recorded `docs/kiro-log.md` as an empty file: the append and the `git add` were issued at the same time, so `git add` read the file while it was being rewritten (blob `e69de29`). A second amend raced the same way and staged the previous version. Found with `git show --stat` (866 lines deleted); re-staged the file and amended the unpushed commit. The working-tree file was intact throughout.
+**Feature:** spec (create-label task 11.2, seeded property test for the square grid, Property 3)
+**Output:**
+- `server/tests/test_prop_grid.py`: `numpy.random.default_rng(20261129)` draws 100 (w, h) pairs in [1, `MAX_IMAGE_SIDE` = 6000], plus 4 fixed edge cases (1 × 1, 6000 × 6000, 384 × 384, 385 × 1), parametrised with ids `seed20261129-case<i>`. Each case checks `square_grid` = (ceil(h/384), ceil(w/384)) and that `mark_artwork` calls a counted fake run exactly rows × cols times. Two 538 × 806 tests check 6 runs, one of them with the real conversions. TILE_PX comes from `app.contract.FROZEN_TILE_PX`; plain pytest, no Hypothesis (Decision 6).
+- Checks: `python -m pytest -q` in `/server`: 230 passed in 21.2 s; `test_prop_grid.py` alone: 106 passed in 19.6 s.
+**Caught, corrected, or changed my mind about:**
+- Speed approach, chosen without asking (overnight run): with the real `to_input` and `to_u8` the 105 cases took 81 s. The test now swaps `pipeline.to_input` and `pipeline.to_u8` (pytest `monkeypatch`) for stand-ins that return one preallocated array each and count their calls; the artwork is `np.zeros` uint8. The real `square_grid`, `cut_squares`, `paste_squares` and the `mark_artwork` loop still run, and the test checks one conversion each way per run. The real conversions are covered by Property 6 (task 11.5) and by one 538 × 806 case in this file.
+- Dropped a check of the cut squares' (row, col) order from the first draft, because it called `cut_squares` a second time per case; the order is not part of Property 3.
+**Went wrong or had to redo:**
+- First draft took 81 s for `test_prop_grid.py`; reworked as above.
