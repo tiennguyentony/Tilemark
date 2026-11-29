@@ -846,3 +846,13 @@ Nothing recorded.
 - The root `.gitignore` already ignores `.venv/`, `__pycache__/` and `.pytest_cache/`; `server/.gitignore` repeats them as the task asks.
 **Went wrong or had to redo:**
 - The first ad-hoc failure-path check used `Set-Content -NoNewline`, which Windows PowerShell 5 does not have; reran with `[IO.File]::WriteAllText`.
+**Feature:** spec (create-label task 10.4, copy byte-identity tests)
+**Output:**
+- `server/tests/test_copies.py`: reads `server/tests/bundle_manifest.json`; for each of the 44 `files` entries (under `server/models/20261129-0c5d0ac/`) and the 7 `samples` entries (under `server/samples/`) one test checks existence, bytes and SHA-256, and one test compares the copy byte for byte with the bundle file (`TILEMARK_BUNDLE_SRC`, default `training/export/20261129-0c5d0ac` resolved from the server folder); one test checks that the manifest names both copy sets and the seven Sample files.
+- A missing copy or bundle file fails with its path; a Git LFS pointer in place of a file fails with "run `git lfs install` and `git lfs pull`" (prefix shared with `app/model_check.py`), never a skip.
+- Checks: `python -m pytest -q` in `/server`: 104 passed (89 in `test_copies.py`, 15 in `test_config.py`); with `TILEMARK_BUNDLE_SRC=D:\nope` the comparison test fails naming the folder; a temp LFS pointer file fails `_require_file` with the `git lfs pull` message.
+**Caught, corrected, or changed my mind about:**
+- Conservative choice made without asking (overnight run): when `TILEMARK_BUNDLE_SRC` is unset and the default bundle folder is absent (a clone without `/training/export`), only the bundle comparison is skipped, with the folder path as the reason, because the task and `design.md` say the comparison runs "when the bundle folder exists"; the manifest check never skips. An explicitly set `TILEMARK_BUNDLE_SRC` that does not exist fails.
+- The default bundle path is resolved from the `server/` folder, not the working directory, so the test gives the same result when pytest starts from the repository root.
+**Went wrong or had to redo:**
+Nothing recorded.
