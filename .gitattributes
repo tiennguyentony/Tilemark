@@ -1,4 +1,5 @@
-# embedder.onnx is about 151 MiB, over GitHub's 100 MiB limit for a plain file,
-# so it goes through Git LFS wherever it is committed (the app's copy lives
-# under web/public/models/<bundle_id>/). reader.onnx (8 MB) stays a plain file.
+# embedder.onnx (158,392,907 bytes) is over GitHub's 100 MiB limit for a plain
+# file, so it is committed through Git LFS under /server/models/<bundle_id>/.
+# The Web_Model_Copy under /web/public/models/<bundle_id>/ holds no
+# embedder.onnx. reader.onnx (8.3 MB) stays a plain file.
 embedder.onnx filter=lfs diff=lfs merge=lfs -text

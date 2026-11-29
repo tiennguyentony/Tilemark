@@ -500,3 +500,13 @@ Nothing recorded.
 - The untracked `.kiro/specs/create-label/tasks.meta.json` (task tooling state) and the root `design.md` were left untracked and not committed.
 **Went wrong or had to redo:**
 - Nothing recorded.
+**Feature:** spec (create-label task 1.1: Web_Model_Copy and `.gitattributes`)
+**Output:**
+- Copied unchanged from `training/export/20261129-0c5d0ac/` to `web/public/models/20261129-0c5d0ac/`: `reader.onnx` (8,324,600 bytes, SHA-256 equals `models.reader.sha256`), `contract.json` (25,121 bytes, SHA-256 `4f4bf9a6…35a5`) and the 15 files of `fixtures/` (`01` to `05`: `.json`, `_frame.png`, `_patch.png`). `embedder.onnx` not copied. All 17 copies checked byte-identical by SHA-256 against the bundle.
+- `web/src/reader/__tests__/bundle-manifest.json`: path, bytes and SHA-256 of the 17 copied files, recorded from the bundle.
+- `.gitattributes`: comment rewritten (LFS copy of `embedder.onnx` lives under `/server/models/<bundle_id>/`; the Web_Model_Copy holds no `embedder.onnx`). The LFS rule line is unchanged.
+- `git check-ignore -v`: `reader.onnx` is not ignored (matched by `!web/public/models/**/*.onnx`, `.gitignore` line 50).
+**Caught, corrected, or changed my mind about:**
+- `.gitignore` line 52 (`web/public/models/*/fixtures/`) ignores the copied `fixtures/` folder. The files are copied on disk but not committed and not force-added; reported to the orchestrator for a decision, because tasks 1.3 and 3.2 read these fixtures and CI will not have them.
+**Went wrong or had to redo:**
+- Nothing recorded.
