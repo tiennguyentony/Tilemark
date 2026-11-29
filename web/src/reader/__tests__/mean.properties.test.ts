@@ -33,3 +33,24 @@ describe('Feature: create-label, Property 11: averaging two tiles is order-indep
     )
   })
 })
+
+// Feature: create-label, Property 12: averaging is idempotent under repetition
+// **Validates: Requirements 13.5, 13.7**
+// meanOf sums in double precision: k·x for k ≤ 8 and a float32 x is exact in a double, and so is
+// (k·x) / k, so the mean equals x exactly. Equality is numeric (===), not Object.is, because the
+// sum starts at +0 and turns a -0 logit into +0; both give bit 0.
+describe('Feature: create-label, Property 12: averaging is idempotent under repetition', () => {
+  it('meanOf of x repeated k times (k = 1..8) equals x, and logitsToBits gives the same bits', () => {
+    fc.assert(
+      fc.property(tileLogits, fc.integer({ min: 1, max: 8 }), (x, k) => {
+        const mean = meanOf(Array.from({ length: k }, () => x))
+        expect(mean.length).toBe(MESSAGE_BITS)
+        for (let i = 0; i < MESSAGE_BITS; i++) {
+          if (mean[i] !== x[i]) throw new Error(`k ${k}, logit ${i}: ${mean[i]} vs ${x[i]}`)
+        }
+        expect(Array.from(logitsToBits(mean))).toEqual(Array.from(logitsToBits(x)))
+      }),
+      { numRuns: 200, seed: FC_SEED },
+    )
+  })
+})

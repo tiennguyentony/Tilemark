@@ -642,3 +642,12 @@ Nothing recorded.
 - Decided conservatively (user asleep): NaN and ±Infinity are excluded from the generated logits, since the reader's logits are finite and Property 11 speaks of logit arrays.
 **Went wrong or had to redo:**
 Nothing recorded.
+**Feature:** spec (create-label, task 4.7, overnight run)
+**Output:**
+- `web/src/reader/__tests__/mean.properties.test.ts` (`npm test`, fast-check, 200 runs, fixed seed): Property 12 on master's `meanOf`. For 64-length Float32Arrays x (same generator as Property 11) and k in [1, 8], `meanOf` of x repeated k times equals x element by element, and `logitsToBits` gives the same bits. PBT passed.
+- `npm test`: 39 files, 342 tests passed.
+**Caught, corrected, or changed my mind about:**
+- Logit equality is exact (`===`), no tolerance: `meanOf` sums in double precision, so k·x (k ≤ 8) and (k·x)/k are exact for float32 x. The design states no tolerance, so none was added.
+- `Object.is` was not used, because the sum starts at +0 and turns a -0 logit into +0. Both give bit 0, so the bits check still holds. `meanOf` unchanged.
+**Went wrong or had to redo:**
+Nothing recorded.
