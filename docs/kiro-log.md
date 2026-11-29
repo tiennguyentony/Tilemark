@@ -856,3 +856,11 @@ Nothing recorded.
 - The default bundle path is resolved from the `server/` folder, not the working directory, so the test gives the same result when pytest starts from the repository root.
 **Went wrong or had to redo:**
 Nothing recorded.
+**Feature:** spec (create-label task 10.5, unit tests for `model_check` and `contract`)
+**Output:**
+- `server/tests/test_model_check.py`, 13 tests. `model_check`: the real `server/models/20261129-0c5d0ac/embedder.onnx` passes `check_embedder` and `main` (exit 0); a fake temp bundle passes; one flipped byte fails with "sha256 expected <a>, found <b>" and exit 1; a file 1 byte short fails with "bytes expected 4096, found 4095"; an LFS pointer fails with the `git lfs install` / `git lfs pull` message; a missing file names its path; `main([])` prints usage; `model_check.py` imports nothing from `app`. `contract`: the real contract loads (64, 384, px_per_mm × tile_mm = 384, embedder bytes 158,392,907); MESSAGE_BITS 63 and TILE_PX 256 raise `ContractError` naming the value, through `parse_contract` and `load_contract`; px_per_mm + 1 raises the px_per_mm × tile_mm ≠ TILE_PX error naming the value.
+- Checks: `python -m pytest -q` in `/server`: 117 passed.
+**Caught, corrected, or changed my mind about:**
+- Approach for the failure cases, chosen without asking (overnight run): no copy of the 158 MB model. Each case builds a temp bundle under pytest's `tmp_path` with a 4,096-byte fake `embedder.onnx` and a `contract.json` copied from the real one with `models.embedder.bytes` and `sha256` set to the fake file's values, then changes the fake file. The real file is checked only in the passing case.
+**Went wrong or had to redo:**
+Nothing recorded.
