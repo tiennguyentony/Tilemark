@@ -899,3 +899,11 @@ Nothing recorded.
 - Chosen without asking (overnight run): random sizes are capped at 1000 to keep the run short; the Max_Image_Side end is covered by the 6000 × 1 and 1 × 6000 strips, and a full 6000 × 6000 artwork is left out for time.
 **Went wrong or had to redo:**
 Nothing recorded.
+**Feature:** spec (create-label task 11.5, seeded property test for 8-bit conversion, Property 6)
+**Output:**
+- `server/tests/test_prop_u8.py`: 100 random uint8 squares of TILE_PX × TILE_PX × 3 (per-case RNG seeded `[20261202, index]`) plus 1 fixed square that holds every value 0 to 255 in each channel, with R, G and B offset by 85 so they differ at each pixel; ids `seed20261202-case<i>`. Each case checks that `to_input` returns float32 of shape (1, 3, 384, 384), that plane `x[0, c]` equals `square[:, :, c] / 255` for c = 0, 1, 2, that 64 random points read as `x[0][c][i][j]` equal `square[i][j][c] / 255`, that `to_u8(to_input(square))` equals the square as uint8, and that the input is unchanged. TILE_PX from `app.contract.FROZEN_TILE_PX`; plain pytest, no Hypothesis (Decision 6).
+- Checks: `test_prop_u8.py` alone: 101 passed in 1.8 s. `python -m pytest -q` in `/server`: 543 passed in 32.2 s.
+**Caught, corrected, or changed my mind about:**
+- Chosen without asking (overnight run): squares are TILE_PX only, the size the Embedder sees, instead of random sizes; the extra all-values case makes sure every 8-bit value is covered.
+**Went wrong or had to redo:**
+Nothing recorded.
