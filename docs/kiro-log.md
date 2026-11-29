@@ -883,3 +883,11 @@ Nothing recorded.
 - Dropped a check of the cut squares' (row, col) order from the first draft, because it called `cut_squares` a second time per case; the order is not part of Property 3.
 **Went wrong or had to redo:**
 - First draft took 81 s for `test_prop_grid.py`; reworked as above.
+**Feature:** spec (create-label task 11.3, seeded property test for edge padding, Property 4)
+**Output:**
+- `server/tests/test_prop_padding.py`: `numpy.random.default_rng(20261130)` draws 100 (w, h) pairs in [1, 1000], plus 5 fixed cases (1 × 1, 1000 × 1000, 384 × 384, 385 × 1, 1 × 385), parametrised with ids `seed20261130-case<i>`. Each case makes a random uint8 artwork (per-case RNG seeded `[20261130, index]`), runs the real `cut_squares` with TILE_PX from `app.contract.FROZEN_TILE_PX`, checks the squares come row by row with shape (384, 384, 3), reassembles them by (row, col) and checks four regions: inside equals the artwork, right of it equals the last column, below it equals the last row, the corner equals the bottom-right pixel. It also checks 64 random positions per case against `art[min(y, h - 1), min(x, w - 1)]`. Plain pytest, no Hypothesis (Decision 6).
+- Checks: `test_prop_padding.py` alone: 105 passed in 1.7 s. `python -m pytest -q` in `/server`: 335 passed in 22.0 s (the count includes test files from other tasks present in the working tree).
+**Caught, corrected, or changed my mind about:**
+- Chosen without asking (overnight run): the expected values are not computed with the clamped index arrays that `cut_squares` uses, so the test is not a copy of the implementation. It uses region slices and single-pixel lookups instead.
+**Went wrong or had to redo:**
+Nothing recorded.
