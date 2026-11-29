@@ -782,3 +782,20 @@ Nothing recorded.
 - The LFS step names the one LFS file (`embedder.onnx`, from `.gitattributes`) to explain why LFS support can stay off.
 **Went wrong or had to redo:**
 Nothing recorded.
+**Feature:** spec (create-label, checkpoint task 9, Delivery_Group 2, overnight run)
+**Output:**
+- Branch `web/create-label`, HEAD before this entry `4c189a3`. No code changed.
+- `npm test` in `/web`: 45 files, 483 tests passed (includes `siteRoot.test.ts` under both bases, `hosting.test.ts`, Message_Codec, scanner and race tests).
+- `npm run test:fixtures` in `/web`: 7 files, 77 tests passed.
+- `npm run build` in `/web`: passed (`tsc && vite build`, 48 modules, `dist/index.html`, `dist/measure/index.html`, `dist/race/index.html`).
+- `npm run build --prefix web` from the repo root (Vercel's `buildCommand`): passed, same output.
+- `git diff --quiet master -- .github/workflows/deploy-web.yml`: exit 0, unchanged (Decision 21).
+- OUTCOME=PASSED.
+**Caught, corrected, or changed my mind about:**
+- Waiting for Tony: create the Vercel project from the GitHub repository and report the production URL (the Site_Origin); `<SITE_ORIGIN>` stays a placeholder in `README.md` until then.
+- Waiting for Tony: open `<SITE_ORIGIN>/measure/` on a phone and a laptop and report provider, `numThreads`, `crossOriginIsolated`, `multiThreaded` and median ms; these go into `design.md` under "Hosting on Vercel" with their date (`docs:` commit).
+- Waiting for Tony: check `vite preview` shows the benchmark on `/measure/` without console errors, and the GitHub Pages `/measure/` after he merges.
+- Waiting for Tony: say when the Vercel site works on his phone. Task 31 does not run before that, and only when he asks.
+- The overnight instruction overrides "Stop for the user"; the run continues without these answers.
+**Went wrong or had to redo:**
+Nothing recorded.
