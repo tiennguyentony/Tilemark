@@ -975,3 +975,15 @@ Nothing recorded.
 - Chosen without asking (overnight run): the extra-PNG and skip cases run on a `tmp_path` copy of `server/samples/`, so the committed Sample_Folder is never written to. No code change to `server/app/samples.py` was needed.
 **Went wrong or had to redo:**
 Nothing recorded.
+**Feature:** spec (create-label task 13.1, `server/app/request.py`)
+**Output:**
+- `server/app/request.py`: `ApiError(status, message, field)`, frozen `LabelRequest(bits, sample_id, artwork)`, `parse_bits(text, message_bits)` (`fullmatch` of `[01]{64}` → float32 [1, 64], bit i at `[0][i]`), `read_body` (413 when `Content-Length` passes `MAX_BODY_BYTES` before any read, or when the streamed count would pass it), `parse_form` (in-memory `python_multipart.MultipartParser` with callbacks appending to `bytearray`s; incomplete body → 400) and `read_label_request(request, upload_support, *, samples, message_bits)` in the validation order of `design.md` (body size, content type and parse, `bits`, both/neither, uploads not supported, `SAMPLE_ID_RE` fullmatch, 404 naming the unknown Sample_ID looked up only in the in-memory dict). With Upload_Support an `artwork` part over `MAX_UPLOAD_BYTES` gives 413 after step 5.
+- `server/tests/test_request.py` (30 tests): bit order, `parse_bits` rejects (length, other digits, trailing newline, Arabic-Indic digit), 413 before reading (receive raises if called), 413 on a chunked body without `Content-Length`, wrong content types, truncated body, order checks, both/neither, upload without support gives 400 not 413, part cap with support, bad Sample_IDs (`..`, `/`, upper case, 65 chars, trailing newline, non-ASCII), 404, duplicate field, and a 4 MiB file part parsed with `open`, `io.open` and the `tempfile` constructors patched to fail (Requirement 9.2).
+- `python -m pytest -q` in `/server`: 717 passed in 37.9 s.
+**Caught, corrected, or changed my mind about:**
+- Chosen without asking (overnight run): the design's `read_label_request(request, upload_support)` has no way to see the Samples or MESSAGE_BITS, so it takes keyword-only `samples` (the start-up dict) and `message_bits` (from the Contract); `max_body_bytes` and `max_upload_bytes` default to the `config.py` values and exist so tests stay small.
+- Chosen without asking (overnight run): the low-level `MultipartParser` is used instead of `FormParser`/`File`, because only `File` can write to disk; the low-level parser has no file backend, so 9.2 holds without tuning a memory threshold.
+- Chosen without asking (overnight run): unknown form fields are ignored; a known field sent twice, a part without a form-data name, a non-numeric `Content-Length` and a non-ASCII `bits` value give 400. The both/neither error uses field `"sample_id,artwork"`. The body 413 message states the artwork limit in bytes (Requirement 3.1).
+- Chosen without asking (overnight run): a non-ASCII `sample_id` is rejected by the syntax gate (400), never decoded leniently.
+**Went wrong or had to redo:**
+- A first throwaway `python -c` check of the parser failed because PowerShell mangled the quotes in the inline multipart body; replaced by the unit tests.
