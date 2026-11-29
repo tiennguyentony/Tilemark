@@ -941,3 +941,17 @@ Nothing recorded.
 - Chosen without asking (overnight run): the test reads the Bundle_ID from the contract instead of pinning `20261129-0c5d0ac`, so a later bundle switch does not break it.
 **Went wrong or had to redo:**
 Nothing recorded.
+**Feature:** spec (create-label task 12.5, `server/app/embedder.py`)
+**Output:**
+- `server/app/embedder.py`: `make_session(model_path)` builds an ONNX Runtime CPU session (`CPUExecutionProvider`, `intra_op_num_threads = 2`, `inter_op_num_threads = 1`). `Embedder(session, contract)` takes the tile, bits and output names from the Contract and raises `EmbedderError` naming the missing name if the model lacks one; `run(tile, bits)` checks float32[1, 3, 384, 384] and float32[1, 64], runs the session and counts the run (`runs` property, guarded by a `threading.Lock`); `mark_sync(art, bits)` calls `pipeline.mark_artwork` with `run`; `async mark(art, bits)` holds one `asyncio.Lock` for the whole label and runs `mark_sync` in a worker thread with `anyio.to_thread.run_sync`. `load_embedder(bundle_dir, contract)` loads `models.embedder.file`.
+- `server/tests/test_embedder.py`: 8 tests with a stand-in session (identity output, no model file): thread settings 2 and 1; feed and fetch names from the Contract; a missing tile input, bits input or output raises naming it; counter gives 6 runs for 538 × 806 and 1 for 384 × 384; a 63-bit input raises and is not counted; three concurrent `mark` calls run one at a time in arrival order, the 18 runs are not interleaved between labels (6, 6, 6), and the event loop keeps ticking while the runs are in the worker thread.
+- `server/requirements.txt`: added `anyio==4.16.0` (MIT), the version Starlette 1.10.0 already installed in `server/.venv`, because `embedder.py` imports it directly.
+- Real-model wiring check (throwaway script in `%TEMP%`, not committed): `embedder_fixtures/01_tile.png` with the `bits` of `01.json` through `to_input` → `Embedder.run` → `to_u8`, compared with `01_marked.png`: max 1 level, 299 of 442,368 values differ (0.068 %), within the contract tolerance (≤ 1 level, ≤ 1 %). `01.json` records 298 differing values for its own ONNX Runtime CPU run. The full fixture test stays task 14.
+- Local measurement (this laptop, Windows, ONNX Runtime 1.32.0 CPU, 2 intra-op threads; not Cloud Run): session load 0.56 s and 0.62 s; two processes × 6 runs per process: 0.311, 0.292, 0.251, 0.218, 0.215, 0.223 s and 0.278, 0.265, 0.239, 0.215, 0.216, 0.220 s per run, median 0.237 s and 0.229 s.
+- `python -m pytest -q` in `/server`: 671 passed in 34.8 s.
+**Caught, corrected, or changed my mind about:**
+- Chosen without asking (overnight run): the lock lives in the `Embedder` instance, not at module level, because the app makes one `Embedder` per process (1 uvicorn worker) and a module-level `asyncio.Lock` could end up shared between the separate event loops of test clients. The module docstring says so.
+- Chosen without asking (overnight run): pinned `anyio` in `requirements.txt` instead of relying on Starlette pulling it in.
+- Dropped an explicit `ORT_SEQUENTIAL` execution mode I had first written; it is ONNX Runtime's default and the design does not ask for it.
+**Went wrong or had to redo:**
+Nothing recorded.

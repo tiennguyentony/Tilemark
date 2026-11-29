@@ -6,3 +6,4 @@ Pillow==13.0.0            # MIT-CMU (HPND)
 starlette==1.10.0         # BSD-3-Clause
 uvicorn==0.55.0           # BSD-3-Clause
 python-multipart==0.0.34  # Apache-2.0
+anyio==4.16.0             # MIT; Starlette's dependency, imported directly by app/embedder.py
