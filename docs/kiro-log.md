@@ -827,3 +827,22 @@ Nothing recorded.
 - `.kiro/specs/create-label/tasks.md` and `tasks.meta.json` have uncommitted changes from the orchestrator; left unstaged.
 **Went wrong or had to redo:**
 Nothing recorded.
+**Feature:** spec (create-label task 10.3, `config.py`, `contract.py` and `model_check.py`)
+**Output:**
+- `server/requirements.txt`: onnxruntime==1.32.0 (MIT), numpy==2.5.5 (BSD-3-Clause AND 0BSD AND MIT AND Zlib AND CC0-1.0), Pillow==13.0.0 (MIT-CMU), starlette==1.10.0 (BSD-3-Clause), uvicorn==0.55.0 (BSD-3-Clause), python-multipart==0.0.34 (Apache-2.0). Every version exists on PyPI (`pip index versions`, 2026-11-29); licences read from the installed packages' metadata.
+- `server/requirements-dev.txt`: `-r requirements.txt`, pytest==9.2.0 (MIT), httpx==0.29.0 (BSD-3-Clause), the newest versions on PyPI.
+- `server/pytest.ini` (`testpaths = tests`, `pythonpath = .`), `server/.gitignore` (`.venv/`, `__pycache__/`, `.pytest_cache/`), `server/app/__init__.py`.
+- `server/app/config.py`: the named limits of `design.md`, `SAMPLE_ID_RE`, `BUNDLE_ID`, `parse_allowed_origins` (split on commas, trim, drop empty entries, reject an entry that is not an origin with `ConfigError` naming it; empty result logs a warning on `tilemark.config`), `load_settings(env)` for `ALLOWED_ORIGINS`, `TILEMARK_BUNDLE_DIR` (default `server/models/20261129-0c5d0ac`) and `SAMPLES_DIR` (default `server/samples`).
+- `server/app/contract.py`: `load_contract` / `parse_contract` return a frozen `Contract` (bundle_id, MESSAGE_BITS, TILE_PX, embedding px_per_mm, print_dpi, tile_mm, embedder file, bytes, sha256, input and output names, reader file, both tolerances); `ContractError` names the value ("MESSAGE_BITS is 63, must be 64", "TILE_PX is 256, must be 384") or the missing field.
+- `server/app/model_check.py`: stdlib only, imports nothing else from `app` (the Dockerfile copies it alone); `check_embedder` tests the LFS pointer prefix first, then bytes, then SHA-256; `python -m app.model_check <bundle_dir>` exits 0 or 1.
+- `server/tests/test_config.py`: 15 tests for the origin parsing, settings defaults and named limits.
+- Checks: `python -m app.model_check models/20261129-0c5d0ac` printed a match, exit 0; a temp copy with an LFS pointer and one with 3 bytes each exited 1 with the `git lfs pull` message and "bytes expected 158392907, found 3"; `python -m pytest -q` in `/server`: 15 passed.
+**Caught, corrected, or changed my mind about:**
+- numpy 2.5.x: pinned 2.5.5, the newest 2.5 release on PyPI.
+- Conservative choices made without asking (overnight run): an `ALLOWED_ORIGINS` entry with a path, trailing slash, query, fragment, user info, a bad port or a scheme other than http/https stops the server with `ConfigError` instead of being dropped silently; `load_settings` reads the environment only when called, so importing `config.py` logs nothing.
+- `parse_contract` also checks `embedding.px_per_mm x tile_mm = TILE_PX`, matching the web's `parseContract` check (task 4.1).
+- The LFS pointer test runs before the size test, so a pointer is never reported as a size mismatch.
+- Tests for `model_check` and `contract` are left to task 10.5; only `config.py` got tests here, because no later task covers the origin parsing directly.
+- The root `.gitignore` already ignores `.venv/`, `__pycache__/` and `.pytest_cache/`; `server/.gitignore` repeats them as the task asks.
+**Went wrong or had to redo:**
+- The first ad-hoc failure-path check used `Set-Content -NoNewline`, which Windows PowerShell 5 does not have; reran with `[IO.File]::WriteAllText`.

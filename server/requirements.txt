@@ -1,0 +1,8 @@
+# Label_Server runtime dependencies (create-label design, "Server design").
+# Versions checked on PyPI on 2026-11-29. Licences from package metadata.
+onnxruntime==1.32.0       # MIT; same version as contract.json exported_with
+numpy==2.5.5              # BSD-3-Clause
+Pillow==13.0.0            # MIT-CMU (HPND)
+starlette==1.10.0         # BSD-3-Clause
+uvicorn==0.55.0           # BSD-3-Clause
+python-multipart==0.0.34  # Apache-2.0
