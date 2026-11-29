@@ -799,3 +799,19 @@ Nothing recorded.
 - The overnight instruction overrides "Stop for the user"; the run continues without these answers.
 **Went wrong or had to redo:**
 Nothing recorded.
+
+**Feature:** spec (create-label task 10.1, Copy the Server_Model_Copy through Git LFS)
+**Output:**
+- `.gitattributes`: added `server/models/** -text` and `training/export/** -text` after the existing `embedder.onnx filter=lfs diff=lfs merge=lfs -text` line (Decision 18).
+- `.gitignore`: added `!server/models/**/*.onnx` after `!web/public/models/**/*.onnx`; no other pattern changed.
+- `server/models/20261129-0c5d0ac/`: all 37 files of `/training/export/20261129-0c5d0ac/` copied unchanged (`contract.json`, `embedder.onnx`, `reader.onnx`, 14 `embedder_fixtures/` files, 15 `fixtures/` files, 6 `samples/` files). Byte count and SHA-256 of every copy equal the bundle file (0 mismatches).
+- `server/tests/bundle_manifest.json`: `bundle_id`, `source`, `target` and `files` (path, bytes, SHA-256 for all 37 files, read from the bundle), in the shape of `web/src/reader/__tests__/bundle-manifest.json`.
+- `git check-attr filter text diff merge -- server/models/20261129-0c5d0ac/embedder.onnx`: `filter: lfs`, `text: unset`, `diff: lfs`, `merge: lfs`. `reader.onnx` and `contract.json`: `filter: unspecified`, `text: unset`.
+- After `git add`: `git lfs ls-files` lists only `2a6f0d6e71 * server/models/20261129-0c5d0ac/embedder.onnx`. After the commit, the blob SHA-256 of each of the other 36 files equals the bundle file, and the `embedder.onnx` blob is an LFS pointer while the working-tree file matches the bundle (result in the task report).
+**Caught, corrected, or changed my mind about:**
+- Checked the root `.gitignore` for rules that would hide part of the copy: only `*.onnx` applied (fixed by the new negation); `web/public/models/*/fixtures/` does not match `server/models/`, and there is no `*.png` or `samples/` rule, so all 37 files were untracked and none ignored. No further negation was needed.
+- The first `git check-attr filter text diff merge <path>` call read `text`, `diff` and `merge` as paths; reran with `--` before the paths.
+- Kept `server/models/**/fixtures/` committed: the task says every file of the bundle (Requirement 1.1), unlike the web copy, where `fixtures/` stays ignored (Decision 12). About 9 MB of PNGs are added this way.
+- `git lfs install --local` was not run: `.git/hooks/pre-push` already calls `git lfs pre-push`. No LFS objects were pushed.
+**Went wrong or had to redo:**
+- `ConvertTo-Json` in Windows PowerShell 5 wrote the manifest with wide padding; reformatted it with Node `JSON.stringify(m, null, 2)` (same data, LF line ends).

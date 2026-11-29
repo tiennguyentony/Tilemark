@@ -1,0 +1,275 @@
+{
+  "what": "unmarked sample artworks for a 'pick a sample label' list; mark them with embedder.onnx as contract.embedding says",
+  "bundle_id": "20261129-0c5d0ac",
+  "made_by": "training/make_samples.py",
+  "marked": false,
+  "size": [
+    538,
+    806
+  ],
+  "size_order": "[width, height]",
+  "size_mm": [
+    70.0,
+    105.0
+  ],
+  "px_per_mm": 7.68,
+  "pictures_from": "training/labelgen.py: generated labels, every word and number made up, logos built from shapes; no real brand, no photo",
+  "seeds_from": "labelgen seeds from 2000000 up, outside the training seeds (1000000 to 1999999) and the held-out seeds evaluation draws from (0 to 99999)",
+  "check": {
+    "product_ids": [
+      1001,
+      1002,
+      1003
+    ],
+    "rule": "kept only if, for each Product_ID, every whole tile decodes (at most 4 wrong among the first 63 bits) when reader.onnx reads it once from the label make_label.py made, and again from the artwork marked tile by tile with embedder.onnx; no print or camera in between",
+    "per_sample": "check.<Product_ID>: wrong bits per whole tile for both markings, make_label.py's self-check share, visibility p95",
+    "failed_seeds": []
+  },
+  "samples": [
+    {
+      "file": "sample_01.png",
+      "seed": 2000024,
+      "size": [
+        538,
+        806
+      ],
+      "kind": "normal",
+      "bytes": 107378,
+      "sha256": "1ae862fa96a2d2bab7ac746990100dad3e8b74fa329ea8571b9103f36eb51554",
+      "check": {
+        "1001": {
+          "wrong_bits_of_63_per_tile": [
+            1,
+            2
+          ],
+          "wrong_bits_of_63_per_tile_onnx_marked": [
+            1,
+            2
+          ],
+          "selfcheck_share": 1.0,
+          "visibility_p95": 1.102
+        },
+        "1002": {
+          "wrong_bits_of_63_per_tile": [
+            1,
+            1
+          ],
+          "wrong_bits_of_63_per_tile_onnx_marked": [
+            1,
+            1
+          ],
+          "selfcheck_share": 1.0,
+          "visibility_p95": 1.087
+        },
+        "1003": {
+          "wrong_bits_of_63_per_tile": [
+            0,
+            3
+          ],
+          "wrong_bits_of_63_per_tile_onnx_marked": [
+            0,
+            3
+          ],
+          "selfcheck_share": 1.0,
+          "visibility_p95": 1.078
+        }
+      }
+    },
+    {
+      "file": "sample_02.png",
+      "seed": 2000050,
+      "size": [
+        538,
+        806
+      ],
+      "kind": "normal",
+      "bytes": 36221,
+      "sha256": "b770cf78dfc109827c874aa8ed4bb1544c14eeb698c39b5e74f8c0a27eea4f07",
+      "check": {
+        "1001": {
+          "wrong_bits_of_63_per_tile": [
+            2,
+            0
+          ],
+          "wrong_bits_of_63_per_tile_onnx_marked": [
+            2,
+            0
+          ],
+          "selfcheck_share": 1.0,
+          "visibility_p95": 1.392
+        },
+        "1002": {
+          "wrong_bits_of_63_per_tile": [
+            3,
+            0
+          ],
+          "wrong_bits_of_63_per_tile_onnx_marked": [
+            3,
+            0
+          ],
+          "selfcheck_share": 1.0,
+          "visibility_p95": 1.376
+        },
+        "1003": {
+          "wrong_bits_of_63_per_tile": [
+            3,
+            1
+          ],
+          "wrong_bits_of_63_per_tile_onnx_marked": [
+            3,
+            1
+          ],
+          "selfcheck_share": 1.0,
+          "visibility_p95": 1.387
+        }
+      }
+    },
+    {
+      "file": "sample_03.png",
+      "seed": 2000051,
+      "size": [
+        538,
+        806
+      ],
+      "kind": "normal",
+      "bytes": 75311,
+      "sha256": "45e7859522d15e0910162ec62ba7f2cc072530befcc57df2b919cd7355df698f",
+      "check": {
+        "1001": {
+          "wrong_bits_of_63_per_tile": [
+            0,
+            1
+          ],
+          "wrong_bits_of_63_per_tile_onnx_marked": [
+            0,
+            1
+          ],
+          "selfcheck_share": 1.0,
+          "visibility_p95": 1.211
+        },
+        "1002": {
+          "wrong_bits_of_63_per_tile": [
+            2,
+            1
+          ],
+          "wrong_bits_of_63_per_tile_onnx_marked": [
+            2,
+            1
+          ],
+          "selfcheck_share": 1.0,
+          "visibility_p95": 1.215
+        },
+        "1003": {
+          "wrong_bits_of_63_per_tile": [
+            0,
+            2
+          ],
+          "wrong_bits_of_63_per_tile_onnx_marked": [
+            0,
+            2
+          ],
+          "selfcheck_share": 1.0,
+          "visibility_p95": 1.199
+        }
+      }
+    },
+    {
+      "file": "sample_04.png",
+      "seed": 2000053,
+      "size": [
+        538,
+        806
+      ],
+      "kind": "normal",
+      "bytes": 69452,
+      "sha256": "83e11c995c4533a107f5802a520068a305fdf1a41ad698e6842e0d092d41ca4b",
+      "check": {
+        "1001": {
+          "wrong_bits_of_63_per_tile": [
+            1,
+            4
+          ],
+          "wrong_bits_of_63_per_tile_onnx_marked": [
+            0,
+            4
+          ],
+          "selfcheck_share": 1.0,
+          "visibility_p95": 1.776
+        },
+        "1002": {
+          "wrong_bits_of_63_per_tile": [
+            3,
+            3
+          ],
+          "wrong_bits_of_63_per_tile_onnx_marked": [
+            3,
+            3
+          ],
+          "selfcheck_share": 1.0,
+          "visibility_p95": 1.841
+        },
+        "1003": {
+          "wrong_bits_of_63_per_tile": [
+            0,
+            4
+          ],
+          "wrong_bits_of_63_per_tile_onnx_marked": [
+            0,
+            4
+          ],
+          "selfcheck_share": 0.96875,
+          "visibility_p95": 1.828
+        }
+      }
+    },
+    {
+      "file": "sample_05.png",
+      "seed": 2000091,
+      "size": [
+        538,
+        806
+      ],
+      "kind": "normal",
+      "bytes": 44150,
+      "sha256": "a54ba5600f5b937c571a72148050f7cb0f4ac2c1775e794157a3d18e2c816a15",
+      "check": {
+        "1001": {
+          "wrong_bits_of_63_per_tile": [
+            1,
+            1
+          ],
+          "wrong_bits_of_63_per_tile_onnx_marked": [
+            1,
+            1
+          ],
+          "selfcheck_share": 1.0,
+          "visibility_p95": 4.712
+        },
+        "1002": {
+          "wrong_bits_of_63_per_tile": [
+            1,
+            3
+          ],
+          "wrong_bits_of_63_per_tile_onnx_marked": [
+            1,
+            3
+          ],
+          "selfcheck_share": 1.0,
+          "visibility_p95": 4.763
+        },
+        "1003": {
+          "wrong_bits_of_63_per_tile": [
+            1,
+            1
+          ],
+          "wrong_bits_of_63_per_tile_onnx_marked": [
+            1,
+            1
+          ],
+          "selfcheck_share": 1.0,
+          "visibility_p95": 4.776
+        }
+      }
+    }
+  ]
+}

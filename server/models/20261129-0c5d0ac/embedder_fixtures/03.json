@@ -1,0 +1,19 @@
+{
+  "tile": "03_tile.png",
+  "marked": "03_marked.png",
+  "product_id": 1003,
+  "bits": [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 1, 1, 1, 1, 0, 1, 0, 1, 1, 0, 1, 0, 0, 1, 1, 0, 0, 1, 1, 0, 0, 1, 1, 0, 0, 0, 0, 0, 0, 1, 0, 0, 0, 1, 1, 1, 1, 0, 0, 1, 0],
+  "labelgen_seed": 42,
+  "tolerance": {
+    "max_abs_diff_levels": 1,
+    "max_share_of_values_differing": 0.01
+  },
+  "onnxruntime_cpu": {
+    "max_abs_diff": 6.485730409622192e-06,
+    "max_abs_diff_levels": 1,
+    "values_differing": 312,
+    "values": 442368
+  },
+  "reader_wrong_bits_of_63": 2,
+  "psnr_db": 32.21
+}

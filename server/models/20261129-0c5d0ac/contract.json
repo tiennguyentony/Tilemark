@@ -1,0 +1,624 @@
+{
+  "contract_version": 3,
+  "bundle_id": "20261129-0c5d0ac",
+  "created": "2026-11-29T01:23:42-08:00",
+  "git_commit": "0c5d0ac0f808c69b2c3cb5b8d55fd14141a89edf",
+  "git_dirty": false,
+  "trained": true,
+  "checkpoint_step": 140000,
+  "reader_input": "flattened",
+  "MESSAGE_BITS": 64,
+  "TILE_PX": 384,
+  "models": {
+    "reader": {
+      "file": "reader.onnx",
+      "bytes": 8324600,
+      "sha256": "3c8a9b67daf4d466d37c48faa88ee63802d6d9b761464a65031eaeee10149fea",
+      "opset": 20,
+      "operators": {
+        "Add": 4,
+        "Concat": 1,
+        "Conv": 12,
+        "Div": 2,
+        "Gather": 1,
+        "Gemm": 1,
+        "MatMul": 1,
+        "Mul": 2,
+        "ReduceMean": 6,
+        "Relu": 11,
+        "Reshape": 2,
+        "Sub": 3,
+        "Transpose": 1
+      },
+      "input": {
+        "name": "image",
+        "shape": [1, 3, 384, 384],
+        "dtype": "float32",
+        "layout": "NCHW: [batch, channel, row, column], rows top to bottom",
+        "channel_order": "RGB",
+        "range": [0.0, 1.0],
+        "scale": "8-bit value divided by 255",
+        "content": "One flattened patch: a square of the surface exactly one tile period on a side, upright, starting anywhere within the tile pattern. Made by the flatten step below."
+      },
+      "output": {
+        "name": "logits",
+        "shape": [1, 64],
+        "dtype": "float32",
+        "content": "One number per message bit. logits[0][i] belongs to Message index i of /docs/message-format.md. Bit i is 1 when the number is greater than 0, else 0.",
+        "range": "any real number"
+      }
+    },
+    "locator": null,
+    "embedder": {
+      "file": "embedder.onnx",
+      "bytes": 158392907,
+      "sha256": "2a6f0d6e7192d1c95a8cc534564e5b4afd41064b75cea452aab7a4cb76cdf3cb",
+      "opset": 20,
+      "operators": {
+        "Add": 14,
+        "Clip": 1,
+        "Concat": 5,
+        "Conv": 14,
+        "Gemm": 1,
+        "InstanceNormalization": 13,
+        "Mul": 15,
+        "Pad": 14,
+        "Relu": 13,
+        "Reshape": 27,
+        "Resize": 5,
+        "Sub": 2,
+        "Tanh": 1
+      },
+      "inputs": [
+        {
+          "name": "tile",
+          "shape": [1, 3, 384, 384],
+          "dtype": "float32",
+          "layout": "NCHW: [batch, channel, row, column], rows top to bottom",
+          "channel_order": "RGB",
+          "range": [0.0, 1.0],
+          "scale": "8-bit value divided by 255",
+          "content": "One tile of the artwork, TILE_PX pixels on a side, at the print scale of embedding.px_per_mm. Not marked yet."
+        },
+        {
+          "name": "bits",
+          "shape": [1, 64],
+          "dtype": "float32",
+          "layout": "[batch, bit]",
+          "values": "0.0 or 1.0",
+          "content": "The message. bits[0][i] is Message index i of /docs/message-format.md: the 64 bits the message codec gives for a Product_ID, error correction and checksum included."
+        }
+      ],
+      "output": {
+        "name": "marked",
+        "shape": [1, 3, 384, 384],
+        "dtype": "float32",
+        "layout": "NCHW: [batch, channel, row, column], rows top to bottom",
+        "channel_order": "RGB",
+        "range": [0.0, 1.0],
+        "content": "The same tile with the mark added, already limited to the range. Multiply by 255 and round to get the 8-bit tile to print.",
+        "to_8_bit": "round(value * 255)"
+      },
+      "strength": 0.3,
+      "strength_means": "the trained mark strength (alpha); it is fixed inside the file"
+    }
+  },
+  "flatten": {
+    "input": "the camera frame as RGB, and four corners in frame pixels",
+    "corner_order": ["top-left", "top-right", "bottom-right", "bottom-left"],
+    "corner_format": "[x, y]",
+    "coordinates": "x to the right, y down, in pixels of the image. The top-left corner of the image is (0, 0) and the centre of the pixel in column j, row i is (j + 0.5, i + 0.5).",
+    "target_size": [384, 384],
+    "target_corners": [
+      [0, 0],
+      [384, 0],
+      [384, 384],
+      [0, 384]
+    ],
+    "mapping": "Find the homography H (3x3, perspective) that takes the four target_corners to the four frame corners, in the order listed. For the output pixel in column j, row i, compute (u, v, w) = H * (j + 0.5, i + 0.5, 1) and read the frame at (x, y) = (u / w, v / w).",
+    "interpolation": "bilinear",
+    "interpolation_detail": "Blend the four frame pixels whose centres surround (x, y): with fx = x - 0.5 and fy = y - 0.5, the columns are floor(fx) and floor(fx) + 1 with weights 1 - frac(fx) and frac(fx), and the same for rows. No smoothing or mipmapping before sampling.",
+    "outside_frame": "pixels outside the frame count as 0 (black)",
+    "colour": "no colour conversion; sample the 8-bit RGB values as they are",
+    "output": "float values; divide by 255 to get the reader input. In use, do not round. When checking against a fixture, round to whole 8-bit levels first: the expected logits come from the 8-bit patch.",
+    "reference_code": "training/geometry.py, flatten_from_corners"
+  },
+  "center_crop": null,
+  "camera": {
+    "trained_px_per_tile": [231, 340],
+    "px_per_tile_means": "camera pixels across one printed tile (one tile period), seen straight on",
+    "tile_mm": 50,
+    "stream_px": [1080, 1920],
+    "stream_px_order": "[width, height]",
+    "orientation": "portrait",
+    "tiles_across_stream_width": [3.18, 4.68],
+    "measured": [
+      {
+        "device": "Galaxy S23 Ultra",
+        "distance_cm": 20,
+        "px_per_cm": 66.3,
+        "px_per_tile": 331.5
+      }
+    ],
+    "starting_band": {
+      "cycles_per_tile": [24.0, 76.8],
+      "grating_step": 12,
+      "camera_px_per_cycle_of_highest": [3.01, 4.42],
+      "note": "where training starts; the trained code is free to sit elsewhere"
+    }
+  },
+  "reading": {
+    "frames_averaged": 3,
+    "frames_averaged_means": "average the reader's logits over the last 3 frames of one scan, then read the bits",
+    "scan_distance_cm": [19, 28],
+    "scan_distance_means": "phone to print; the trained camera range (camera.trained_px_per_tile) is this distance on the measured phone"
+  },
+  "embedding": {
+    "passes_per_label": "one embedder run per tile of the label; see whole_label",
+    "clean_single_read": {
+      "decoded": 247,
+      "tiles": 256,
+      "means": "the measured base rate: of that many held-out tiles marked by embedder.onnx and read once by reader.onnx with no print and no camera, this many decode. A freshly marked tile that does not decode on one read is the model's rate, not a wiring mistake; the scanner averages the logits of a label's tiles and of 3 frames (reading). Details: verification.embedder.clean_single_read"
+    },
+    "tile_mm": 50.0,
+    "px_per_mm": 7.68,
+    "print_dpi": 195.072,
+    "scale": "bring the artwork to px_per_mm before marking, and print the marked picture at print_dpi, so one tile prints tile_mm wide",
+    "strength": 0.3,
+    "whole_label": "One embedder run per tile. Cut the artwork into TILE_PX squares starting at its top left, run each square with the same 64 bits, and put each output back where its square came from. The embedder looks at the artwork, so the output for one square is not the output for another: do not repeat one marked tile over the label.",
+    "edge_tiles": "Where the artwork ends inside a square, fill the rest of the square by repeating the artwork's last column and last row, run it, and keep only the part that covers the artwork.",
+    "runs_for": "ceil(width / TILE_PX) * ceil(height / TILE_PX) runs for artwork of width x height pixels",
+    "bits": "the same 64 bits for every tile of one label",
+    "to_8_bit": "round(value * 255)",
+    "reference_code": "training/calibration_sheet.py, mark_label; training/make_label.py, build_label"
+  },
+  "bits": {
+    "rule": "bit i = 1 if logits[i] > 0 else 0",
+    "order": "index i is Message index i in /docs/message-format.md",
+    "decoding": "error correction and checksum are not part of the models; see /docs/message-format.md"
+  },
+  "fixtures": {
+    "directory": "fixtures",
+    "names": ["01", "02", "03", "04", "05"],
+    "files_per_fixture": ["<name>_frame.png", "<name>_patch.png", "<name>.json"],
+    "expected_values_from": "PyTorch, reading <name>_patch.png as 8-bit RGB divided by 255",
+    "compare": "the logits, not only the bits; /docs/model-contract.md says how closely",
+    "embedded_bits_follow_message_format": false,
+    "frames_from": "generated images put through the training simulation; no camera, no dataset",
+    "frame_size": [768, 1366],
+    "frame_size_order": "[width, height]",
+    "frame_is": "a portrait window onto the surface at TILE_PX pixels per tile, in the 9:16 shape of the camera stream but not at its size; a real frame is camera.stream_px"
+  },
+  "embedder_fixtures": {
+    "directory": "embedder_fixtures",
+    "names": ["01", "02", "03"],
+    "files_per_fixture": ["<name>_tile.png", "<name>_marked.png", "<name>.json"],
+    "expected_values_from": "PyTorch, reading <name>_tile.png as 8-bit RGB divided by 255, the output rounded to 8 bits",
+    "bits_follow_message_format": true,
+    "tiles_from": "generated labels (labelgen.py, held-out seeds); no dataset, no customer picture",
+    "tolerance": {
+      "max_abs_diff_levels": 1,
+      "max_share_of_values_differing": 0.01,
+      "means": "round your output to 8 bits and compare with <name>_marked.png: no value may be more than max_abs_diff_levels away, and at most max_share_of_values_differing of the 442,368 values may differ at all"
+    },
+    "whole_label": {
+      "directory": "embedder_fixtures/whole_label",
+      "artwork": "artwork.png",
+      "artwork_size": [538, 806],
+      "label": "label.png",
+      "label_size": [876, 1144],
+      "layout": "label.json",
+      "size_order": "[width, height]",
+      "product_id": 1001,
+      "bits": [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 1, 1, 1, 1, 0, 1, 0, 0, 1, 0, 1, 1, 0, 1, 0, 0, 0, 1, 1, 0, 1, 0, 0, 1, 0, 0, 1, 1, 1, 0, 0, 0, 1, 1, 1, 1, 0, 0, 0, 0, 0],
+      "labelgen_seed": 3,
+      "made_by": "training/make_label.py, build_label; label.png and label.json are its files, unchanged",
+      "artwork_origin_px": [169, 169],
+      "squares": [2, 3],
+      "squares_order": "[columns, rows]",
+      "embedder_runs": 6,
+      "steps": "Mark artwork.png as embedding.whole_label and embedding.edge_tiles say, with bits, and round to 8 bits. Start from a white picture of label_size, paste the marked artwork with its top left at artwork_origin_px, and draw the four corner markers.",
+      "markers": "AprilTag 36h11, ids 0 to 3 clockwise from the top left, each drawn 108 px square (OpenCV cv2.aruco.generateImageMarker), centred at label.json's tag_centres_mm times px_per_mm, its top left at round(centre in px) - 54",
+      "tolerance": {
+        "inside_artwork": {
+          "max_abs_diff_levels": 1,
+          "max_share_of_values_differing": 0.01
+        },
+        "outside_artwork": "equal to label.png: white, and the four markers"
+      },
+      "onnxruntime_cpu": {
+        "max_abs_diff_levels": 1,
+        "values_differing": 1162,
+        "values": 1300884
+      },
+      "selfcheck_share": 0.875,
+      "selfcheck_means": "make_label.py's own check of this label: the share of 32 simulated scans (3 frames averaged, each whole tile) that read with at most 4 wrong bits"
+    }
+  },
+  "verification": {
+    "what": "each ONNX file run in ONNX Runtime (CPU) against PyTorch (CPU, float32) on the same inputs",
+    "tolerance": 0.0001,
+    "reader": {
+      "passed": true,
+      "max_abs_diff": 1.7404556274414062e-05,
+      "inputs": [
+        {
+          "input": "fixture 01",
+          "max_abs_diff": 1.621246337890625e-05,
+          "largest_output": 28.815353393554688,
+          "bits_equal": 64
+        },
+        {
+          "input": "fixture 02",
+          "max_abs_diff": 1.430511474609375e-05,
+          "largest_output": 21.162818908691406,
+          "bits_equal": 64
+        },
+        {
+          "input": "fixture 03",
+          "max_abs_diff": 1.049041748046875e-05,
+          "largest_output": 20.979887008666992,
+          "bits_equal": 64
+        },
+        {
+          "input": "fixture 04",
+          "max_abs_diff": 1.33514404296875e-05,
+          "largest_output": 19.010894775390625,
+          "bits_equal": 64
+        },
+        {
+          "input": "fixture 05",
+          "max_abs_diff": 1.430511474609375e-05,
+          "largest_output": 21.756223678588867,
+          "bits_equal": 64
+        },
+        {
+          "input": "random 1",
+          "max_abs_diff": 1.33514404296875e-05,
+          "largest_output": 25.99712562561035,
+          "bits_equal": 64
+        },
+        {
+          "input": "random 2",
+          "max_abs_diff": 1.7404556274414062e-05,
+          "largest_output": 30.129596710205078,
+          "bits_equal": 64
+        },
+        {
+          "input": "random 3",
+          "max_abs_diff": 1.4066696166992188e-05,
+          "largest_output": 23.7040958404541,
+          "bits_equal": 64
+        }
+      ]
+    },
+    "embedder": {
+      "passed": true,
+      "max_abs_diff": 1.055002212524414e-05,
+      "max_abs_diff_unit": "the 0..1 pixel scale; times 255 for 8-bit levels",
+      "pass_rule": "the ONNX output is within 0.0001 of PyTorch's, and reader.onnx reads the same number of wrong bits (first 63) from every ONNX-marked tile as from its PyTorch-marked tile, each rounded to 8 bits and read once with nothing in between. Whether a tile decodes is recorded, not required: see clean_single_read",
+      "heldout_tiles": 20,
+      "heldout_tiles_reading_as_pytorch_marked": 20,
+      "heldout_tiles_decoded": 19,
+      "heldout_tiles_from": "labelgen.py held-out seeds 0 to 19, one tile each, each with a different Product_ID's message",
+      "clean_single_read": {
+        "what": "every held-out acceptance tile (labelgen.py seeds 0 to 255), each marked by embedder.onnx with a different Product_ID's message, rounded to 8 bits and read once by reader.onnx: no print, no camera, no averaging",
+        "tiles": 256,
+        "decoded": 247,
+        "decoded_means": "at most 4 wrong among the first 63 bits, which the error correction repairs",
+        "no_wrong_bit": 87,
+        "mean_wrong_bits": 1.27,
+        "wrong_bits_histogram": {
+          "0": 87,
+          "1": 84,
+          "2": 45,
+          "3": 19,
+          "4": 12,
+          "5": 8,
+          "6": 1
+        },
+        "undecoded_labelgen_seeds": [15, 123, 150, 154, 188, 203, 218, 220, 233]
+      },
+      "inputs": [
+        {
+          "labelgen_seed": 0,
+          "product_id": 3485385464,
+          "max_abs_diff": 6.377696990966797e-06,
+          "max_abs_diff_levels": 1,
+          "values_differing": 379,
+          "values": 442368,
+          "wrong_bits_of_63": 4,
+          "wrong_bits_of_63_pytorch_marked": 4,
+          "wrong_bits_of_63_unmarked": 38,
+          "psnr_db": 32.965973441144016
+        },
+        {
+          "labelgen_seed": 1,
+          "product_id": 367860371,
+          "max_abs_diff": 3.6098062992095947e-06,
+          "max_abs_diff_levels": 1,
+          "values_differing": 145,
+          "values": 442368,
+          "wrong_bits_of_63": 1,
+          "wrong_bits_of_63_pytorch_marked": 1,
+          "wrong_bits_of_63_unmarked": 37,
+          "psnr_db": 35.39817210877962
+        },
+        {
+          "labelgen_seed": 2,
+          "product_id": 770692085,
+          "max_abs_diff": 8.821487426757812e-06,
+          "max_abs_diff_levels": 1,
+          "values_differing": 396,
+          "values": 442368,
+          "wrong_bits_of_63": 1,
+          "wrong_bits_of_63_pytorch_marked": 1,
+          "wrong_bits_of_63_unmarked": 31,
+          "psnr_db": 33.03212412517067
+        },
+        {
+          "labelgen_seed": 3,
+          "product_id": 1017093381,
+          "max_abs_diff": 6.489455699920654e-06,
+          "max_abs_diff_levels": 1,
+          "values_differing": 289,
+          "values": 442368,
+          "wrong_bits_of_63": 2,
+          "wrong_bits_of_63_pytorch_marked": 2,
+          "wrong_bits_of_63_unmarked": 31,
+          "psnr_db": 35.23619066592364
+        },
+        {
+          "labelgen_seed": 4,
+          "product_id": 778955830,
+          "max_abs_diff": 7.62939453125e-06,
+          "max_abs_diff_levels": 1,
+          "values_differing": 359,
+          "values": 442368,
+          "wrong_bits_of_63": 0,
+          "wrong_bits_of_63_pytorch_marked": 0,
+          "wrong_bits_of_63_unmarked": 24,
+          "psnr_db": 31.256741981704472
+        },
+        {
+          "labelgen_seed": 5,
+          "product_id": 3441447623,
+          "max_abs_diff": 4.589557647705078e-06,
+          "max_abs_diff_levels": 1,
+          "values_differing": 262,
+          "values": 442368,
+          "wrong_bits_of_63": 0,
+          "wrong_bits_of_63_pytorch_marked": 0,
+          "wrong_bits_of_63_unmarked": 37,
+          "psnr_db": 33.25498461251487
+        },
+        {
+          "labelgen_seed": 6,
+          "product_id": 3733325604,
+          "max_abs_diff": 5.066394805908203e-06,
+          "max_abs_diff_levels": 1,
+          "values_differing": 235,
+          "values": 442368,
+          "wrong_bits_of_63": 0,
+          "wrong_bits_of_63_pytorch_marked": 0,
+          "wrong_bits_of_63_unmarked": 29,
+          "psnr_db": 33.80069621138706
+        },
+        {
+          "labelgen_seed": 7,
+          "product_id": 2500366905,
+          "max_abs_diff": 4.202127456665039e-06,
+          "max_abs_diff_levels": 1,
+          "values_differing": 207,
+          "values": 442368,
+          "wrong_bits_of_63": 0,
+          "wrong_bits_of_63_pytorch_marked": 0,
+          "wrong_bits_of_63_unmarked": 38,
+          "psnr_db": 34.373730147604206
+        },
+        {
+          "labelgen_seed": 8,
+          "product_id": 169217806,
+          "max_abs_diff": 3.956258296966553e-06,
+          "max_abs_diff_levels": 1,
+          "values_differing": 146,
+          "values": 442368,
+          "wrong_bits_of_63": 0,
+          "wrong_bits_of_63_pytorch_marked": 0,
+          "wrong_bits_of_63_unmarked": 38,
+          "psnr_db": 35.30778577181401
+        },
+        {
+          "labelgen_seed": 9,
+          "product_id": 404279440,
+          "max_abs_diff": 6.496906280517578e-06,
+          "max_abs_diff_levels": 1,
+          "values_differing": 490,
+          "values": 442368,
+          "wrong_bits_of_63": 2,
+          "wrong_bits_of_63_pytorch_marked": 2,
+          "wrong_bits_of_63_unmarked": 41,
+          "psnr_db": 35.17365004785079
+        },
+        {
+          "labelgen_seed": 10,
+          "product_id": 1426794759,
+          "max_abs_diff": 6.047077476978302e-06,
+          "max_abs_diff_levels": 1,
+          "values_differing": 222,
+          "values": 442368,
+          "wrong_bits_of_63": 0,
+          "wrong_bits_of_63_pytorch_marked": 0,
+          "wrong_bits_of_63_unmarked": 27,
+          "psnr_db": 32.61517360601938
+        },
+        {
+          "labelgen_seed": 11,
+          "product_id": 1860266043,
+          "max_abs_diff": 7.569789886474609e-06,
+          "max_abs_diff_levels": 1,
+          "values_differing": 285,
+          "values": 442368,
+          "wrong_bits_of_63": 1,
+          "wrong_bits_of_63_pytorch_marked": 1,
+          "wrong_bits_of_63_unmarked": 25,
+          "psnr_db": 33.72601996506964
+        },
+        {
+          "labelgen_seed": 12,
+          "product_id": 2668153314,
+          "max_abs_diff": 3.933906555175781e-06,
+          "max_abs_diff_levels": 1,
+          "values_differing": 227,
+          "values": 442368,
+          "wrong_bits_of_63": 2,
+          "wrong_bits_of_63_pytorch_marked": 2,
+          "wrong_bits_of_63_unmarked": 38,
+          "psnr_db": 36.53286820550744
+        },
+        {
+          "labelgen_seed": 13,
+          "product_id": 2057509658,
+          "max_abs_diff": 3.6656856536865234e-06,
+          "max_abs_diff_levels": 1,
+          "values_differing": 281,
+          "values": 442368,
+          "wrong_bits_of_63": 4,
+          "wrong_bits_of_63_pytorch_marked": 4,
+          "wrong_bits_of_63_unmarked": 32,
+          "psnr_db": 37.145371997269095
+        },
+        {
+          "labelgen_seed": 14,
+          "product_id": 1137256737,
+          "max_abs_diff": 7.092952728271484e-06,
+          "max_abs_diff_levels": 1,
+          "values_differing": 448,
+          "values": 442368,
+          "wrong_bits_of_63": 0,
+          "wrong_bits_of_63_pytorch_marked": 0,
+          "wrong_bits_of_63_unmarked": 24,
+          "psnr_db": 36.91471739167937
+        },
+        {
+          "labelgen_seed": 15,
+          "product_id": 686073414,
+          "max_abs_diff": 6.735324859619141e-06,
+          "max_abs_diff_levels": 1,
+          "values_differing": 245,
+          "values": 442368,
+          "wrong_bits_of_63": 5,
+          "wrong_bits_of_63_pytorch_marked": 5,
+          "wrong_bits_of_63_unmarked": 28,
+          "psnr_db": 31.460579230730893
+        },
+        {
+          "labelgen_seed": 16,
+          "product_id": 2969613106,
+          "max_abs_diff": 6.295740604400635e-06,
+          "max_abs_diff_levels": 1,
+          "values_differing": 292,
+          "values": 442368,
+          "wrong_bits_of_63": 0,
+          "wrong_bits_of_63_pytorch_marked": 0,
+          "wrong_bits_of_63_unmarked": 39,
+          "psnr_db": 32.42045046782681
+        },
+        {
+          "labelgen_seed": 17,
+          "product_id": 3154984841,
+          "max_abs_diff": 1.055002212524414e-05,
+          "max_abs_diff_levels": 1,
+          "values_differing": 610,
+          "values": 442368,
+          "wrong_bits_of_63": 2,
+          "wrong_bits_of_63_pytorch_marked": 2,
+          "wrong_bits_of_63_unmarked": 32,
+          "psnr_db": 35.289297581550706
+        },
+        {
+          "labelgen_seed": 18,
+          "product_id": 140394751,
+          "max_abs_diff": 3.159046173095703e-06,
+          "max_abs_diff_levels": 1,
+          "values_differing": 195,
+          "values": 442368,
+          "wrong_bits_of_63": 0,
+          "wrong_bits_of_63_pytorch_marked": 0,
+          "wrong_bits_of_63_unmarked": 28,
+          "psnr_db": 37.101114338917384
+        },
+        {
+          "labelgen_seed": 19,
+          "product_id": 488217608,
+          "max_abs_diff": 3.9637088775634766e-06,
+          "max_abs_diff_levels": 1,
+          "values_differing": 192,
+          "values": 442368,
+          "wrong_bits_of_63": 0,
+          "wrong_bits_of_63_pytorch_marked": 0,
+          "wrong_bits_of_63_unmarked": 32,
+          "psnr_db": 34.81490641528711
+        },
+        {
+          "fixture": "01",
+          "labelgen_seed": 3,
+          "product_id": 1001,
+          "max_abs_diff": 6.7427754402160645e-06,
+          "max_abs_diff_levels": 1,
+          "values_differing": 298,
+          "values": 442368,
+          "wrong_bits_of_63": 0,
+          "wrong_bits_of_63_pytorch_marked": 0,
+          "wrong_bits_of_63_unmarked": 32,
+          "psnr_db": 35.31199856245797
+        },
+        {
+          "fixture": "02",
+          "labelgen_seed": 17,
+          "product_id": 1002,
+          "max_abs_diff": 1.0222196578979492e-05,
+          "max_abs_diff_levels": 1,
+          "values_differing": 599,
+          "values": 442368,
+          "wrong_bits_of_63": 0,
+          "wrong_bits_of_63_pytorch_marked": 0,
+          "wrong_bits_of_63_unmarked": 28,
+          "psnr_db": 35.500005699590005
+        },
+        {
+          "fixture": "03",
+          "labelgen_seed": 42,
+          "product_id": 1003,
+          "max_abs_diff": 6.485730409622192e-06,
+          "max_abs_diff_levels": 1,
+          "values_differing": 312,
+          "values": 442368,
+          "wrong_bits_of_63": 2,
+          "wrong_bits_of_63_pytorch_marked": 2,
+          "wrong_bits_of_63_unmarked": 39,
+          "psnr_db": 32.214530224088975
+        }
+      ]
+    }
+  },
+  "exported_with": {
+    "torch": "2.14.1+cu126",
+    "onnx": "1.23.2",
+    "onnxruntime": "1.32.0"
+  },
+  "reader_from": {
+    "bundle_id": "20261126-ba0ab4d",
+    "files": "reader.onnx and fixtures/ are that bundle's files, byte for byte",
+    "why": "a re-export gives a file that computes the same numbers but has another sha256",
+    "git_commit": "ba0ab4dcb63aa8768b419804182b4cc3ff33b95b",
+    "created": "2026-11-26T19:03:29+00:00",
+    "exported_with": {
+      "torch": "2.8.0+cu129",
+      "onnx": "1.23.2",
+      "onnxruntime": "1.32.0"
+    },
+    "max_abs_diff_against_this_checkpoint": 1.71661376953125e-05,
+    "verification": "verification.reader is that bundle's own; the line above is this export's check on the copied file"
+  }
+}

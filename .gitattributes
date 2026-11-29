@@ -9,3 +9,9 @@ web/public/models/** -text
 # Pre-made label copies from training/export/demo-fixtures/ (label.json has
 # CRLF line ends) stay byte-identical to their source.
 web/public/premade/** -text
+# The Server_Model_Copy under /server/models/<bundle_id>/ stays byte-identical
+# to the bundle (contract.json has CRLF line ends). These lines come after the
+# embedder.onnx line and set only -text, so embedder.onnx keeps filter=lfs.
+server/models/** -text
+# Defensive: bundle files are never tracked, but never convert them either.
+training/export/** -text
