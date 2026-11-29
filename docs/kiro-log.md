@@ -510,3 +510,11 @@ Nothing recorded.
 - `.gitignore` line 52 (`web/public/models/*/fixtures/`) ignores the copied `fixtures/` folder. The files are copied on disk but not committed and not force-added; reported to the orchestrator for a decision, because tasks 1.3 and 3.2 read these fixtures and CI will not have them.
 **Went wrong or had to redo:**
 - Nothing recorded.
+**Feature:** spec (create-label task 1.1, correction)
+**Output:**
+- `.gitattributes`: added `web/public/models/** -text` so git never converts line endings in the Web_Model_Copy. The LFS rule line is unchanged.
+- `web/public/models/20261129-0c5d0ac/contract.json` re-staged with `git add --renormalize`; the committed blob now keeps CRLF (`git ls-files --eol`: `i/crlf`).
+**Caught, corrected, or changed my mind about:**
+- Commit `0a41b3d` stored `contract.json` with LF (user `core.autocrlf=input`): blob 24,497 bytes, SHA-256 `6f69a6bf…5e78`, instead of the bundle's 25,121 bytes, SHA-256 `4f4bf9a6…35a5`. A clone would not have been byte-identical.
+**Went wrong or had to redo:**
+- `contract.json` commit redone in a follow-up commit.
