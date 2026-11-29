@@ -34,9 +34,9 @@ describe('Stand_In_Reader (5.7, 7.1)', () => {
 })
 
 describe('TILE_READER_SOURCE (race task 8, 7.1)', () => {
-  it('is the real reader on bundle 20261126-ba0ab4d, not the stand-in', () => {
-    expect(BUNDLE_ID).toBe('20261126-ba0ab4d')
-    expect(TILE_READER_SOURCE.bundleId).toBe('20261126-ba0ab4d')
+  it('is the real reader on bundle 20261129-0c5d0ac, not the stand-in', () => {
+    expect(BUNDLE_ID).toBe('20261129-0c5d0ac')
+    expect(TILE_READER_SOURCE.bundleId).toBe('20261129-0c5d0ac')
     expect(TILE_READER_SOURCE.standIn).toBe(false)
   })
 

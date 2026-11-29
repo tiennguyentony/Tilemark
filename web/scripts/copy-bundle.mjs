@@ -1,12 +1,14 @@
-// Copy the model bundle unchanged into web/public/models/<bundle_id>/ (tile-reader design D13).
-// Source: TILEMARK_BUNDLE_SRC, default ../training/export/20261126-ba0ab4d from /web.
-// Reads the source only. Checks the sha256 of reader.onnx against contract.json.
+// Copy the Web_Model_Copy of the model bundle unchanged into web/public/models/<bundle_id>/
+// (tile-reader design D13, create-label "Bundle switch").
+// Source: TILEMARK_BUNDLE_SRC, default ../training/export/20261129-0c5d0ac from /web.
+// Copies only contract.json, reader.onnx and fixtures/** (never embedder.onnx, embedder_fixtures/
+// or samples/). Reads the source only. Checks the sha256 of reader.onnx against contract.json.
 import { createHash } from 'node:crypto'
 import { copyFileSync, existsSync, mkdirSync, readdirSync, readFileSync, statSync } from 'node:fs'
 import { dirname, join, relative, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 
-const BUNDLE_ID = '20261126-ba0ab4d'
+const BUNDLE_ID = '20261129-0c5d0ac'
 const webDir = resolve(dirname(fileURLToPath(import.meta.url)), '..')
 const src = resolve(process.env.TILEMARK_BUNDLE_SRC ?? join(webDir, '..', 'training', 'export', BUNDLE_ID))
 const dst = join(webDir, 'public', 'models', BUNDLE_ID)
@@ -20,6 +22,10 @@ if (contract.bundle_id !== BUNDLE_ID) {
   console.error(`copy-bundle: ${src} holds bundle ${contract.bundle_id}, expected ${BUNDLE_ID}`)
   process.exit(1)
 }
+if (!existsSync(join(src, 'fixtures'))) {
+  console.error(`copy-bundle: no fixtures/ in ${src}`)
+  process.exit(1)
+}
 
 function* files(dir) {
   for (const name of readdirSync(dir)) {
@@ -29,8 +35,11 @@ function* files(dir) {
   }
 }
 
+// The Web_Model_Copy file set.
+const copySet = [join(src, 'contract.json'), join(src, 'reader.onnx'), ...files(join(src, 'fixtures'))]
+
 let count = 0
-for (const file of files(src)) {
+for (const file of copySet) {
   const target = join(dst, relative(src, file))
   mkdirSync(dirname(target), { recursive: true })
   copyFileSync(file, target)

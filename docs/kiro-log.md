@@ -541,3 +541,11 @@ Nothing recorded.
 - The race page's camera code lives inside `web/src/ui/race.ts` and can't be imported without running the race page, so the scan page keeps its own copy of about 45 lines.
 **Went wrong or had to redo:**
 - Task 0 left a stray root `tasks.md`; deleted.
+**Feature:** spec (create-label, task 2 interrupted) and chat
+**Output:**
+- Task 2 (bundle switch to `20261129-0c5d0ac`) started and was interrupted before its checks ran. Committed as is, marked untested: `web/scripts/copy-bundle.mjs`, `web/src/race/readerSource.ts`, `web/src/race/__tests__/tileReader.test.ts`, `web/src/reader/browser.ts`, `web/src/reader/__tests__/bundle.fixtures.test.ts`, `web/src/reader/__tests__/fixtures.ts`. `.kiro/steering/model-bundle.md` not updated yet.
+- At the user's request, also committed the user's untracked files: `design.md`, `design/`, `print/wraps/`, `.kiro/specs/web-ui/`, `.kiro/steering/ui-design.md`. Branch `web/create-label` pushed to origin.
+**Caught, corrected, or changed my mind about:**
+- Checked the 33 untracked files before committing: no secrets, `.env`, model or checkpoint files. `print/wraps/` holds 9 PNG files, about 17 MB.
+**Went wrong or had to redo:**
+- Task 2's sub-agent was interrupted. `npm test`, `npm run test:fixtures` and `npm run build` have not run on the switch; task 2 stays in progress.

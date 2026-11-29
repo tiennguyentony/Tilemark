@@ -44,7 +44,7 @@ export interface LoadOptions {
 
 /**
  * baseUrl: absolute URL of the bundle folder, for example
- * new URL('models/20261126-ba0ab4d/', document.baseURI).href.
+ * new URL('models/20261129-0c5d0ac/', document.baseURI).href.
  */
 export async function loadTileReader(baseUrl: string, options: LoadOptions = {}): Promise<TileReaderSource> {
   const providers = options.executionProviders ?? (EXECUTION_PROVIDERS as readonly ExecutionProvider[])

@@ -1,6 +1,7 @@
 /**
  * The Tile_Reader source the Race_Screen uses (race task 8): the real reader of
- * spec tile-reader, web/src/reader/, on bundle 20261126-ba0ab4d.
+ * spec tile-reader, web/src/reader/, on bundle 20261129-0c5d0ac (create-label task 2;
+ * its reader.onnx is the file of 20261126-ba0ab4d byte for byte).
  *
  * The model loads once, on the first preload() or createReader(). bundleId is the
  * bundle folder's name until contract.json is loaded, then contract.json's bundle_id;
@@ -9,7 +10,7 @@
 import { loadTileReader, type TileReaderSource as LoadedSource } from '../reader/browser'
 import type { ExecutionProvider, ReadFrame, TileReaderSource } from './tileReader'
 
-export const BUNDLE_ID = '20261126-ba0ab4d'
+export const BUNDLE_ID = '20261129-0c5d0ac'
 
 /** The bundle folder as served from public/: <site>/models/<bundle_id>/, the race page being <site>/race/. */
 function bundleUrl(): string {
