@@ -995,3 +995,13 @@ Nothing recorded.
 - Chosen without asking (overnight run): the test asserts status 400 as well as field `bits`, since `parse_bits` is the 400 step of the validation order in `design.md`. No change to `server/app/request.py` was needed.
 **Went wrong or had to redo:**
 Nothing recorded.
+**Feature:** spec (create-label task 13.3, Property 2 for the Sample_ID gate)
+**Output:**
+- `server/tests/test_prop_sample_id.py`: seeded NumPy RNG (seed 20261204), plain pytest, no Hypothesis (Decision 6). Every case goes through `read_label_request` as a full multipart body (valid `bits`, one UTF-8 `sample_id` part), with a spy fixture that replaces `builtins.open`, `io.open`, `os.open` and `pathlib.Path.open` and fails if any is called. 120 valid strings (the six Sample_IDs of Decision 7, then `a`, `0`, `_`, `-`, 64 × `z`, `sample_99`, `sample-01`, `--` and random strings of length 1 to 64): the six give a `LabelRequest`, all other valid IDs give 404 with field `sample_id` naming the ID, no file access. 160 invalid strings (16 fixed cases such as `""`, `..`, `../sample-1`, `..\sample-1`, `/etc/passwd`, `Sample-1`, `s\u00e4mple`, 65 × `a`, `sample-1\n`, `sample-1.png`, NUL; then cycling kinds: `..` and traversal, `/`, `\`, upper case, non-ASCII look-alikes and astral-plane characters, length 65 or 66 to 299, whitespace and control characters, other ASCII punctuation) give 400 with field `sample_id`, no file access. A coverage test asserts every kind, the lengths 0, 1, 64 and 65 and ≥ 100 valid IDs outside the dict; a spy self-test asserts each patched function records and fails.
+- `server/.venv/Scripts/python -m pytest -q tests/test_prop_sample_id.py`: 282 passed in 1.44 s. Full `/server` suite: 1220 passed in 40.2 s.
+**Caught, corrected, or changed my mind about:**
+- Chosen without asking (overnight run): the gate is tested through `read_label_request` (the endpoint path), not a separate helper, because `request.py` has no stand-alone Sample_ID function; no change to `server/app/request.py` was needed.
+- Chosen without asking (overnight run): the spy also covers `io.open` and `os.open` beyond the task's `open` and `Path.open`, and records calls as well as raising, so a caught exception inside the code under test would still fail the test.
+- Chosen without asking (overnight run): valid IDs outside the Sample dict are checked for 404 with no file access, as the orchestrator asked.
+**Went wrong or had to redo:**
+Nothing recorded.
