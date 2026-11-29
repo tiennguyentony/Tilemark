@@ -771,3 +771,14 @@ Nothing recorded.
 - `fetch(url)` with a variable (`browser.ts:36`, `readerBench.ts:73`) passes the static check; the check only catches literal absolute URLs, so a URL built elsewhere from an absolute string is not detected.
 **Went wrong or had to redo:**
 Nothing recorded.
+**Feature:** spec (create-label, task 8.4, overnight run)
+**Output:**
+- `README.md`: new "Hosting" section appended after the existing intro (intro unchanged). Table of the two live sites: Vercel `<SITE_ORIGIN>` (cross-origin isolated, multi-threaded WASM) and `https://tiennguyentony.github.io/ShadowCode/` (no COOP/COEP, single-threaded WASM); one build serves both (`base: './'`, page-relative URLs). Page routes `create/`, `scan/`, `race/`, `measure/`. GitHub Pages build has no `VITE_LABEL_SERVER_URL` and offers the pre-made labels. Subsections: why COOP and COEP are sent (`SharedArrayBuffer`, `numThreads = min(4, hardwareConcurrency)`); the Vercel steps Tony runs (import repository, no Root Directory change, Git LFS support off, report the URL, set `VITE_LABEL_SERVER_URL` for Production); preview deployments not in `ALLOWED_ORIGINS` (R14); GitHub Pages stays until Tony confirms Vercel on his phone, removal is task 31.
+- `npm test` in `/web`: 45 files, 483 tests passed.
+**Caught, corrected, or changed my mind about:**
+- Waiting for Tony: the Vercel production URL. `<SITE_ORIGIN>` stays a placeholder in `README.md` until he reports it at checkpoint 9.
+- Requirement 22.1 asks for the Create_Route and Scanner_Page per site; `web/create/` and `web/scan/` do not exist yet, so the README lists the routes and says they are added later in this spec, rather than leaving them out.
+- The Label_Server URL is not known yet; the README says it is known after the first Cloud Run deploy. Local setup, LFS and Deploy_Commands sections (Requirement 22.2 to 22.5) belong to later tasks and were not written.
+- The LFS step names the one LFS file (`embedder.onnx`, from `.gitattributes`) to explain why LFS support can stay off.
+**Went wrong or had to redo:**
+Nothing recorded.
