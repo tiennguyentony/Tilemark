@@ -891,3 +891,11 @@ Nothing recorded.
 - Chosen without asking (overnight run): the expected values are not computed with the clamped index arrays that `cut_squares` uses, so the test is not a copy of the implementation. It uses region slices and single-pixel lookups instead.
 **Went wrong or had to redo:**
 Nothing recorded.
+**Feature:** spec (create-label task 11.4, seeded property test for cut and paste, Property 5)
+**Output:**
+- `server/tests/test_prop_cut_paste.py`: `numpy.random.default_rng(20261201)` draws 100 (w, h) pairs in [1, 1000], plus 7 fixed cases (1 × 1, 384 × 384, 383 × 385, 768 × 769, 538 × 806, 6000 × 1, 1 × 6000), parametrised with ids `seed20261201-case<i>`. Each case makes a random uint8 artwork (per-case RNG seeded `[20261201, index]`) and checks: every square from `cut_squares` holds the artwork's pixels where it overlaps the artwork (Requirement 6.3); `paste_squares` of the cut squares equals the artwork (Requirement 6.5); `mark_artwork` with an identity run function (through the real `to_input` and `to_u8`) equals the artwork; the input artwork is unchanged. Plain pytest, no Hypothesis (Decision 6).
+- Checks: `test_prop_cut_paste.py` alone: 107 passed in 5.9 s. `python -m pytest -q` in `/server`: 442 passed in 28.5 s.
+**Caught, corrected, or changed my mind about:**
+- Chosen without asking (overnight run): random sizes are capped at 1000 to keep the run short; the Max_Image_Side end is covered by the 6000 × 1 and 1 × 6000 strips, and a full 6000 × 6000 artwork is left out for time.
+**Went wrong or had to redo:**
+Nothing recorded.
