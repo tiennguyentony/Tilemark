@@ -684,3 +684,14 @@ Nothing recorded.
 - Tiles are taken from each `label.json` `whole_tiles` (mm, converted with PX_PER_MM 7.68 by `wholeTilePixels`), and a separate test checks those positions equal `LABEL_LAYOUT.wholeTiles`.
 **Went wrong or had to redo:**
 Nothing recorded.
+**Feature:** spec (create-label, task 6.1, overnight run)
+**Output:**
+- `web/src/ui/siteRoot.ts` (new): pure `siteRootFrom(metaContent, baseUri)` = `new URL(metaContent, baseUri)`; `modelUrl(bundleId, root)` = `<root>/models/<bundleId>/`; `premadeUrl(id, file, root)` = `<root>/premade/<id>/<file>`; DOM wrapper `siteRoot()` reads `<meta name="tilemark-site-root">` and `document.baseURI`, and is the default `root`. No root-absolute path.
+- `web/measure/index.html`: added `<meta name="tilemark-site-root" content="../" />`; no style change.
+- `web/src/ui/__tests__/siteRoot.test.ts` (new, 21 tests, in `npm test`): from `measure/` on `https://tiennguyentony.github.io/ShadowCode/`, `https://example.vercel.app/` and `http://localhost:4173/` the root, `modelUrl('20261129-0c5d0ac')` and `premadeUrl` resolve under that root and same-origin; the meta tag is in `measure/index.html`; the imported `vite.config.ts` has `base: './'`; `readerSource.ts` contains ``new URL(`../models/${BUNDLE_ID}/`, globalThis.location.href)`` and that rule resolves to `<root>/models/20261129-0c5d0ac/` from `race/` and `scan/` on all three hosts.
+- `npm test`: 42 files, 380 tests passed. `npm run build` (tsc + vite build): passed.
+**Caught, corrected, or changed my mind about:**
+- `readerSource.ts`'s `bundleUrl()` is private and race files may not change (Decision 22), so the test checks the source text for the exact `new URL` expression and resolves the same expression under each base, instead of exporting the function or mocking `location`.
+- Decided conservatively (user asleep): `siteRoot()` throws an error naming the meta tag when the page lacks it, instead of guessing a root.
+**Went wrong or had to redo:**
+Nothing recorded.
