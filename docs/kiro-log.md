@@ -723,3 +723,20 @@ Nothing recorded.
 - Decided: "session create" is the wall time of `loadTileReader` (fetch, size and sha256 check, session create, one warm-up run), because the loader does not expose session creation alone; the output says so on the next line. The decode check uses the first timed run's logits.
 **Went wrong or had to redo:**
 Nothing recorded. Not checked in a browser: the benchmark run itself, WebGPU, and the phone layout.
+**Feature:** spec (create-label, task 7, checkpoint Delivery_Group 1, overnight run)
+**Output:**
+- Branch `web/create-label` at `5ddbf0c`. No source or test file changed by this checkpoint; only this log entry.
+- `npm test`: 44 files, 389 tests passed, 0 failed. Includes the Message_Codec tests (10 files under `src/codec/__tests__`, 89 tests, among them `message.properties.test.ts` 14), the scanner tests (5 files under `src/scanner/__tests__`, 78 tests), the race tests (7 files under `src/race/__tests__`, 64 tests) and `src/ui/__tests__/siteRoot.test.ts` (21 tests, both bases).
+- `npm run test:fixtures`: 7 files, 77 tests passed, 0 failed (`bundle`, `corners`, `layout`, `perf`, `pipeline`, `premade`, `reader` `.fixtures.test.ts`). The fixtures were already on disk, so `npm run copy-bundle` was not run.
+- `npm run build` (`tsc && vite build`, so it type-checks; no separate `npx tsc --noEmit` needed): passed. `dist/measure/index.html` built; no `embedder.onnx` in `dist/`.
+- `git diff master -- .github/workflows/deploy-web.yml`: empty.
+- Waiting for Tony (browser checks Kiro cannot run), from tasks 6.4 and 7:
+  - `npm run build` then `npm run preview` in `/web`, open `/measure/`: the "Reader benchmark" section shows, with no console errors.
+  - "Run 20 × (webgpu, else wasm)" and "Run 20 × (wasm)" each complete and show session-create ms, 20 run times, median, mean, provider, `numThreads`, `crossOriginIsolated`, `multiThreaded`, and "decodes to 1001: yes".
+  - The benchmark runs with the camera denied or missing.
+  - On a phone: large monospace text, one value per line, no horizontal scroll; buttons at least 44 px.
+  - After merge and the `deploy-web.yml` run: `https://tiennguyentony.github.io/ShadowCode/measure/` shows the benchmark and runs single-threaded (`crossOriginIsolated false`, `numThreads 1`, `multiThreaded false`).
+**Caught, corrected, or changed my mind about:**
+- Decided (user asleep, overnight instruction): did not stop for the user at this checkpoint as the task says; the browser checks are recorded above instead.
+**Went wrong or had to redo:**
+Nothing recorded.
