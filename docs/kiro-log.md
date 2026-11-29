@@ -614,3 +614,13 @@ Nothing recorded.
 - Questions decided conservatively (user asleep): `cropTile` also rejects non-integer x, y, size and size < 1 (RangeError), since a square of fractional pixels is undefined; `readWholeTiles` throws for a layout with no Whole_Tiles, because `meanOf` of an empty list is undefined. The `embedding` error is an `Error` naming the bundle and `embedding.px_per_mm`.
 **Went wrong or had to redo:**
 Nothing recorded.
+**Feature:** spec (create-label, task 4.4, overnight run)
+**Output:**
+- `web/src/reader/__tests__/input.properties.test.ts` (`npm test`, fast-check, 100 runs, fixed seed): Property 10 on master's `imageToInput` (`web/src/reader/flatten.ts`). Each case fills a 384 × 384 RGBA tile from a generated seed and checks that every pixel's R, G, B land at [0][c][i][j] as `Math.fround(value / 255)`, that the output is a Float32Array of 3 × 384 × 384, and that setting every alpha byte to a generated value leaves the input unchanged. PBT passed.
+- `npm test`: 37 files, 338 tests passed.
+**Caught, corrected, or changed my mind about:**
+- `imageToInput` unchanged; no counterexample.
+- The first version compared the alpha-changed input with `toEqual`, which took about 10 s for 100 runs; replaced by a plain loop (about 1.6 s).
+- No question needed deciding.
+**Went wrong or had to redo:**
+Nothing recorded.
