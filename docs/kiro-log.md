@@ -624,3 +624,12 @@ Nothing recorded.
 - No question needed deciding.
 **Went wrong or had to redo:**
 Nothing recorded.
+**Feature:** spec (create-label, task 4.5, overnight run)
+**Output:**
+- `web/src/reader/__tests__/labelImage.properties.test.ts` (`npm test`, fast-check, 200 runs, fixed seed): Property 15 on `wholeTileOrigins` (`web/src/reader/labelImage.ts`). For artwork origin x, y in [0, 2000] and w, h in [1, 6000] it checks the count floor(w / 384) × floor(h / 384), that every 384 px square lies inside the artwork, that origins are distinct and in row-by-row order. An example test checks that the Label_Layout artwork at 7.68 px/mm is (169, 169, 538 × 806), that `wholeTileOrigins` on it and `wholeTilePixels(LABEL_LAYOUT, 7.68)` both give (169, 169) and (169, 553). PBT passed.
+- `npm test`: 38 files, 340 tests passed.
+**Caught, corrected, or changed my mind about:**
+- `labelImage.ts` unchanged; no counterexample.
+- Decided conservatively (user asleep): the artwork origin is generated too (not fixed at 0), so containment is checked relative to the rectangle, and distinctness and row-by-row order were added as part of "selection" checks within Property 15 rather than as a new property.
+**Went wrong or had to redo:**
+Nothing recorded.
