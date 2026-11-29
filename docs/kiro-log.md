@@ -126,3 +126,40 @@ Entries before this log are not backfilled.
 - The IDE workspace `D:\Coding\ShadowCode` (branch `training/pipeline`) has its own copy of the hook file. It keeps the old PT-1 to PT-6 prompt until that branch gets this change.
 **Went wrong or had to redo:**
 - First `tsc` run after removing the exclude failed with 16 TS2769 errors in `message.properties.test.ts` (the `params()` helper type). Fixed as above.
+## 2026-11-29
+
+**Feature:** spec (create-label, requirements phase) and steering
+**Output:**
+- `.kiro/steering/boundaries.md`: Kiro now owns `/server`; a bundle may also be copied unchanged into `/server/models/<bundle_id>/`.
+- `.kiro/specs/create-label/requirements.md` and `.kiro/specs/create-label/.config.kiro` created. Format check: no issues.
+**Caught, corrected, or changed my mind about:**
+- `/web` has no reader path yet (no `web/src/reader`, no onnxruntime-web, no tile-reader spec). Decision: create-label builds the shared reader core (model load, tile to input, reader run, logit average, decode); tile-reader adds tag detection and flatten later.
+- A 70 x 105 mm artwork has 2 whole tiles; the self-check reads those 2, not all 6 embedder squares.
+- Only one unmarked sample artwork exists (`embedder_fixtures/whole_label/artwork.png`); it becomes `sample-1`. Product_ID is random in the browser, never 0, 1001, 1002 or 1003.
+- Open for approval: copying only `reader.onnx`, `contract.json` and `fixtures/` to `/web`; copying pre-made labels from `/training/export/demo-fixtures/`; the root `.gitattributes` comment that places `embedder.onnx` under `web/public/models/`.
+**Went wrong or had to redo:**
+- Nothing recorded.
+
+**Feature:** spec (create-label, requirements revision after approval)
+**Output:**
+- `.kiro/specs/create-label/requirements.md` updated. New criteria appended to Requirements 1 (1.9 to 1.11), 2 (2.9, 2.10), 12 (12.7), 13 (13.12 to 13.14), 15 (15.9), 20 (20.8 to 20.10) and 23 (23.8, 23.9). New Requirements 24 (GitHub Pages hosting, single-threaded WASM) and 25 (pre-made label copies, decode test, bundle_id check). New "Delivery order" section with four Delivery_Groups; group 4 (uploads) is optional. Glossary terms added: Cold_Start_Time, Pre_Made_Label_Test, Reader_From_Bundle_ID, Web_Copy_Test, Max_Concurrency, Upload_Support, Delivery_Group, Run_Stats, Execution_Provider, Multi_Threaded, Cross_Origin_Isolation, Design_Document, Demo_Pipeline_Branch, Work_Branch. Format check: no issues.
+**Caught, corrected, or changed my mind about:**
+- Criteria 2.1, 15.2 and 15.5 reworded so Delivery_Groups 1 to 3 do not depend on uploads. Criteria 4.6 and 4.7 cover Samples, so they are assigned to group 2 while the rest of Requirement 4 is in group 4.
+- Criterion 7.4 and the Corner_Marker definition now state the required pixels (equal to the Whole_Label_Fixture's `label.png`) instead of naming the library that draws them.
+- Criterion 23.6 now uses `server:` for `/server` commits and `web:` for `/web` commits.
+- Pre-made `label.json` files name bundle `20261126-ba0ab4d`, which equals `reader_from.bundle_id` in the newest contract. Their `whole_tiles` values (22, 22) and (22, 72) mm map to label pixels (169, 169) and (169, 553).
+**Went wrong or had to redo:**
+- Nothing recorded.
+
+**Feature:** spec (create-label, design phase)
+**Output:**
+- `.kiro/specs/create-label/design.md` created: Overview (with a measured-facts table), Architecture (data-flow and Create-press mermaid diagrams, cross-origin-isolation and timing section, `/create` routing, model-file flow, server and web designs), Components and Interfaces, Data Models, 19 Correctness Properties, Error Handling table, and a per-Delivery_Group Testing Strategy. Format check: no issues.
+- Decisions recorded with "For approval" marks: D1 Self_Check_Threshold = 2; D2 Max_Concurrency 4 / timeout 120 s (+ UPLOAD_DECODE_SLOTS 1); D3 build the label from the fixture `label.png` surround (no OpenCV); D4 webgpu-first, coi-serviceworker not adopted; D5 Wake_Timeout 30 s placeholder (unmeasured); D9 no Hypothesis (MPL-2.0), seeded NumPy RNG instead; D12/D13/25.4 left as questions for the user.
+**Caught, corrected, or changed my mind about:**
+- Measured locally (read-only, outside the repo) rather than guessed: the server cut/pad/paste pipeline reproduces the Whole_Label_Fixture to 1,160/1,300,884 values off by 1 level with the outside region equal and 6 Embedder runs; Pillow `dpi=(195.072,195.072)` writes pHYs 7680/m; `reader.onnx` single-thread WASM in Node ≈ 200 ms/run (97 ms at 2 threads, 57 ms at 4); the three Pre_Made_Labels decode (wrong bits 0–2 per tile), so Requirement 25.4 as written is expected to pass.
+- Rounding set to `floor(clip*255+0.5)` (round half up) to match `training/calibration_sheet.py` `quantise`, not `np.round` (half to even).
+- Request format chosen as `multipart/form-data` so the browser sends no CORS preflight during a cold start; Starlette+uvicorn instead of FastAPI; `/create` as a third Vite multi-page entry, matching `web/measure/index.html`.
+- Verified library licences: onnxruntime-web 1.31.1 MIT, qrcode-generator 2.0.4 MIT (no deps), pngjs 7.0.0 MIT, fast-png 8.0.0 MIT, Pillow MIT-CMU, Starlette/uvicorn/httpx BSD, python-multipart Apache-2.0; flagged Hypothesis as MPL-2.0 and proposed a seeded-RNG alternative.
+- Did not change `requirements.md`; raised 25.4 alignment as a question.
+**Went wrong or had to redo:**
+- Spec format check first failed twice: the Correctness Properties intro lines beginning "Property-based testing" / "Property-test libraries" and a `Property N:` mention in the tag text were read as malformed property headings. Reworded the sentence starts and the tag description; the check then passed.

@@ -6,14 +6,16 @@ inclusion: always
 
 ## Ownership
 
-- Kiro (IDE, CLI and Crew) owns `/web`, `/.kiro`, `/print`, the repo root config, and `/docs/message-format.md`.
+- Kiro (IDE, CLI and Crew) owns `/web`, `/server`, `/.kiro`, `/print`, the repo root config, and `/docs/message-format.md`.
 
 ## Training folder
 
 - Kiro never creates, edits, or deletes anything under `/training`.
 - `/training` is written by a separate tool (Claude Code). It holds the PyTorch training code.
 - The only thing that enters the app from `/training` is a model bundle: the folder `/training/export/<bundle_id>/`.
-- A spec task copies a bundle unchanged into `/web/public/models/<bundle_id>/`.
+- A spec task copies a bundle unchanged into `/server/models/<bundle_id>/`.
+- The web copy in `/web/public/models/<bundle_id>/` may be a subset of the bundle's files. Every file in it is byte-identical to the bundle's file, and a test checks `reader.onnx` against `bytes` and `sha256` in `contract.json`.
+- Named exception: other files under `/training/export/` (for example the pre-made labels in `/training/export/demo-fixtures/`) may be copied unchanged into `/web` or `/server`. They are never edited.
 - Never edit the files of a bundle.
 
 ## Message size
@@ -25,5 +27,5 @@ inclusion: always
 
 - Never commit secrets, `.env` files, model checkpoints, or datasets.
 - Never add `.kiro` to `.gitignore`.
-- Commit messages for app work start with `web:`.
+- Commit messages for `/web` work start with `web:`; for `/server` work they start with `server:`.
 - Never commit or push directly to master. Work on a branch; only Tony merges.
