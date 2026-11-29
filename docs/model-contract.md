@@ -17,6 +17,8 @@ A bundle is made by `training/export_bundle.py` and lands in `training/export/<b
 
 `locator.onnx` will sit next to `reader.onnx` once the locator model exists. Until then `models.locator` in the contract is `null`.
 
+`embedder.onnx` and a folder `embedder_fixtures/` are added when the bundle is exported with `--embedder`; see "The embedder". Otherwise `models.embedder`, `embedding` and `embedder_fixtures` in the contract are `null`.
+
 ## Read these four fields first
 
 | Field | What to do with it |
@@ -26,7 +28,7 @@ A bundle is made by `training/export_bundle.py` and lands in `training/export/<b
 | `bundle_id` | Date plus short git hash. Show it somewhere in a debug view, so a bug report says which models were running. |
 | `git_dirty` | `true` means `/training` had uncommitted changes when the bundle was made, so `git_commit` is close to, but not exactly, the code that made it. |
 
-`checkpoint_step` is the training step of the checkpoint the bundle came from, or `null` for random weights. `contract_version` goes up when the meaning of a field changes. Version 2 adds the `reading` block; bundles before it have `contract_version` 1 and no `reading`.
+`checkpoint_step` is the training step of the checkpoint the bundle came from, or `null` for random weights. `contract_version` goes up when the meaning of a field changes. Version 2 adds the `reading` block; bundles before it have `contract_version` 1 and no `reading`. Version 3 adds `models.embedder`, `embedding` and `embedder_fixtures`; nothing a version 2 reader uses has changed.
 
 ## The path of one frame
 
@@ -202,6 +204,56 @@ Added in `contract_version` 2. It says how the reader's output is meant to be us
 
 The averaging is the app's job (`reader.onnx` is the single-frame model). The design is in `docs/superpowers/specs/2026-11-24-eye-model-loss-design.md`, section 8.
 
+## The embedder: `models.embedder`, `embedding`
+
+Added in `contract_version` 3, and only in a bundle exported with `python export_bundle.py <checkpoint> --embedder`. The first bundle with it is `20261129-0c5d0ac` (`docs/runs.md`, "Embedder export for the browser"):
+
+```
+20261129-0c5d0ac/
+  reader.onnx            the file of bundle 20261126-ba0ab4d, byte for byte
+  embedder.onnx          artwork tile and 64 bits in, marked tile out; about 158 MB
+  contract.json
+  fixtures/              the reader fixtures of 20261126-ba0ab4d, byte for byte
+  embedder_fixtures/
+    01_tile.png  01_marked.png  01.json   ... to 03
+    whole_label/
+      artwork.png  label.png  label.json  fixture.json
+```
+
+`reader_from` says where a reused reader came from: that bundle's id, commit and library versions. It is present only when `reader.onnx` and `fixtures/` were copied from an earlier bundle instead of exported again, so `models.reader.sha256` is the same in both bundles and nothing about reading changes.
+
+`embedder.onnx` marks one tile of artwork: it takes the tile and the 64 message bits and returns the marked tile.
+
+| Field | Value | Meaning |
+|---|---|---|
+| `inputs[0]` | `tile`, `[1, 3, 384, 384]`, float32 | One 384 px square of the artwork, RGB, NCHW, 0 to 1 (the 8-bit value divided by 255), as for the reader. |
+| `inputs[1]` | `bits`, `[1, 64]`, float32 | The message as 0.0 or 1.0. `bits[0][i]` is Message index i of `/docs/message-format.md`: what the codec's encoder gives for a Product_ID, error correction and checksum included. |
+| `output` | `marked`, `[1, 3, 384, 384]`, float32 | The marked tile, RGB, NCHW, 0 to 1, already limited to that range. `to_8_bit`: `round(value * 255)`. |
+| `strength` | `0.3` | The trained mark strength. It is fixed inside the file. |
+
+The reader's entry has one `input`; the embedder's has a list, `inputs`, in the order above. `file`, `bytes`, `sha256`, `opset` and `operators` are as for the reader. The file is about 158 MB.
+
+**A whole label** (`embedding`). One embedder run per tile, never one marked tile repeated: the embedder looks at the artwork, so its output differs from tile to tile even with the same bits.
+
+1. Bring the artwork to `embedding.px_per_mm` (7.68 pixels per mm, so one 50 mm tile is 384 px).
+2. Cut it into 384 px squares starting at its top left. Where the artwork ends inside a square, fill the rest by repeating the artwork's last column and last row.
+3. Run each square with the same 64 bits.
+4. Put each output back where its square came from, keep the part that covers the artwork, round to 8 bits, and print at `embedding.print_dpi` (195.072 dpi).
+
+Artwork of 538 x 806 px (70 x 105 mm) is 2 x 3 squares: 6 runs (`embedding.passes_per_label`). Reference code: `training/calibration_sheet.py`, `mark_label`.
+
+**Fixtures** (`embedder_fixtures`, folder `embedder_fixtures/`): `NN_tile.png` (the artwork tile), `NN_marked.png` (the expected marked tile, PyTorch's output rounded to 8 bits) and `NN.json` (`bits`, `product_id`, `tolerance`). To check an implementation: decode `NN_tile.png`, run it with `bits`, round the output to 8 bits and compare with `NN_marked.png`. It passes when no value is more than `tolerance.max_abs_diff_levels` (1) away and at most `tolerance.max_share_of_values_differing` (1 percent) of the values differ at all. ONNX Runtime in Python differs in under 0.15 percent of the values, by one level; a single flipped message bit changes 34 percent of them, by up to 6 levels.
+
+**The whole-label fixture** (`embedder_fixtures.whole_label`, folder `embedder_fixtures/whole_label/`) checks the four steps above and the label around the artwork. `artwork.png` is the artwork, already 538 x 806 px. `label.png` is the finished label as `training/make_label.py` wrote it: white, 876 x 1144 px, the marked artwork with its top left at `artwork_origin_px` (169, 169) and the four corner markers. `label.json` is `make_label.py`'s own layout file (sizes in mm, the marker centres). `fixture.json` holds `bits`, `product_id`, `artwork_origin_px`, `embedder_runs` (6), how the markers are drawn, and the tolerance: inside the artwork as for a tile fixture, outside it equal to `label.png`. ONNX Runtime in Python, tile by tile, differs from `label.png` in under 0.1 percent of the artwork's values, by one level.
+
+**One read of a freshly marked tile does not always decode** (`embedding.clean_single_read`). Of the 256 held-out tiles marked by `embedder.onnx` and read once by `reader.onnx`, with no print and no camera in between, 247 decode (at most 4 wrong bits among the first 63, which the error correction repairs) and 9 do not. That is the model's rate, not a wiring mistake, and it is why `reading` averages the logits of a label's tiles and of 3 frames. Do not build a check that expects every marked tile to decode from one read; compare with the fixtures instead.
+
+`verification.embedder` holds the export's own check. It passes when the ONNX output is within `tolerance` of PyTorch's and `reader.onnx` reads the same number of wrong bits from every ONNX-marked tile as from its PyTorch-marked tile, on 20 held-out labels and the fixture tiles. `clean_single_read` there has the base rate in full: the count per number of wrong bits and the seeds that did not decode.
+
+**Size.** `embedder.onnx` is about 151 MiB, over GitHub's 100 MiB limit for a plain file. The repository's `.gitattributes` sends any file named `embedder.onnx` through Git LFS; a build that publishes it has to fetch LFS files (`actions/checkout` with `lfs: true`), or it publishes a small text pointer instead of the model. `models.embedder.bytes` and `sha256` tell the two apart.
+
+Not run in any browser. New against `reader.onnx`: the operators Clip, InstanceNormalization, Pad (in wrap mode), Resize and Tanh.
+
 ## Running the reader
 
 ```js
@@ -362,5 +414,6 @@ On the held-out samples: corner error in reader pixels, mean and worst 5 percent
 ## Not in the bundle yet
 
 - **Locator.** `models.locator` is `null`. When it exists it will take a frame and return four corners in the order and coordinates above, ready for the flatten step. Its export code is written but has never run.
+- **The embedder in a browser.** Bundle `20261129-0c5d0ac` has `embedder.onnx`, checked in ONNX Runtime in Python only; see "The embedder".
 - **Trained weights.** No long training run has been done.
 - **Valid messages in the fixtures.** See `embedded_bits` above.
