@@ -758,3 +758,16 @@ Nothing recorded.
 - The workflow has not run on GitHub; it runs on the next push, which Tony does.
 **Went wrong or had to redo:**
 Nothing recorded.
+**Feature:** spec (create-label, task 8.3, overnight run)
+**Output:**
+- `web/src/__tests__/hosting.test.ts` (new, runs in `npm test`, 94 tests): `vercel.json` (COOP `same-origin` and COEP `require-corp` on `/(.*)`, `trailingSlash: true`, `outputDirectory` `web/dist`, immutable `Cache-Control` on `/models/(.*)`); `ci-web.yml` exists, runs on `push` and `pull_request`, runs `npm test` and `npm run build`, contains neither `deploy-pages` nor `upload-pages-artifact`; `deploy-web.yml` is allowed to exist until task 31.
+- Two-host check: `base: './'` in `web/vite.config.ts` (config object and source text); one test per file for 43 non-test files under `web/src` and the 3 existing HTML entries, none with a quoted literal starting with `/models/`, `/premade/`, `/samples/`, `/assets/`, `/race/`, `/scan/`, `/create/` or `/measure/`.
+- Static check: `web/index.html`, `web/measure/index.html`, `web/race/index.html` (scan and create join automatically once they exist) have no `http(s)://` in `src`, `<link href>`, `import` or `@import`; the test follows each entry's `<script src>` through relative imports and checks the 35 modules it reaches for a `fetch` or `import` of a literal absolute URL. Test names list each checked file.
+- `npm test`: 45 files, 483 tests passed. `npm run build`: passed.
+**Caught, corrected, or changed my mind about:**
+- No violations in existing master code, so no known-exception list was added. Root-absolute `/favicon.svg` and `/src/main.ts` in `web/index.html` are outside the listed prefixes and are rewritten by Vite under `base: './'`; left as they are.
+- `main.ts` links to `https://vite.dev/` etc. through `<a href>` (Vite starter); these are navigations, not subresources, so they do not count under Requirement 24.7.
+- ONNX Runtime's wasm is self-hosted (`browser.ts` sets `wasmPaths` from a `?url` import), so COEP does not block it; checked by reading the code, not by the test.
+- `fetch(url)` with a variable (`browser.ts:36`, `readerBench.ts:73`) passes the static check; the check only catches literal absolute URLs, so a URL built elsewhere from an absolute string is not detected.
+**Went wrong or had to redo:**
+Nothing recorded.
