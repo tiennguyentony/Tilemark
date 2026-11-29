@@ -1,0 +1,76 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Tilemark · Landing, desktop</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&amp;family=IBM+Plex+Sans:wght@400;500&amp;display=swap">
+<style>
+body{margin:0}
+a{color:#eceef0}a:hover{color:#ffffff}
+</style>
+</helmet>
+<div style="min-height: 800px; box-sizing: border-box; background: #101214; color: #eceef0; font-family: 'IBM Plex Sans', system-ui, sans-serif">
+  <div style="max-width: 1200px; margin: 0 auto; box-sizing: border-box; padding: 0 40px 64px">
+
+    <header style="height: 64px; display: flex; align-items: center; gap: 8px">
+      <svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="#eceef0" stroke-width="1" aria-hidden="true"><path d="M0 5.5H3M5.5 0V3M10.5 0V3M13 5.5H16M0 10.5H3M5.5 13V16M10.5 13V16M13 10.5H16"/></svg>
+      <span style="font-size: 16px; line-height: 24px; font-weight: 500">Tilemark</span>
+    </header>
+
+    <div style="margin-top: 64px; display: flex; flex-wrap: wrap; gap: 64px; align-items: center">
+
+      <section style="flex: 1 1 420px; max-width: 520px; min-width: 0">
+        <h1 style="margin: 0; font-size: 32px; line-height: 40px; font-weight: 500">No barcode on the box.<br>It reads anyway</h1>
+        <p style="margin: 16px 0 0; max-width: 440px; font-size: 16px; line-height: 24px; color: #a5aab1">Tilemark hides a product ID in the label artwork and repeats it across the whole package. A phone camera reads it from any side, even from part of the box.</p>
+        <div style="margin-top: 32px; display: flex; flex-wrap: wrap; gap: 8px">
+          <a href="A-Scan-Looking.dc.html" style="height: 48px; min-width: 160px; box-sizing: border-box; padding: 0 24px; border-radius: 10px; background: #eceef0; color: #101214; font-size: 16px; line-height: 24px; font-weight: 500; text-decoration: none; display: flex; align-items: center; justify-content: center">Scan</a>
+          <a href="A-Make-Desktop-Form.dc.html" style="height: 48px; min-width: 160px; box-sizing: border-box; padding: 0 24px; border-radius: 10px; background: #1e2125; border: 1px solid rgba(236, 238, 240, 0.08); color: #eceef0; font-size: 16px; line-height: 24px; font-weight: 500; text-decoration: none; display: flex; align-items: center; justify-content: center">Make a label</a>
+        </div>
+        <sc-if value="{{ showNoPrinter }}" hint-placeholder-val="{{ true }}">
+          <p style="margin: 24px 0 0; max-width: 440px; font-size: 14px; line-height: 20px; color: #a5aab1">No printer? Make a label here, then open Tilemark on your phone and scan this screen</p>
+        </sc-if>
+      </section>
+
+      <figure style="margin: 0; flex: 0 0 auto; display: flex; flex-direction: column; gap: 8px">
+        <div role="img" aria-label="A marked label: ordinary label artwork with a product ID hidden in it" style="position: relative; width: 310px; height: 395px">
+          <div style="position: absolute; left: 0; top: 16px; width: 12px; height: 1px; background: #a5aab1"></div>
+          <div style="position: absolute; left: 16px; top: 0; width: 1px; height: 12px; background: #a5aab1"></div>
+          <div style="position: absolute; left: 298px; top: 16px; width: 12px; height: 1px; background: #a5aab1"></div>
+          <div style="position: absolute; left: 293px; top: 0; width: 1px; height: 12px; background: #a5aab1"></div>
+          <div style="position: absolute; left: 0; top: 378px; width: 12px; height: 1px; background: #a5aab1"></div>
+          <div style="position: absolute; left: 16px; top: 383px; width: 1px; height: 12px; background: #a5aab1"></div>
+          <div style="position: absolute; left: 298px; top: 378px; width: 12px; height: 1px; background: #a5aab1"></div>
+          <div style="position: absolute; left: 293px; top: 383px; width: 1px; height: 12px; background: #a5aab1"></div>
+          <div style="position: absolute; left: 16px; top: 16px; width: 278px; height: 363px; overflow: hidden">
+            <div style="width: 174px; height: 227px; transform: scale(1.598); transform-origin: 0 0; position: relative; overflow: hidden; background: #f4f2ec">
+              <div style="height: 64px; box-sizing: border-box; padding: 10px 12px; background: #23483f; display: flex; align-items: flex-end">
+                <span style="font-size: 12px; line-height: 16px; font-weight: 500; color: #f4f2ec">&lt;Product name&gt;</span>
+              </div>
+              <div style="position: absolute; left: 18px; top: 84px; width: 74px; height: 74px; border-radius: 50%; background: #b9493a"></div>
+              <div style="position: absolute; left: 68px; top: 110px; width: 42px; height: 42px; border-radius: 50%; background: #e0b04a"></div>
+              <div style="position: absolute; left: 12px; bottom: 38px; width: 118px; height: 5px; background: #cfc9bc"></div>
+              <div style="position: absolute; left: 12px; bottom: 26px; width: 92px; height: 5px; background: #cfc9bc"></div>
+              <div style="position: absolute; left: 12px; bottom: 14px; width: 106px; height: 5px; background: #cfc9bc"></div>
+            </div>
+          </div>
+        </div>
+        <figcaption style="padding-left: 16px; font-family: 'IBM Plex Mono', ui-monospace, monospace; font-size: 12px; line-height: 16px; color: #7f858d">ID 1001 · hidden in every 50 mm tile</figcaption>
+      </figure>
+    </div>
+  </div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"showNoPrinter":{"editor":"boolean","default":true},"$preview":{"width":1280,"height":800}}'>
+class Component extends DCLogic {
+  renderVals() {
+    return { showNoPrinter: this.props.showNoPrinter ?? true };
+  }
+}
+</script>
+</body>
+</html>

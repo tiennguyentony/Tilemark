@@ -1,0 +1,327 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Tilemark · Handoff</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&amp;family=IBM+Plex+Sans:wght@400;500&amp;display=swap">
+<style>
+body{margin:0}
+a{color:#eceef0}a:hover{color:#ffffff}
+</style>
+</helmet>
+<div style="width: 1440px; height: 3000px; box-sizing: border-box; padding: 64px; background: #101214; color: #eceef0; font-family: 'IBM Plex Sans', system-ui, sans-serif; display: flex; flex-direction: column; gap: 64px">
+
+  <header style="display: flex; flex-direction: column; gap: 8px">
+    <div style="display: flex; align-items: center; gap: 8px">
+      <svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="#eceef0" stroke-width="1" aria-hidden="true"><path d="M0 5.5H3M5.5 0V3M10.5 0V3M13 5.5H16M0 10.5H3M5.5 13V16M10.5 13V16M13 10.5H16"/></svg>
+      <span style="font-size: 16px; line-height: 24px; font-weight: 500">Tilemark</span>
+    </div>
+    <h1 style="margin: 16px 0 0; font-size: 32px; line-height: 40px; font-weight: 500">Handoff: tokens and components</h1>
+    <p style="margin: 0; max-width: 760px; font-size: 16px; line-height: 24px; color: #a5aab1">Put the variables in web/src/ui/tokens.css and link it from every page. Dark only. One type scale, one spacing scale. Weights 400 and 500 only. Accent means one thing: the hidden mark was seen, or Tilemark's result in the race.</p>
+  </header>
+
+  <section style="display: grid; grid-template-columns: 640px minmax(0, 1fr); gap: 64px; align-items: start">
+    <div style="display: flex; flex-direction: column; gap: 12px">
+      <h2 style="margin: 0; font-size: 20px; line-height: 28px; font-weight: 500">tokens.css</h2>
+      <pre style="margin: 0; box-sizing: border-box; padding: 24px; border-radius: 10px; background: #0b0c0e; border: 1px solid rgba(236, 238, 240, 0.08); font-family: 'IBM Plex Mono', ui-monospace, monospace; font-size: 14px; line-height: 20px; color: #a5aab1; white-space: pre; overflow: hidden">:root {
+  color-scheme: dark;
+
+  /* Colour */
+  --tm-bg-deep: #0b0c0e;        /* empty viewfinder, code */
+  --tm-bg: #101214;             /* page, camera chip, scan panel */
+  --tm-surface: #16181b;        /* result sheet, disabled button */
+  --tm-raised: #1e2125;         /* secondary button, input, upload */
+  --tm-raised-pressed: #262a2f;
+  --tm-hairline: rgba(236, 238, 240, 0.08);
+  --tm-hairline-strong: rgba(236, 238, 240, 0.16);
+  --tm-text: #eceef0;           /* also primary button fill */
+  --tm-text-pressed: #d2d5d9;   /* primary button pressed */
+  --tm-text-2: #a5aab1;         /* secondary text, crop marks */
+  --tm-text-3: #7f858d;         /* meta, debug, idle, dash */
+  --tm-accent: #5cc8d6;         /* mark seen. Nothing else */
+  --tm-on-accent: #0b0c0e;
+  --tm-error: #e5484d;
+  --tm-paper: #f4f2ec;          /* label preview ground */
+  --tm-bar-1: #2a2e33;          /* QR verdict segments */
+  --tm-bar-2: #3a3f45;
+  --tm-bar-3: #4b5158;
+
+  /* Type: IBM Plex, OFL 1.1, self-hosted WOFF2 */
+  --tm-font-sans: "IBM Plex Sans", system-ui, sans-serif;
+  --tm-font-mono: "IBM Plex Mono", ui-monospace, monospace;
+  --tm-text-meta: 12px / 16px;     /* debug, captions, ID tag */
+  --tm-text-small: 14px / 20px;    /* labels, table header */
+  --tm-text-body: 16px / 24px;     /* body, buttons, table */
+  --tm-text-hint: 20px / 28px;     /* scan hint */
+  --tm-text-title: 28px / 32px;    /* page title, verdict */
+  --tm-text-display: 32px / 40px;  /* product name, timers */
+  --tm-weight: 400;
+  --tm-weight-strong: 500;
+
+  /* Space */
+  --tm-space-1: 4px;   --tm-space-2: 8px;
+  --tm-space-3: 12px;  --tm-space-4: 16px;
+  --tm-space-5: 24px;  --tm-space-6: 32px;
+  --tm-space-7: 40px;  --tm-space-8: 48px;
+  --tm-space-9: 64px;
+  --tm-page-edge: 16px;          /* phone */
+  --tm-page-edge-wide: 40px;     /* desktop */
+  --tm-page-max: 1200px;
+
+  /* Size and radius */
+  --tm-touch: 44px;              /* minimum target */
+  --tm-control: 48px;            /* buttons, inputs */
+  --tm-radius-sm: 6px;           /* artwork tile */
+  --tm-radius: 10px;             /* buttons, inputs, chip */
+  --tm-radius-lg: 16px;          /* result sheet top */
+  --tm-radius-full: 999px;       /* dots, progress */
+
+  /* Motion, inside prefers-reduced-motion: no-preference */
+  --tm-ease: cubic-bezier(0.22, 1, 0.36, 1);
+  --tm-dur-fast: 140ms;          /* press, colour */
+  --tm-dur-read: 300ms;          /* the read */
+}</pre>
+    </div>
+
+    <div style="display: flex; flex-direction: column; gap: 48px">
+      <div style="display: flex; flex-direction: column; gap: 12px">
+        <h2 style="margin: 0; font-size: 20px; line-height: 28px; font-weight: 500">Colour</h2>
+        <div style="display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 16px; font-family: 'IBM Plex Mono', ui-monospace, monospace; font-size: 12px; line-height: 16px; color: #a5aab1">
+          <div style="display: flex; flex-direction: column; gap: 8px"><div style="height: 56px; border-radius: 6px; background: #0b0c0e; border: 1px solid rgba(236, 238, 240, 0.16)"></div><span>--tm-bg-deep<br>#0b0c0e</span></div>
+          <div style="display: flex; flex-direction: column; gap: 8px"><div style="height: 56px; border-radius: 6px; background: #101214; border: 1px solid rgba(236, 238, 240, 0.16)"></div><span>--tm-bg<br>#101214</span></div>
+          <div style="display: flex; flex-direction: column; gap: 8px"><div style="height: 56px; border-radius: 6px; background: #16181b; border: 1px solid rgba(236, 238, 240, 0.16)"></div><span>--tm-surface<br>#16181b</span></div>
+          <div style="display: flex; flex-direction: column; gap: 8px"><div style="height: 56px; border-radius: 6px; background: #1e2125; border: 1px solid rgba(236, 238, 240, 0.16)"></div><span>--tm-raised<br>#1e2125</span></div>
+          <div style="display: flex; flex-direction: column; gap: 8px"><div style="height: 56px; border-radius: 6px; background: #eceef0"></div><span>--tm-text<br>#eceef0 · 16.1:1</span></div>
+          <div style="display: flex; flex-direction: column; gap: 8px"><div style="height: 56px; border-radius: 6px; background: #a5aab1"></div><span>--tm-text-2<br>#a5aab1 · 8.0:1</span></div>
+          <div style="display: flex; flex-direction: column; gap: 8px"><div style="height: 56px; border-radius: 6px; background: #7f858d"></div><span>--tm-text-3<br>#7f858d · 5.0:1</span></div>
+          <div style="display: flex; flex-direction: column; gap: 8px"><div style="height: 56px; border-radius: 6px; background: #f4f2ec"></div><span>--tm-paper<br>#f4f2ec</span></div>
+          <div style="display: flex; flex-direction: column; gap: 8px"><div style="height: 56px; border-radius: 6px; background: #5cc8d6"></div><span style="color: #5cc8d6">--tm-accent<br>#5cc8d6 · 9.6:1</span></div>
+          <div style="display: flex; flex-direction: column; gap: 8px"><div style="height: 56px; border-radius: 6px; background: #e5484d"></div><span>--tm-error<br>#e5484d · 4.8:1</span></div>
+          <div style="display: flex; flex-direction: column; gap: 8px"><div style="height: 56px; border-radius: 6px; background: #101214; border: 1px solid rgba(236, 238, 240, 0.08); display: flex; align-items: center; padding: 0 12px; box-sizing: border-box"><div style="flex: 1; height: 1px; background: rgba(236, 238, 240, 0.16)"></div></div><span>--tm-hairline<br>8 % / 16 %</span></div>
+          <div style="display: flex; flex-direction: column; gap: 8px"><div style="height: 56px; border-radius: 6px; overflow: hidden; display: flex"><div style="flex: 1; background: #2a2e33"></div><div style="flex: 1; background: #3a3f45"></div><div style="flex: 1; background: #4b5158"></div></div><span>--tm-bar-1 to 3<br>QR verdict</span></div>
+        </div>
+        <p style="margin: 0; font-size: 14px; line-height: 20px; color: #7f858d">Contrast ratios against --tm-bg. Accent text sits on --tm-bg; text on an accent fill uses --tm-on-accent (10.0:1).</p>
+      </div>
+
+      <div style="display: flex; flex-direction: column; gap: 12px">
+        <h2 style="margin: 0; font-size: 20px; line-height: 28px; font-weight: 500">Type scale</h2>
+        <div style="display: flex; flex-direction: column">
+          <div style="display: grid; grid-template-columns: 200px minmax(0, 1fr); align-items: baseline; padding: 12px 0; border-top: 1px solid rgba(236, 238, 240, 0.08)"><span style="font-family: 'IBM Plex Mono', ui-monospace, monospace; font-size: 12px; line-height: 16px; color: #7f858d">display · 32/40 · 500</span><span style="font-size: 32px; line-height: 40px; font-weight: 500">&lt;Product name&gt; <span style="font-family: 'IBM Plex Mono', ui-monospace, monospace">12.34</span></span></div>
+          <div style="display: grid; grid-template-columns: 200px minmax(0, 1fr); align-items: baseline; padding: 12px 0; border-top: 1px solid rgba(236, 238, 240, 0.08)"><span style="font-family: 'IBM Plex Mono', ui-monospace, monospace; font-size: 12px; line-height: 16px; color: #7f858d">title · 28/32 · 500</span><span style="font-size: 28px; line-height: 32px; font-weight: 500">Label ready</span></div>
+          <div style="display: grid; grid-template-columns: 200px minmax(0, 1fr); align-items: baseline; padding: 12px 0; border-top: 1px solid rgba(236, 238, 240, 0.08)"><span style="font-family: 'IBM Plex Mono', ui-monospace, monospace; font-size: 12px; line-height: 16px; color: #7f858d">hint · 20/28 · 500</span><span style="font-size: 20px; line-height: 28px; font-weight: 500">Point the camera at any side of the package</span></div>
+          <div style="display: grid; grid-template-columns: 200px minmax(0, 1fr); align-items: baseline; padding: 12px 0; border-top: 1px solid rgba(236, 238, 240, 0.08)"><span style="font-family: 'IBM Plex Mono', ui-monospace, monospace; font-size: 12px; line-height: 16px; color: #7f858d">body · 16/24 · 400, 500</span><span style="font-size: 16px; line-height: 24px">Tilemark hides a product ID in the label artwork</span></div>
+          <div style="display: grid; grid-template-columns: 200px minmax(0, 1fr); align-items: baseline; padding: 12px 0; border-top: 1px solid rgba(236, 238, 240, 0.08)"><span style="font-family: 'IBM Plex Mono', ui-monospace, monospace; font-size: 12px; line-height: 16px; color: #7f858d">small · 14/20 · 400</span><span style="font-size: 14px; line-height: 20px; color: #a5aab1">Product name</span></div>
+          <div style="display: grid; grid-template-columns: 200px minmax(0, 1fr); align-items: baseline; padding: 12px 0; border-top: 1px solid rgba(236, 238, 240, 0.08); border-bottom: 1px solid rgba(236, 238, 240, 0.08)"><span style="font-family: 'IBM Plex Mono', ui-monospace, monospace; font-size: 12px; line-height: 16px; color: #7f858d">meta · 12/16 · mono</span><span style="font-family: 'IBM Plex Mono', ui-monospace, monospace; font-size: 12px; line-height: 16px; color: #7f858d">reader webgpu · ID 1001</span></div>
+        </div>
+        <p style="margin: 0; font-size: 14px; line-height: 20px; color: #7f858d">Every figure, ID, time and debug line is mono with tabular numbers. IDs are always written "ID 1001". No trailing period on one-line messages.</p>
+      </div>
+
+      <div style="display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 48px">
+        <div style="display: flex; flex-direction: column; gap: 12px">
+          <h2 style="margin: 0; font-size: 20px; line-height: 28px; font-weight: 500">Spacing</h2>
+          <div style="display: flex; flex-direction: column; gap: 8px; font-family: 'IBM Plex Mono', ui-monospace, monospace; font-size: 12px; line-height: 16px; color: #a5aab1">
+            <div style="display: flex; align-items: center; gap: 12px"><span style="width: 88px">space-1 · 4</span><div style="width: 4px; height: 12px; background: #a5aab1"></div></div>
+            <div style="display: flex; align-items: center; gap: 12px"><span style="width: 88px">space-2 · 8</span><div style="width: 8px; height: 12px; background: #a5aab1"></div></div>
+            <div style="display: flex; align-items: center; gap: 12px"><span style="width: 88px">space-3 · 12</span><div style="width: 12px; height: 12px; background: #a5aab1"></div></div>
+            <div style="display: flex; align-items: center; gap: 12px"><span style="width: 88px">space-4 · 16</span><div style="width: 16px; height: 12px; background: #a5aab1"></div></div>
+            <div style="display: flex; align-items: center; gap: 12px"><span style="width: 88px">space-5 · 24</span><div style="width: 24px; height: 12px; background: #a5aab1"></div></div>
+            <div style="display: flex; align-items: center; gap: 12px"><span style="width: 88px">space-6 · 32</span><div style="width: 32px; height: 12px; background: #a5aab1"></div></div>
+            <div style="display: flex; align-items: center; gap: 12px"><span style="width: 88px">space-7 · 40</span><div style="width: 40px; height: 12px; background: #a5aab1"></div></div>
+            <div style="display: flex; align-items: center; gap: 12px"><span style="width: 88px">space-8 · 48</span><div style="width: 48px; height: 12px; background: #a5aab1"></div></div>
+            <div style="display: flex; align-items: center; gap: 12px"><span style="width: 88px">space-9 · 64</span><div style="width: 64px; height: 12px; background: #a5aab1"></div></div>
+          </div>
+        </div>
+        <div style="display: flex; flex-direction: column; gap: 12px">
+          <h2 style="margin: 0; font-size: 20px; line-height: 28px; font-weight: 500">Radius</h2>
+          <div style="display: flex; gap: 16px; font-family: 'IBM Plex Mono', ui-monospace, monospace; font-size: 12px; line-height: 16px; color: #a5aab1">
+            <div style="display: flex; flex-direction: column; gap: 8px"><div style="width: 64px; height: 64px; border-radius: 6px; background: #1e2125; border: 1px solid rgba(236, 238, 240, 0.16)"></div><span>sm · 6</span></div>
+            <div style="display: flex; flex-direction: column; gap: 8px"><div style="width: 64px; height: 64px; border-radius: 10px; background: #1e2125; border: 1px solid rgba(236, 238, 240, 0.16)"></div><span>base · 10</span></div>
+            <div style="display: flex; flex-direction: column; gap: 8px"><div style="width: 64px; height: 64px; border-radius: 16px 16px 0 0; background: #1e2125; border: 1px solid rgba(236, 238, 240, 0.16)"></div><span>lg · 16</span></div>
+            <div style="display: flex; flex-direction: column; gap: 8px"><div style="width: 64px; height: 64px; border-radius: 999px; background: #1e2125; border: 1px solid rgba(236, 238, 240, 0.16)"></div><span>full</span></div>
+          </div>
+          <h2 style="margin: 24px 0 0; font-size: 20px; line-height: 28px; font-weight: 500">Motion</h2>
+          <p style="margin: 0; font-size: 14px; line-height: 20px; color: #a5aab1">Press and colour: 140 ms. The read: 300 ms. One curve. Nothing loops, nothing lifts, no shadows. All motion sits inside prefers-reduced-motion: no-preference.</p>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <section style="display: flex; flex-direction: column; gap: 32px">
+    <h2 style="margin: 0; padding-top: 32px; border-top: 1px solid rgba(236, 238, 240, 0.08); font-size: 28px; line-height: 32px; font-weight: 500">Components</h2>
+
+    <div style="display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 48px 64px; align-items: start">
+
+      <div style="display: flex; flex-direction: column; gap: 16px">
+        <h3 style="margin: 0; font-size: 16px; line-height: 24px; font-weight: 500">Button, primary</h3>
+        <p style="margin: 0; font-size: 14px; line-height: 20px; color: #a5aab1">One per screen, at the bottom. 48 tall, radius 10, full width on phone.</p>
+        <div style="display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px 12px; font-family: 'IBM Plex Mono', ui-monospace, monospace; font-size: 12px; line-height: 16px; color: #7f858d">
+          <div style="display: flex; flex-direction: column; gap: 8px"><span style="height: 48px; border-radius: 10px; background: #eceef0; color: #101214; font-family: 'IBM Plex Sans', system-ui, sans-serif; font-size: 16px; line-height: 24px; font-weight: 500; display: flex; align-items: center; justify-content: center">Scan</span><span>default</span></div>
+          <div style="display: flex; flex-direction: column; gap: 8px"><span style="height: 48px; border-radius: 10px; background: #d2d5d9; color: #101214; font-family: 'IBM Plex Sans', system-ui, sans-serif; font-size: 16px; line-height: 24px; font-weight: 500; display: flex; align-items: center; justify-content: center; transform: scale(0.98)">Scan</span><span>pressed · scale 0.98</span></div>
+          <div style="display: flex; flex-direction: column; gap: 8px"><span style="height: 48px; border-radius: 10px; background: #eceef0; color: #101214; font-family: 'IBM Plex Sans', system-ui, sans-serif; font-size: 16px; line-height: 24px; font-weight: 500; display: flex; align-items: center; justify-content: center; outline: 2px solid #5cc8d6; outline-offset: 2px">Scan</span><span>focus-visible</span></div>
+          <div style="display: flex; flex-direction: column; gap: 8px"><span style="height: 48px; border-radius: 10px; background: #16181b; color: #7f858d; font-family: 'IBM Plex Sans', system-ui, sans-serif; font-size: 16px; line-height: 24px; font-weight: 500; display: flex; align-items: center; justify-content: center">Scan</span><span>disabled</span></div>
+        </div>
+      </div>
+
+      <div style="display: flex; flex-direction: column; gap: 16px">
+        <h3 style="margin: 0; font-size: 16px; line-height: 24px; font-weight: 500">Button, secondary and text</h3>
+        <p style="margin: 0; font-size: 14px; line-height: 20px; color: #a5aab1">Secondary: --tm-raised with a hairline. Text: no box, used for Reset.</p>
+        <div style="display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px 12px; font-family: 'IBM Plex Mono', ui-monospace, monospace; font-size: 12px; line-height: 16px; color: #7f858d">
+          <div style="display: flex; flex-direction: column; gap: 8px"><span style="height: 48px; box-sizing: border-box; border-radius: 10px; background: #1e2125; border: 1px solid rgba(236, 238, 240, 0.08); color: #eceef0; font-family: 'IBM Plex Sans', system-ui, sans-serif; font-size: 16px; line-height: 24px; font-weight: 500; display: flex; align-items: center; justify-content: center">Make a label</span><span>secondary</span></div>
+          <div style="display: flex; flex-direction: column; gap: 8px"><span style="height: 48px; box-sizing: border-box; border-radius: 10px; background: #262a2f; border: 1px solid rgba(236, 238, 240, 0.08); color: #eceef0; font-family: 'IBM Plex Sans', system-ui, sans-serif; font-size: 16px; line-height: 24px; font-weight: 500; display: flex; align-items: center; justify-content: center; transform: scale(0.98)">Make a label</span><span>secondary pressed</span></div>
+          <div style="display: flex; flex-direction: column; gap: 8px"><span style="height: 48px; color: #eceef0; font-size: 16px; line-height: 24px; font-weight: 500; font-family: 'IBM Plex Sans', system-ui, sans-serif; display: flex; align-items: center">Reset</span><span>text</span></div>
+          <div style="display: flex; flex-direction: column; gap: 8px"><span style="height: 48px; color: #7f858d; font-size: 16px; line-height: 24px; font-weight: 500; font-family: 'IBM Plex Sans', system-ui, sans-serif; display: flex; align-items: center">Reset</span><span>text disabled</span></div>
+        </div>
+      </div>
+
+      <div style="display: flex; flex-direction: column; gap: 16px">
+        <h3 style="margin: 0; font-size: 16px; line-height: 24px; font-weight: 500">Text field</h3>
+        <p style="margin: 0; font-size: 14px; line-height: 20px; color: #a5aab1">Label above, 14/20 secondary. Field 48 tall, --tm-raised.</p>
+        <div style="display: flex; flex-direction: column; gap: 16px; font-family: 'IBM Plex Mono', ui-monospace, monospace; font-size: 12px; line-height: 16px; color: #7f858d">
+          <div style="display: flex; flex-direction: column; gap: 8px"><span style="height: 48px; box-sizing: border-box; padding: 0 16px; border-radius: 10px; background: #1e2125; border: 1px solid rgba(236, 238, 240, 0.08); color: #7f858d; font-family: 'IBM Plex Sans', system-ui, sans-serif; font-size: 16px; line-height: 24px; display: flex; align-items: center">Name on the package</span><span>empty</span></div>
+          <div style="display: flex; flex-direction: column; gap: 8px"><span style="height: 48px; box-sizing: border-box; padding: 0 16px; border-radius: 10px; background: #1e2125; border: 1px solid rgba(236, 238, 240, 0.08); color: #eceef0; font-family: 'IBM Plex Sans', system-ui, sans-serif; font-size: 16px; line-height: 24px; display: flex; align-items: center; outline: 2px solid #5cc8d6; outline-offset: 2px">&lt;Product name&gt;</span><span>focus-visible</span></div>
+          <div style="display: flex; flex-direction: column; gap: 8px"><span style="height: 48px; box-sizing: border-box; padding: 0 16px; border-radius: 10px; background: #1e2125; border: 1px solid #e5484d; color: #eceef0; font-family: 'IBM Plex Sans', system-ui, sans-serif; font-size: 16px; line-height: 24px; display: flex; align-items: center"></span><span style="font-family: 'IBM Plex Sans', system-ui, sans-serif; font-size: 14px; line-height: 20px; color: #e5484d">Add a product name</span><span>error</span></div>
+        </div>
+      </div>
+
+      <div style="display: flex; flex-direction: column; gap: 16px">
+        <h3 style="margin: 0; font-size: 16px; line-height: 24px; font-weight: 500">Artwork tile</h3>
+        <p style="margin: 0; font-size: 14px; line-height: 20px; color: #a5aab1">4 per row, 174 : 227. Selected: 2 px --tm-text outline, 2 px offset. Never accent.</p>
+        <div style="display: flex; gap: 16px; font-family: 'IBM Plex Mono', ui-monospace, monospace; font-size: 12px; line-height: 16px; color: #7f858d">
+          <div style="display: flex; flex-direction: column; gap: 8px"><div style="width: 83px; height: 108px; border-radius: 6px; overflow: hidden; background: #efe9dc; position: relative"><div style="height: 63px; background: #2c3e66"></div></div><span>default</span></div>
+          <div style="display: flex; flex-direction: column; gap: 8px"><div style="width: 83px; height: 108px; border-radius: 6px; overflow: hidden; background: #f4f2ec; outline: 2px solid #eceef0; outline-offset: 2px"><div style="height: 31px; background: #23483f"></div></div><span>selected</span></div>
+          <div style="display: flex; flex-direction: column; gap: 8px"><div style="width: 83px; height: 108px; box-sizing: border-box; border-radius: 6px; background: #1e2125; border: 1px solid rgba(236, 238, 240, 0.16); display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px; font-family: 'IBM Plex Sans', system-ui, sans-serif; font-size: 14px; line-height: 20px; color: #eceef0"><svg width="20" height="20" viewBox="0 0 20 20" fill="none" stroke="#eceef0" stroke-width="1.5" aria-hidden="true"><path d="M10 4V16M4 10H16"/></svg>Upload</div><span>upload</span></div>
+        </div>
+      </div>
+
+      <div style="display: flex; flex-direction: column; gap: 16px">
+        <h3 style="margin: 0; font-size: 16px; line-height: 24px; font-weight: 500">Wordmark and crop marks</h3>
+        <p style="margin: 0; font-size: 14px; line-height: 20px; color: #a5aab1">Glyph 16 px, 1 px stroke, current colour. Crop marks: 1 px, 12 long, start 4 px outside each corner. Only on the wordmark and around label previews.</p>
+        <div style="display: flex; gap: 32px; align-items: flex-end; font-family: 'IBM Plex Mono', ui-monospace, monospace; font-size: 12px; line-height: 16px; color: #7f858d">
+          <div style="display: flex; flex-direction: column; gap: 8px">
+            <div style="height: 44px; display: flex; align-items: center; gap: 8px"><svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="#eceef0" stroke-width="1" aria-hidden="true"><path d="M0 5.5H3M5.5 0V3M10.5 0V3M13 5.5H16M0 10.5H3M5.5 13V16M10.5 13V16M13 10.5H16"/></svg><span style="font-family: 'IBM Plex Sans', system-ui, sans-serif; font-size: 16px; line-height: 24px; font-weight: 500; color: #eceef0">Tilemark</span></div>
+            <span>wordmark</span>
+          </div>
+          <div style="display: flex; flex-direction: column; gap: 8px">
+            <div style="height: 44px; box-sizing: border-box; padding: 0 12px; border-radius: 10px; background: #0b0c0e; border: 1px solid rgba(236, 238, 240, 0.08); display: flex; align-items: center; gap: 8px"><svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="#eceef0" stroke-width="1" aria-hidden="true"><path d="M0 5.5H3M5.5 0V3M10.5 0V3M13 5.5H16M0 10.5H3M5.5 13V16M10.5 13V16M13 10.5H16"/></svg><span style="font-family: 'IBM Plex Sans', system-ui, sans-serif; font-size: 16px; line-height: 24px; font-weight: 500; color: #eceef0">Tilemark</span></div>
+            <span>camera chip · on video</span>
+          </div>
+          <div style="display: flex; flex-direction: column; gap: 8px">
+            <div style="position: relative; width: 88px; height: 104px">
+              <div style="position: absolute; left: 0; top: 16px; width: 12px; height: 1px; background: #a5aab1"></div>
+              <div style="position: absolute; left: 16px; top: 0; width: 1px; height: 12px; background: #a5aab1"></div>
+              <div style="position: absolute; left: 76px; top: 16px; width: 12px; height: 1px; background: #a5aab1"></div>
+              <div style="position: absolute; left: 71px; top: 0; width: 1px; height: 12px; background: #a5aab1"></div>
+              <div style="position: absolute; left: 0; top: 87px; width: 12px; height: 1px; background: #a5aab1"></div>
+              <div style="position: absolute; left: 16px; top: 92px; width: 1px; height: 12px; background: #a5aab1"></div>
+              <div style="position: absolute; left: 76px; top: 87px; width: 12px; height: 1px; background: #a5aab1"></div>
+              <div style="position: absolute; left: 71px; top: 92px; width: 1px; height: 12px; background: #a5aab1"></div>
+              <div style="position: absolute; left: 16px; top: 16px; width: 56px; height: 72px; background: #f4f2ec"></div>
+            </div>
+            <span>label preview</span>
+          </div>
+        </div>
+      </div>
+
+      <div style="display: flex; flex-direction: column; gap: 16px">
+        <h3 style="margin: 0; font-size: 16px; line-height: 24px; font-weight: 500">Progress bar</h3>
+        <p style="margin: 0; font-size: 14px; line-height: 20px; color: #a5aab1">4 tall, full radius, --tm-raised track, --tm-text-2 fill. Real progress only: if the server or model load gives none, show the status line without a bar.</p>
+        <div style="display: flex; flex-direction: column; gap: 8px; font-family: 'IBM Plex Mono', ui-monospace, monospace; font-size: 12px; line-height: 16px; color: #7f858d">
+          <div style="height: 4px; border-radius: 999px; background: #1e2125; overflow: hidden"><div style="width: 55%; height: 4px; background: #a5aab1"></div></div>
+          <span>role="progressbar" with aria-valuenow</span>
+        </div>
+      </div>
+
+      <div style="display: flex; flex-direction: column; gap: 16px">
+        <h3 style="margin: 0; font-size: 16px; line-height: 24px; font-weight: 500">Scan panel</h3>
+        <p style="margin: 0; font-size: 14px; line-height: 20px; color: #a5aab1">Solid --tm-bg at the bottom of the camera. Status line (6 px dot + mono 14/20), then one hint at 20/28. No product until confirmed.</p>
+        <div style="display: flex; flex-direction: column; gap: 12px; box-sizing: border-box; padding: 16px; border-radius: 10px; background: #0b0c0e; font-family: 'IBM Plex Mono', ui-monospace, monospace; font-size: 14px; line-height: 20px">
+          <div style="display: grid; grid-template-columns: 160px minmax(0, 1fr); gap: 12px; align-items: center"><span style="display: flex; align-items: center; gap: 8px; color: #7f858d"><span style="width: 6px; height: 6px; border-radius: 50%; border: 1px solid #7f858d; box-sizing: border-box"></span>Camera off</span><span style="font-family: 'IBM Plex Sans', system-ui, sans-serif; color: #eceef0">+ Turn on camera</span></div>
+          <div style="display: grid; grid-template-columns: 160px minmax(0, 1fr); gap: 12px; align-items: center"><span style="display: flex; align-items: center; gap: 8px; color: #a5aab1"><span style="width: 6px; height: 6px; border-radius: 50%; border: 1px solid #a5aab1; box-sizing: border-box"></span>Loading the reader</span><span style="font-family: 'IBM Plex Sans', system-ui, sans-serif; color: #eceef0">+ progress bar</span></div>
+          <div style="display: grid; grid-template-columns: 160px minmax(0, 1fr); gap: 12px; align-items: center"><span style="display: flex; align-items: center; gap: 8px; color: #a5aab1"><span style="width: 6px; height: 6px; border-radius: 50%; background: #a5aab1"></span>Looking</span><span style="font-family: 'IBM Plex Sans', system-ui, sans-serif; color: #eceef0">Point the camera at any side</span></div>
+          <div style="display: grid; grid-template-columns: 160px minmax(0, 1fr); gap: 12px; align-items: center"><span style="display: flex; align-items: center; gap: 8px; color: #a5aab1"><span style="width: 6px; height: 6px; border-radius: 50%; background: #a5aab1; opacity: 0.5"></span>Not sure yet</span><span style="font-family: 'IBM Plex Sans', system-ui, sans-serif; color: #eceef0">Hold still, or move a little closer</span></div>
+          <div style="display: grid; grid-template-columns: 160px minmax(0, 1fr); gap: 12px; align-items: center"><span style="display: flex; align-items: center; gap: 8px; color: #e5484d"><span style="width: 6px; height: 6px; border-radius: 50%; background: #e5484d"></span>Camera blocked</span><span style="font-family: 'IBM Plex Sans', system-ui, sans-serif; color: #eceef0">+ steps, error name, Reload</span></div>
+          <div style="display: grid; grid-template-columns: 160px minmax(0, 1fr); gap: 12px; align-items: center"><span style="color: #5cc8d6">Confirmed · ID 1001</span><span style="font-family: 'IBM Plex Sans', system-ui, sans-serif; color: #eceef0">result sheet replaces the panel</span></div>
+        </div>
+      </div>
+
+      <div style="display: flex; flex-direction: column; gap: 16px">
+        <h3 style="margin: 0; font-size: 16px; line-height: 24px; font-weight: 500">Result sheet</h3>
+        <p style="margin: 0; font-size: 14px; line-height: 20px; color: #a5aab1">--tm-surface, 16 top radius, hairline top. Product name at display size so it reads in a recording.</p>
+        <div style="box-sizing: border-box; padding: 24px 16px; background: #16181b; border-top: 1px solid rgba(236, 238, 240, 0.08); border-radius: 16px 16px 0 0; display: flex; flex-direction: column">
+          <div style="font-family: 'IBM Plex Mono', ui-monospace, monospace; font-size: 14px; line-height: 20px; color: #5cc8d6">Confirmed · ID 1001</div>
+          <div style="margin-top: 8px; font-size: 32px; line-height: 40px; font-weight: 500">&lt;Product name&gt;</div>
+          <div style="margin-top: 8px; font-family: 'IBM Plex Mono', ui-monospace, monospace; font-size: 16px; line-height: 24px; color: #a5aab1">Read in &lt;fill in&gt; s</div>
+          <span style="margin-top: 24px; height: 48px; border-radius: 10px; background: #eceef0; color: #101214; font-size: 16px; line-height: 24px; font-weight: 500; display: flex; align-items: center; justify-content: center">Scan another</span>
+        </div>
+      </div>
+
+      <div style="display: flex; flex-direction: column; gap: 16px">
+        <h3 style="margin: 0; font-size: 16px; line-height: 24px; font-weight: 500">Tile outline</h3>
+        <p style="margin: 0; font-size: 14px; line-height: 20px; color: #a5aab1">Canvas over the video, drawn from ReadDetail.tileCorners. Candidate: 2 px dashed --tm-bg at 70 %. Confirmed: 2 px accent plus ID tag, fades in over 140 ms, cleared on the next scan.</p>
+        <div style="display: flex; gap: 24px; font-family: 'IBM Plex Mono', ui-monospace, monospace; font-size: 12px; line-height: 16px; color: #7f858d">
+          <div style="display: flex; flex-direction: column; gap: 8px"><div style="position: relative; width: 140px; height: 120px; background: #f4f2ec"><div style="position: absolute; left: 32px; top: 30px; width: 76px; height: 76px; box-sizing: border-box; border: 2px dashed #101214; opacity: 0.7"></div></div><span>not sure yet</span></div>
+          <div style="display: flex; flex-direction: column; gap: 8px"><div style="position: relative; width: 140px; height: 120px; background: #f4f2ec"><div style="position: absolute; left: 32px; top: 8px; height: 20px; padding: 0 6px; background: #5cc8d6; color: #0b0c0e; font-size: 12px; line-height: 20px; font-weight: 500">ID 1001</div><div style="position: absolute; left: 32px; top: 30px; width: 76px; height: 76px; box-sizing: border-box; border: 2px solid #5cc8d6"></div></div><span>confirmed</span></div>
+        </div>
+      </div>
+
+      <div style="display: flex; flex-direction: column; gap: 16px">
+        <h3 style="margin: 0; font-size: 16px; line-height: 24px; font-weight: 500">Error message</h3>
+        <p style="margin: 0; font-size: 14px; line-height: 20px; color: #a5aab1">Plain line first, then the browser's error name and message as a muted mono line (race requirement 2.4).</p>
+        <div style="display: flex; flex-direction: column; gap: 8px">
+          <span style="font-size: 16px; line-height: 24px; color: #e5484d">The reader did not load. Reload to try again</span>
+          <span style="font-family: 'IBM Plex Mono', ui-monospace, monospace; font-size: 12px; line-height: 16px; color: #7f858d">Error: &lt;technical message&gt;</span>
+        </div>
+      </div>
+
+      <div style="display: flex; flex-direction: column; gap: 16px">
+        <h3 style="margin: 0; font-size: 16px; line-height: 24px; font-weight: 500">Race timer</h3>
+        <p style="margin: 0; font-size: 14px; line-height: 20px; color: #a5aab1">Two columns split by a hairline. Label 14/20, figure 32/40 mono 500. The dot marks the running timer; it does not pulse.</p>
+        <div style="display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; font-family: 'IBM Plex Mono', ui-monospace, monospace; font-size: 12px; line-height: 16px; color: #7f858d">
+          <div style="display: flex; flex-direction: column; gap: 8px"><span style="font-family: 'IBM Plex Sans', system-ui, sans-serif; font-size: 14px; line-height: 20px; color: #7f858d">QR code</span><span style="font-size: 32px; line-height: 40px; font-weight: 500; color: #7f858d">–</span><span>idle</span></div>
+          <div style="display: flex; flex-direction: column; gap: 8px"><span style="display: flex; align-items: center; gap: 8px; font-family: 'IBM Plex Sans', system-ui, sans-serif; font-size: 14px; line-height: 20px; color: #a5aab1"><span style="width: 6px; height: 6px; border-radius: 50%; background: #eceef0"></span>QR code</span><span style="font-size: 32px; line-height: 40px; font-weight: 500; color: #eceef0">&lt;fill in&gt;</span><span>running</span></div>
+          <div style="display: flex; flex-direction: column; gap: 8px"><span style="font-family: 'IBM Plex Sans', system-ui, sans-serif; font-size: 14px; line-height: 20px; color: #a5aab1">QR code</span><span style="font-size: 32px; line-height: 40px; font-weight: 500; color: #eceef0">&lt;fill in&gt;</span><span>finished</span></div>
+          <div style="display: flex; flex-direction: column; gap: 8px"><span style="font-family: 'IBM Plex Sans', system-ui, sans-serif; font-size: 14px; line-height: 20px; color: #a5aab1">Tilemark</span><span style="font-size: 32px; line-height: 40px; font-weight: 500; color: #5cc8d6">&lt;fill in&gt;</span><span>faster total</span></div>
+        </div>
+      </div>
+
+      <div style="display: flex; flex-direction: column; gap: 16px">
+        <h3 style="margin: 0; font-size: 16px; line-height: 24px; font-weight: 500">Race table</h3>
+        <p style="margin: 0; font-size: 14px; line-height: 20px; color: #a5aab1">Rows 40, hairline between, stronger hairline above Total. Package left, figures right. Empty cell: muted dash. A found time changes colour over 140 ms; the row does not move.</p>
+        <table style="width: 100%; border-collapse: collapse; font-size: 16px; line-height: 24px">
+          <thead><tr style="height: 32px; font-size: 14px; line-height: 20px; color: #a5aab1"><th scope="col" style="text-align: left; font-weight: 400">Package</th><th scope="col" style="text-align: right; font-weight: 400">QR code</th><th scope="col" style="text-align: right; font-weight: 400">Tilemark</th></tr></thead>
+          <tbody style="font-family: 'IBM Plex Mono', ui-monospace, monospace">
+            <tr style="height: 40px; border-top: 1px solid rgba(236, 238, 240, 0.08)"><td>ID 1001</td><td style="text-align: right">&lt;fill in&gt;</td><td style="text-align: right; color: #7f858d">–</td></tr>
+            <tr style="height: 40px; border-top: 1px solid rgba(236, 238, 240, 0.16)"><td style="font-family: 'IBM Plex Sans', system-ui, sans-serif">Total</td><td style="text-align: right">&lt;fill in&gt;</td><td style="text-align: right; color: #7f858d">–</td></tr>
+          </tbody>
+        </table>
+      </div>
+
+      <div style="display: flex; flex-direction: column; gap: 16px">
+        <h3 style="margin: 0; font-size: 16px; line-height: 24px; font-weight: 500">Verdict</h3>
+        <p style="margin: 0; font-size: 14px; line-height: 20px; color: #a5aab1">Shown only when both runs are done, above the table. Headline 28/32 in accent when Tilemark is faster ("QR code faster by" otherwise, in --tm-text). Bars share one time scale, split at each find; they grow once with scaleX over 300 ms, Tilemark 60 ms after QR.</p>
+        <div style="display: flex; flex-direction: column; gap: 12px">
+          <span style="font-size: 28px; line-height: 32px; font-weight: 500; color: #5cc8d6">Tilemark faster by &lt;fill in&gt; s</span>
+          <div style="display: flex; gap: 2px; height: 12px"><div style="width: 38%; background: #2a2e33"></div><div style="width: 27%; background: #3a3f45"></div><div style="width: 35%; background: #4b5158"></div></div>
+          <div style="display: flex; gap: 2px; height: 12px; width: 42%"><div style="width: 36%; background: #5cc8d6"></div><div style="width: 30%; background: #5cc8d6"></div><div style="width: 34%; background: #5cc8d6"></div></div>
+          <span style="font-family: 'IBM Plex Mono', ui-monospace, monospace; font-size: 12px; line-height: 16px; color: #7f858d">Bar lengths here are illustrative</span>
+        </div>
+      </div>
+
+    </div>
+  </section>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1440,"height":3000}}'>
+class Component extends DCLogic {
+  renderVals() {
+    return {};
+  }
+}
+</script>
+</body>
+</html>

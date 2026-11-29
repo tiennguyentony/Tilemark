@@ -1,0 +1,45 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Tilemark · Scan, camera blocked</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&amp;family=IBM+Plex+Sans:wght@400;500&amp;display=swap">
+<style>
+body{margin:0}
+a{color:#eceef0}a:hover{color:#ffffff}
+</style>
+</helmet>
+<div style="position: relative; width: 390px; height: 844px; overflow: hidden; background: #0b0c0e; color: #eceef0; font-family: 'IBM Plex Sans', system-ui, sans-serif">
+  <h1 style="position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); margin: 0">Scan</h1>
+
+  <a href="Main.dc.html" aria-label="Tilemark home" style="position: absolute; left: 16px; top: 16px; height: 44px; box-sizing: border-box; padding: 0 12px; border-radius: 10px; background: #101214; color: #eceef0; text-decoration: none; display: flex; align-items: center; gap: 8px">
+    <svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="#eceef0" stroke-width="1" aria-hidden="true"><path d="M0 5.5H3M5.5 0V3M10.5 0V3M13 5.5H16M0 10.5H3M5.5 13V16M10.5 13V16M13 10.5H16"/></svg>
+    <span style="font-size: 16px; line-height: 24px; font-weight: 500">Tilemark</span>
+  </a>
+
+  <div role="alert" style="position: absolute; left: 0; right: 0; bottom: 0; box-sizing: border-box; padding: 24px 16px 32px; background: #101214; display: flex; flex-direction: column">
+    <div style="display: flex; align-items: center; gap: 8px; font-family: 'IBM Plex Mono', ui-monospace, monospace; font-size: 14px; line-height: 20px; color: #e5484d">
+      <span style="width: 6px; height: 6px; border-radius: 50%; background: #e5484d"></span>
+      <span>Camera blocked</span>
+    </div>
+    <p style="margin: 8px 0 0; font-size: 20px; line-height: 28px; font-weight: 500">Allow camera access for this site, then reload</p>
+    <p style="margin: 8px 0 0; font-size: 16px; line-height: 24px; color: #a5aab1">In Chrome, tap the icon left of the address, then Permissions, then Camera</p>
+    <p style="margin: 16px 0 0; font-family: 'IBM Plex Mono', ui-monospace, monospace; font-size: 12px; line-height: 16px; color: #7f858d">NotAllowedError: Permission denied</p>
+    <a href="A-Scan-Permission.dc.html" style="margin-top: 24px; height: 48px; border-radius: 10px; background: #eceef0; color: #101214; font-size: 16px; line-height: 24px; font-weight: 500; text-decoration: none; display: flex; align-items: center; justify-content: center">Reload</a>
+  </div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":390,"height":844}}'>
+class Component extends DCLogic {
+  renderVals() {
+    return {};
+  }
+}
+</script>
+</body>
+</html>

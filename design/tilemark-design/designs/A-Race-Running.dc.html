@@ -1,0 +1,106 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Tilemark · Race, QR run in progress</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&amp;family=IBM+Plex+Sans:wght@400;500&amp;display=swap">
+<style>
+body{margin:0}
+a{color:#eceef0}a:hover{color:#ffffff}
+</style>
+</helmet>
+<div style="width: 390px; height: 900px; box-sizing: border-box; padding-bottom: 24px; background: #101214; color: #eceef0; font-family: 'IBM Plex Sans', system-ui, sans-serif; display: flex; flex-direction: column">
+
+  <header style="height: 48px; box-sizing: border-box; padding: 0 16px; display: flex; align-items: center; gap: 8px">
+    <a href="Main.dc.html" aria-label="Tilemark home" style="height: 44px; display: flex; align-items: center; gap: 8px; color: #eceef0; text-decoration: none">
+      <svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="#eceef0" stroke-width="1" aria-hidden="true"><path d="M0 5.5H3M5.5 0V3M10.5 0V3M13 5.5H16M0 10.5H3M5.5 13V16M10.5 13V16M13 10.5H16"/></svg>
+      <span style="font-size: 16px; line-height: 24px; font-weight: 500">Tilemark</span>
+    </a>
+    <h1 style="margin: 0 0 0 auto; font-size: 16px; line-height: 24px; font-weight: 400; color: #7f858d">Race</h1>
+  </header>
+
+  <div role="img" aria-label="Live camera view: a package on a table" style="position: relative; height: 371px; overflow: hidden; background: #0b0c0e">
+    <div style="position: absolute; left: 0; top: -140px; width: 390px; height: 844px; background: #1d1c1a">
+      <div style="position: absolute; left: 0; top: 400px; width: 390px; height: 444px; background: #2b2824"></div>
+      <div style="position: absolute; inset: 0; background: #c9bb9d; clip-path: polygon(60px 220px, 270px 250px, 350px 210px, 140px 180px)"></div>
+      <div style="position: absolute; left: 270px; top: 250px; width: 80px; height: 280px; background: #8c7f66; transform: skewY(-26.565deg); transform-origin: 0 0"></div>
+      <div style="position: absolute; left: 60px; top: 220px; width: 210px; height: 280px; overflow: hidden; background: #b7a78a; transform: skewY(8.13deg); transform-origin: 0 0">
+        <div style="position: absolute; left: 18px; top: 26px; width: 174px; height: 227px; overflow: hidden; background: #f4f2ec">
+          <div style="height: 64px; box-sizing: border-box; padding: 10px 12px; background: #23483f; display: flex; align-items: flex-end">
+            <span style="font-size: 12px; line-height: 16px; font-weight: 500; color: #f4f2ec">&lt;Product name&gt;</span>
+          </div>
+          <div style="position: absolute; left: 18px; top: 84px; width: 74px; height: 74px; border-radius: 50%; background: #b9493a"></div>
+          <div style="position: absolute; left: 68px; top: 110px; width: 42px; height: 42px; border-radius: 50%; background: #e0b04a"></div>
+          <div style="position: absolute; left: 12px; bottom: 38px; width: 118px; height: 5px; background: #cfc9bc"></div>
+          <div style="position: absolute; left: 12px; bottom: 26px; width: 92px; height: 5px; background: #cfc9bc"></div>
+          <div style="position: absolute; left: 12px; bottom: 14px; width: 106px; height: 5px; background: #cfc9bc"></div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div style="padding: 0 16px; display: flex; flex-direction: column">
+    <div style="margin-top: 16px; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr))">
+      <div style="display: flex; flex-direction: column; gap: 4px">
+        <div style="display: flex; align-items: center; gap: 8px; font-size: 14px; line-height: 20px; color: #a5aab1">
+          <span style="width: 6px; height: 6px; border-radius: 50%; background: #eceef0"></span>
+          <span>QR code</span>
+        </div>
+        <div style="font-family: 'IBM Plex Mono', ui-monospace, monospace; font-size: 32px; line-height: 40px; font-weight: 500; font-variant-numeric: tabular-nums; white-space: nowrap">&lt;fill in&gt;</div>
+      </div>
+      <div style="padding-left: 12px; border-left: 1px solid rgba(236, 238, 240, 0.08); display: flex; flex-direction: column; gap: 4px">
+        <div style="font-size: 14px; line-height: 20px; color: #7f858d">Tilemark</div>
+        <div style="font-family: 'IBM Plex Mono', ui-monospace, monospace; font-size: 32px; line-height: 40px; font-weight: 500; color: #7f858d">–</div>
+      </div>
+    </div>
+
+    <p style="margin: 16px 0 0; height: 24px; font-size: 16px; line-height: 24px">Find the QR code on package 2 of 3</p>
+
+    <div style="margin-top: 16px; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px">
+      <button type="button" disabled style="height: 48px; border: 0; border-radius: 10px; background: #16181b; color: #7f858d; font-family: inherit; font-size: 16px; line-height: 24px; font-weight: 500">Start QR</button>
+      <button type="button" disabled style="height: 48px; border: 0; border-radius: 10px; background: #16181b; color: #7f858d; font-family: inherit; font-size: 16px; line-height: 24px; font-weight: 500">Start Tilemark</button>
+      <button type="button" style="height: 48px; border: 0; background: none; color: #eceef0; font-family: inherit; font-size: 16px; line-height: 24px; font-weight: 500; text-align: right; padding: 0 4px; cursor: pointer">Reset</button>
+    </div>
+
+    <table style="margin-top: 16px; width: 100%; border-collapse: collapse; font-size: 16px; line-height: 24px">
+      <thead>
+        <tr style="height: 32px; font-size: 14px; line-height: 20px; color: #a5aab1">
+          <th scope="col" style="text-align: left; font-weight: 400">Package</th>
+          <th scope="col" style="text-align: right; font-weight: 400">QR code</th>
+          <th scope="col" style="text-align: right; font-weight: 400">Tilemark</th>
+        </tr>
+      </thead>
+      <tbody style="font-family: 'IBM Plex Mono', ui-monospace, monospace; font-variant-numeric: tabular-nums">
+        <tr style="height: 40px; border-top: 1px solid rgba(236, 238, 240, 0.08)">
+          <td>ID 1001</td><td style="text-align: right">&lt;fill in&gt;</td><td style="text-align: right; color: #7f858d">–</td>
+        </tr>
+        <tr style="height: 40px; border-top: 1px solid rgba(236, 238, 240, 0.08)">
+          <td>ID 1002</td><td style="text-align: right; color: #7f858d">–</td><td style="text-align: right; color: #7f858d">–</td>
+        </tr>
+        <tr style="height: 40px; border-top: 1px solid rgba(236, 238, 240, 0.08)">
+          <td>ID 1003</td><td style="text-align: right; color: #7f858d">–</td><td style="text-align: right; color: #7f858d">–</td>
+        </tr>
+        <tr style="height: 40px; border-top: 1px solid rgba(236, 238, 240, 0.16)">
+          <td style="font-family: 'IBM Plex Sans', system-ui, sans-serif">Total</td><td style="text-align: right; color: #7f858d">–</td><td style="text-align: right; color: #7f858d">–</td>
+        </tr>
+      </tbody>
+    </table>
+
+    <p style="margin: 32px 0 0; font-family: 'IBM Plex Mono', ui-monospace, monospace; font-size: 12px; line-height: 16px; color: #7f858d">reader webgpu · &lt;fill in&gt; fps · QR reader BarcodeDetector</p>
+  </div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":390,"height":900}}'>
+class Component extends DCLogic {
+  renderVals() {
+    return {};
+  }
+}
+</script>
+</body>
+</html>
