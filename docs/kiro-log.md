@@ -711,3 +711,15 @@ Nothing recorded.
 - Decided conservatively (user asleep): the empty-list test checks only that it throws, not the message text, so the message can change without breaking the test.
 **Went wrong or had to redo:**
 Nothing recorded.
+**Feature:** spec (create-label, task 6.4, overnight run)
+**Output:**
+- `web/src/ui/readerBench.ts` (new): `runReaderBench(providers)` loads the reader with `loadTileReader(modelUrl(BUNDLE_ID), { bundleId, executionProviders })`, decodes `premadeUrl(1001, 'label.png')` with `createImageBitmap` (`colorSpaceConversion: 'none'`) and a 2d canvas, crops Whole_Tile r0c0 with `cropTile` at `wholeTilePixels(LABEL_LAYOUT, pxPerMm)`, runs `imageToInput` once, then times 20 `source.runReader` calls; pure `benchLines(result)` formats provider, `numThreads`, `crossOriginIsolated`, `multiThreaded`, bundle, tile, session-create ms, each run, median, mean (`benchStats`) and whether the tile decodes to 1001; `mountReaderBench` wires the two buttons.
+- `web/measure/index.html`: "Reader benchmark" section after the ruler part with buttons "Run 20 × (webgpu, else wasm)" and "Run 20 × (wasm)" and a `<pre>` output; styles scoped to `#bench` (20 px monospace, tabular numbers, `pre-wrap`, buttons at least 44 px). `web/src/ui/measure.ts`: one import and one `mountReaderBench(...)` call before the camera starts; camera and ruler code unchanged.
+- `web/src/ui/__tests__/readerBench.test.ts` (new, 2 tests): `benchLines` lines for a 20-run result, and "no" for a null or wrong decode.
+- `npm test`: 44 files, 389 tests passed. `npm run build`: passed; `dist/measure/index.html` built, the measure chunk loads `browser-*.js` (shared with the race page) on demand, which references `ort-wasm-simd-threaded.jsep-*.wasm` in `dist/assets`; `dist/premade/1001/label.png` and `dist/models/20261129-0c5d0ac/` present.
+**Caught, corrected, or changed my mind about:**
+- Decided conservatively (user asleep): `web/src/ui/tokens.css` does not exist yet (owned by the web-ui spec), so the section follows the measure page's existing styling and adds no colours; it does not create `tokens.css`.
+- Decided: ONNX Runtime and `BUNDLE_ID` are imported dynamically (`import('../reader/browser')`, `import('../race/readerSource')`) so the camera page loads as before and `benchLines` is testable under Node; the bundle ID comes from the race module's `BUNDLE_ID` (one place to change, race files not edited).
+- Decided: "session create" is the wall time of `loadTileReader` (fetch, size and sha256 check, session create, one warm-up run), because the loader does not expose session creation alone; the output says so on the next line. The decode check uses the first timed run's logits.
+**Went wrong or had to redo:**
+Nothing recorded. Not checked in a browser: the benchmark run itself, WebGPU, and the phone layout.

@@ -14,6 +14,12 @@
       code { font-family: ui-monospace, Consolas, monospace; }
       #error { color: #c00; }
       ol { margin: 4px 0; }
+      /* Reader benchmark: phone-readable, one value per line, no horizontal scroll. */
+      #bench { margin-top: 24px; }
+      #bench h2 { font-size: 20px; font-weight: 500; margin: 0 0 8px; }
+      #bench button { min-height: 44px; }
+      #bench-out { font: 20px/1.5 ui-monospace, Consolas, monospace; font-variant-numeric: tabular-nums;
+        white-space: pre-wrap; overflow-wrap: anywhere; margin: 8px 0; }
     </style>
   </head>
   <body>
@@ -32,6 +38,14 @@
     <div>Measurements (camera px per 1 cm):</div>
     <ol id="list"></ol>
     <div>Pixels per cm (average of last 5): <strong><code id="avg">-</code></strong></div>
+    <section id="bench" aria-labelledby="bench-title">
+      <h2 id="bench-title">Reader benchmark</h2>
+      <div class="row">
+        <button id="bench-auto" type="button">Run 20 × (webgpu, else wasm)</button>
+        <button id="bench-wasm" type="button">Run 20 × (wasm)</button>
+      </div>
+      <pre id="bench-out" aria-live="polite"></pre>
+    </section>
     <script type="module" src="../src/ui/measure.ts"></script>
   </body>
 </html>
