@@ -703,3 +703,11 @@ Nothing recorded.
 - Decided conservatively (user asleep): only the empty list is rejected, as the task states; NaN or negative values are not checked. Tests stay in task 6.3, so none were added here.
 **Went wrong or had to redo:**
 Nothing recorded.
+**Feature:** spec (create-label, task 6.3, overnight run)
+**Output:**
+- `web/src/ui/__tests__/benchStats.test.ts` (new, 7 tests, in `npm test`): odd count (median 30 of `[30,10,20,50,40]`), even count (median 5 of `[8,2,6,4]`), skewed list (median 2.5, mean 26.5 of `[1,2,3,100]`), single run, min and max, empty list throws, `each` equals the input in run order and does not change when the input is mutated afterwards, input not reordered.
+- `npm test`: 43 files, 387 tests passed.
+**Caught, corrected, or changed my mind about:**
+- Decided conservatively (user asleep): the empty-list test checks only that it throws, not the message text, so the message can change without breaking the test.
+**Went wrong or had to redo:**
+Nothing recorded.
