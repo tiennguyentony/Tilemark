@@ -350,7 +350,7 @@ def check_visibility() -> None:
 
     cfg = load_config(HERE / "configs" / "default.yaml")
     s = visibility_settings(cfg)
-    assert s == {"enabled": False, "distance_mm": 500, "masking_floor": None}, f"default visibility settings {s}"
+    assert s == {"enabled": False, "distance_mm": 500, "masking_floor": None, "hinge": False}, f"default visibility settings {s}"
     for bad in ({"distance_mm": 0}, {"masking_floor": 0.0}, {"masking_floor": 1.5}):
         try:
             visibility_settings({"loss": {"visibility": bad}})
@@ -509,6 +509,54 @@ def check_calibration_levels() -> None:
             got = _recompute(key, pair, floor)
             assert abs(got - want) < 1e-5 * max(1.0, want), f"_recompute at floor {floor}: {got} against {want}"
 
+    # The sheet's labels: 40 different ones, each once; every level has 2 flat ones and its share of detailed ones.
+    from calibration_sheet import BUSY_LABELS, FLAT_LABELS, POOL, pick_labels
+
+    picks = pick_labels(labelgen.HELDOUT_SEEDS[:POOL])
+    assert len(picks) == FLAT_LABELS + BUSY_LABELS == 40 and len({s for s, _, _ in picks}) == 40, "40 different labels"
+    for level in LEVELS:
+        flat_here = [s for s, kind, at in picks if kind == "flat label" and at == level]
+        assert len(flat_here) == 2, f"level {level} has {len(flat_here)} flat labels"
+        assert sum(kind == "busy label" and at == level for _, kind, at in picks) >= 4, f"level {level}: too few detailed labels"
+    built = {s: labelgen.build_label(s) for s, _, _ in picks}
+    assert all(built[s].kind == "flat" and built[s].ops for s, kind, _ in picks if kind == "flat label"), "flat labels, not blank"
+    fewest = min(len(built[s].ops) for s, kind, _ in picks if kind == "busy label")
+    assert fewest >= 40, f"the least detailed label holds only {fewest} shapes and text runs"
+
+    # Whole labels: marked tile by tile and put back in place, measured in their most visible 50 mm window.
+    from calibration_sheet import LABEL_MM, label_image, mark_label, windows
+
+    image = label_image(labelgen.ACCEPTANCE_SEEDS[0], cfg)
+    long_px = round(LABEL_MM / float(cfg["demo"]["tile_mm"]) * TILE_PX)
+    assert max(image.shape[-2:]) == long_px and min(image.shape[-2:]) >= TILE_PX, f"whole label {tuple(image.shape)}"
+    h, w = image.shape[-2:]
+    cols = -(-w // TILE_PX)
+    numbered = lambda tiles, bits, alpha: torch.arange(len(tiles), dtype=torch.float32).view(-1, 1, 1, 1).expand_as(tiles) + 0 * bits.sum()
+    stitched = mark_label(numbered, image, torch.zeros(1, MESSAGE_BITS), 0.3)
+    assert stitched.shape == image.shape, f"stitched residual {tuple(stitched.shape)} for a label {tuple(image.shape)}"
+    for top, left in ((0, 0), (0, TILE_PX), (TILE_PX, 0), (h - 1, w - 1)):
+        want = (top // TILE_PX) * cols + left // TILE_PX
+        got = float(stitched[0, 0, min(top, h - 1), min(left, w - 1)])
+        assert got == want, f"residual at ({top}, {left}) came from tile {got}, not tile {want}"
+    corner = torch.zeros_like(image)
+    corner[..., :TILE_PX, :TILE_PX] = residual[0]
+    window = float(tile_visibility(image[..., :TILE_PX, :TILE_PX], (image + corner)[..., :TILE_PX, :TILE_PX], cfg)["p95"][0])
+    whole = _p95(image, image + corner, cfg)
+    # The label counts its most visible window, so at least the corner's own window (a window that cuts the
+    # mark part way can read higher: the cut edge is a hard step under the tile's circular filters).
+    assert whole >= window - 1e-4, f"a mark in one corner: label p95 {whole:.4f} under its window's {window:.4f}"
+    clean_far = _p95(image, image + corner * 0, cfg)
+    assert clean_far < 1e-4, f"an unmarked label reads p95 {clean_far}"
+    assert len(windows(image)) > 1 and len(windows(flat)) == 1, "a label has several windows, a tile one"
+    tiled = residual.repeat(1, 1, -(-h // TILE_PX), cols)[..., :h, :w]
+    with tempfile.TemporaryDirectory(prefix="tilemark_calibration_label_") as tmp:
+        for level in (1.0, 5.0):
+            marked = scale_to_level(image, tiled, level, cfg)
+            save_image(quantise(image)[0], Path(tmp) / "clean.png")
+            save_image(marked[0], Path(tmp) / "marked.png")
+            back = _p95(_read(Path(tmp) / "clean.png"), _read(Path(tmp) / "marked.png"), cfg)
+            assert abs(back - level) <= 0.05 * level, f"whole label at level {level}, read back from PNG: p95 {back:.3f}"
+
     # --seen on a synthetic key: per level one pair each of two flat labels, a busy label, a 74-cycle
     # luminance grating and a 23-cycle blue-yellow grating.
     pairs = []
@@ -560,7 +608,7 @@ def check_calibration_levels() -> None:
 def check_calibration_overrides(trainer: Trainer) -> None:
     """calibration_sheet.py takes config overrides when making the sheet, keeps them in the key, and --seen uses them.
 
-    A small real build (one level, the 23-cycle luminance grating and one flat and one busy label from 4 images)
+    A small real build (one level, the 23-cycle luminance grating and one flat and one detailed label from 40 seeds)
     from a checkpoint of the smoke model, through main() and its argument parser.
     """
     import contextlib
@@ -568,15 +616,14 @@ def check_calibration_overrides(trainer: Trainer) -> None:
     import json
     import sys
 
-    import acceptance
     import calibration_sheet as cs
     import yaml
 
     overrides = ["data.source=generated_labels", "loss.visibility.distance_mm=350", "loss.visibility.masking_floor=0.7"]
-    saved = (cs.LEVELS, cs.GRATINGS, cs.FLAT_LABELS, cs.BUSY_LABELS, acceptance.IMAGES, sys.argv)
+    saved = (cs.LEVELS, cs.GRATINGS, cs.FLAT_LABELS, cs.BUSY_LABELS, cs.POOL, sys.argv)
     with tempfile.TemporaryDirectory(prefix="tilemark_calibration_overrides_") as tmp:
         try:
-            cs.LEVELS, cs.GRATINGS, cs.FLAT_LABELS, cs.BUSY_LABELS, acceptance.IMAGES = (2.0,), (("luminance", 23),), 1, 1, 4
+            cs.LEVELS, cs.GRATINGS, cs.FLAT_LABELS, cs.BUSY_LABELS, cs.POOL = (2.0,), (("luminance", 23),), 1, 1, 40
             path = save_checkpoint(trainer, Path(tmp) / "ckpt", keep=0)
             config = Path(tmp) / "smoke_config.yaml"  # the smoke trainer's own config, whichever file it came from
             config.write_text(yaml.safe_dump(trainer.cfg), encoding="utf-8")
@@ -595,7 +642,7 @@ def check_calibration_overrides(trainer: Trainer) -> None:
             else:
                 raise AssertionError("--seen accepted overrides")
         finally:
-            cs.LEVELS, cs.GRATINGS, cs.FLAT_LABELS, cs.BUSY_LABELS, acceptance.IMAGES, sys.argv = saved
+            cs.LEVELS, cs.GRATINGS, cs.FLAT_LABELS, cs.BUSY_LABELS, cs.POOL, sys.argv = saved
         key = json.loads((out / "calibration_key.json").read_text(encoding="utf-8"))
         assert key["overrides"] == overrides, f"the key does not record the overrides: {key.get('overrides')}"
         key["directory"] = str(out)
@@ -815,8 +862,24 @@ def check_follow_visibility(trainer: Trainer) -> None:
     settings = make(base).visibility_follow_settings()
     assert settings == {
         "target": 2.0, "quantile": 0.96, "window": 256, "ema": 0.0, "low": 0.9, "rate": 0.1,
-        "init_weight": 0.01, "min_weight": 0.01, "max_weight": 1000.0,
+        "init_weight": 0.01, "min_weight": 0.01, "max_weight": 1000.0, "min_bit_acc": None,
     }, f"follow_visibility defaults are wrong: {settings}"
+
+    # The reading guard: below min_bit_acc (smoothed, acc_ema) the weight falls whatever the visibility; at or
+    # above it the controller works as without the guard.
+    guarded = copy.deepcopy(base)
+    guarded["schedule"]["image_loss"]["follow_visibility"].update(min_bit_acc=0.9, init_weight=0.5)
+    probe = make(guarded)
+    probe.image_ramp_start, probe.acc_ema = 0, 0.6
+    for n in range(1, 4):
+        probe.update_visibility(9.0)
+        assert near(probe.vis_weight, 0.5 / 1.1**n), f"guard: weight {probe.vis_weight} after {n} steps of bad reading"
+    for _ in range(100):
+        probe.update_visibility(9.0)
+    assert probe.vis_weight == 0.01, f"guard: the weight fell below min_weight: {probe.vis_weight}"
+    probe.acc_ema = 0.9
+    probe.update_visibility(9.0)
+    assert near(probe.vis_weight, 0.011), f"guard: at min_bit_acc the weight did not rise: {probe.vis_weight}"
 
     probe = make(base)
     probe.update_visibility(3.0)
@@ -892,6 +955,7 @@ def check_follow_visibility(trainer: Trainer) -> None:
         ({"target": None}, None),
         ({"target": 2.0}, {"floor": 0.95, "band": 0.01}),
         ({"target": 2.0, "window": 0}, None),
+        ({"target": 2.0, "min_bit_acc": 1.5}, None),
     ):
         bad = copy.deepcopy(trainer.cfg)
         bad["loss"]["visibility"] = {**(bad["loss"].get("visibility") or {}), "enabled": True}
@@ -1014,6 +1078,32 @@ def check_visibility_step(trainer: Trainer) -> None:
     mp, _, _ = run(plain, None)
     expected = plain["loss"]["bit_weight"] * mp["bit_loss"] + mp["visibility_mean"]
     assert abs(mp["loss"] - expected) <= 1e-4 * max(1.0, abs(expected)), f"weight 1.0 loss: {mp['loss']} vs {expected}"
+
+    # loss.visibility.hinge: only delta E above the controller's target costs. A target above every pixel leaves
+    # the bit loss alone and no visibility gradient; a target near 0 gives the plain mean back.
+    hinged = copy.deepcopy(base)
+    hinged["loss"]["visibility"]["hinge"] = True
+    hinged["schedule"]["image_loss"]["follow_visibility"]["target"] = 1e6
+    mh, _, gh = run(hinged, 0.01)
+    expected = hinged["loss"]["bit_weight"] * mh["bit_loss"]
+    assert abs(mh["loss"] - expected) <= 1e-6 * max(1.0, abs(expected)), f"hinge above every pixel: {mh['loss']} vs {expected}"
+    hinged["loss"]["visibility"]["hinge"] = False
+    _, _, gp = run(hinged, 0.01)
+    assert any(not torch.allclose(a, b) for a, b in zip(gh, gp)), "the hinge above every pixel left the gradient as it was"
+    low = copy.deepcopy(hinged)
+    low["loss"]["visibility"]["hinge"] = True
+    low["schedule"]["image_loss"]["follow_visibility"]["target"] = 1e-9
+    ml, _, _ = run(low, 0.01)
+    expected = low["loss"]["bit_weight"] * ml["bit_loss"] + 0.01 * ml["visibility_mean"]
+    assert abs(ml["loss"] - expected) <= 1e-4 * max(1.0, abs(expected)), f"hinge near 0: {ml['loss']} vs {expected}"
+    lone = copy.deepcopy(plain)
+    lone["loss"]["visibility"]["hinge"] = True
+    try:
+        Trainer(lone, trainer.device)
+    except ValueError as error:
+        assert "follow_visibility" in str(error), f"unclear message: {error}"
+    else:
+        raise AssertionError("Trainer accepted loss.visibility.hinge without follow_visibility")
 
     ev = probe.evaluate(tiles)
     assert math.isfinite(ev["visibility"]), "evaluate has no visibility"
@@ -1404,7 +1494,14 @@ def check_eye_config() -> None:
     assert [m["distance_cm"] for m in cfg["demo"]["measured"]] == [20], cfg["demo"]["measured"]
     assert cfg["schedule"]["image_loss"]["follow_accuracy"] is None
     assert cfg["loss"]["visibility"]["enabled"] and cfg["loss"]["l2_weight"] == 0 and cfg["loss"]["lpips_weight"] == 0
-    assert cfg["reading_check"] == {"enabled": True, "at_step": 80000, "min_bit_acc": 0.80}, cfg["reading_check"]
+    assert cfg["reading_check"] == {
+        "enabled": True, "at_step": 80000, "min_bit_acc": 0.80, "watch_after_trigger": 5000, "watch_min_bit_acc": 0.75,
+    }, cfg["reading_check"]
+    # The safeguards added after the first pod run read at chance (docs/runs.md, "Pod run, 2026-11-26").
+    assert cfg["loss"]["visibility"]["hinge"] is True, cfg["loss"]["visibility"]
+    vf = cfg["schedule"]["image_loss"]["follow_visibility"]
+    assert (vf["min_bit_acc"], vf["min_weight"]) == (0.91, 1e-4), vf
+    assert cfg["schedule"]["image_loss"]["acc_threshold"] == 0.94, cfg["schedule"]["image_loss"]
     assert cfg["checkpoint"]["dir"].startswith("/workspace/runs/eye_model/")
     assert cfg["train"]["total_steps"] == 140000, cfg["train"]["total_steps"]
     assert cfg["checkpoint"]["keep"] == 8, f"runpod_eye: checkpoint.keep {cfg['checkpoint']['keep']}, want 8"
@@ -1452,7 +1549,29 @@ def check_reading_check(device_name: str) -> None:
         assert state["reading_check"]["result"] == "failed", state["reading_check"]
         second = subprocess.run(command, capture_output=True, text=True, cwd=HERE)
         assert second.returncode == 7 and "will not resume" in second.stdout, second.stdout[-1500:]
-    print("reading check passed: exit code 7, checkpoint saved, run_state.json says failed, no resume")
+
+        # The watch: the same stop at any step once the image loss is on (trigger forced at once), long before at_step.
+        watch = [
+            *command[:-3], "reading_check.enabled=true", "reading_check.at_step=100000", "reading_check.min_bit_acc=0.5",
+            "reading_check.watch_after_trigger=0", "reading_check.watch_min_bit_acc=0.99",
+            "schedule.image_loss.acc_threshold=0.0", "train.total_steps=40",
+            f"checkpoint.dir={(root / 'ckpt_watch').as_posix()}", f"log.dir={(root / 'logs_watch').as_posix()}",
+        ]
+        third = subprocess.run(watch, capture_output=True, text=True, cwd=HERE)
+        assert third.returncode == 7, f"reading watch: exit code {third.returncode}, expected 7\n{third.stdout[-1500:]}\n{third.stderr[-1500:]}"
+        assert "reading watch at step 10," in third.stdout and "reading has collapsed" in third.stdout, third.stdout[-1500:]
+        assert "(reading_check.watch_after_trigger)" in third.stdout, third.stdout[-1500:]
+        state = json.loads((root / "logs_watch" / "run_state.json").read_text(encoding="utf-8"))
+        assert state["reading_check"]["kind"] == "watch" and state["reading_check"]["step"] == 10, state["reading_check"]
+        # Off without watch_after_trigger: the same run trains to the end.
+        quiet = [arg for arg in watch if not arg.startswith("reading_check.watch")]
+        quiet = [*quiet[:-2], f"checkpoint.dir={(root / 'ckpt_quiet').as_posix()}", f"log.dir={(root / 'logs_quiet').as_posix()}"]
+        fourth = subprocess.run(quiet, capture_output=True, text=True, cwd=HERE)
+        assert fourth.returncode == 0 and "reading watch" not in fourth.stdout, f"{fourth.returncode}\n{fourth.stdout[-1500:]}"
+    print(
+        "reading check passed: exit code 7, checkpoint saved, run_state.json says failed, no resume; the reading "
+        "watch stops a run at the first full window after the trigger, and is off without watch_after_trigger"
+    )
 
 
 def describe_simulation(cfg: dict) -> str:

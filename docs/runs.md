@@ -7,6 +7,7 @@ has been run. Kept by whoever works in `/training`. Newest settings first.
 
 | Run | State |
 |---|---|
+| Embedder export for the browser (laptop) | **Done** (2026-11-29): bundle **`20261129-0c5d0ac`**, the reader of `20261126-ba0ab4d` byte for byte plus `embedder.onnx` (158.4 MB), three tile fixtures, one whole-label fixture, contract version 3. The first try stopped at its check: `reader.onnx` decoded 19 of the 20 held-out marked tiles (label 15: 5 wrong bits, the same as its PyTorch-marked tile). The check is now "reads as the PyTorch-marked tile does" (23 of 23); the model's base rate, 247 of 256 held-out tiles decoding on one clean read, is in the contract. Not run in a browser. See "Embedder export for the browser". |
 | Eye-model run (RunPod) | **Prepared, not started** (2026-11-24). `configs/runpod_eye.yaml`: S-CIELAB visibility loss under a target set from the printed calibration sheet, camera range 231 to 340 px per tile (19 to 28 cm), band step 12, from step 0, 140,000 steps. Waits for the calibration, the phone check and the laptop probe. See "Eye-model run"; design `docs/superpowers/specs/2026-11-24-eye-model-loss-design.md`. |
 | Generated-label run (RunPod) | **Stopped itself** at step 38,000 of 140,000 on 2026-11-23 02:53 UTC, exit code 4: the fixed-place measure rose 1.10 (step 30,000), 1.60 (32,000), 3.20 (34,000), 3.54 (36,000), 4.20 (38,000), above the limit of 4 (`spread.stop_above`); 27.4 percent of the mark's energy in one 96 px square. Bit accuracy flat at about 0.948 from step 34,000; PSNR 23.7 to 24.8 dB and the mark still clearly visible; 54 percent of it on the busier half; image-loss weight 0.295 to 0.335. `configs/runpod_labels_generated.yaml`, commit `6cc7062`, one RTX PRO 4000 Blackwell at $0.69 per hour: **2.37 GPU hours, $1.63**. Kept: `20261123-6cc7062` (step 38,000, checksums equal to the pod's). Checkpoints 30,000 and 32,000 were deleted by the run itself when 36,000 and 38,000 were saved (`checkpoint.keep: 3`); 34,000 and 36,000 and the TensorBoard log were copied to the laptop on 2026-11-22 (`training/runs/pod/labels_generated/`; both checkpoints reproduce the pod's spread rows exactly) and are also on the pod volume. Pod stopped, not terminated. Diagnosis and the fix: "Generated-label pod run: the stop and the fix". The fix's 2,000-step check (34,000 to 36,000) ran on 2026-11-23 and failed on fixed place (2.09, line under 2); v2 (`configs/runpod_labels_generated_v2.yaml`) resumes from its step 36,000: "The fix's 2,000-step check, and v2". |
 | Locator proof run (stage 2, laptop) | **Done**, 20 minutes on 2026-11-22, step 0 to 4,962, `configs/locator.yaml`. It learns: held-out mean corner error 130.11 reader px at step 0, 37.42 at the end (worst 5 percent 238.17 to 145.69). See "Locator (stage 2)". The full run is not started yet. |
@@ -18,6 +19,336 @@ has been run. Kept by whoever works in `/training`. Newest settings first.
 | Sanity run | **Done**, one hour on the laptop GPU with the settings below. It learns; results in "Sanity run". No run has used an older camera range. |
 | Direct reader | **Dropped for the gate.** Every smoke test with rotation ends at chance; no pod run was made. See "Direct mode". |
 | Smoke tests | Run on 2026-11-21 with the new settings; results below. |
+
+## Embedder export for the browser
+
+2026-11-29, laptop (i7-13620H, Windows 11), branch `training/demo-pipeline`,
+`export_bundle.py` with the new options `--embedder` and `--reader-from`
+(commit `0c5d0ac`). Checkpoint: that of bundle `20261126-ba0ab4d`,
+`kept/eye_model/20261126-ba0ab4d/checkpoint/step_00140000.pt`. torch
+2.14.1+cu126, onnx 1.23.2, onnxruntime 1.32.0 (bundle `20261126-ba0ab4d`
+was exported on the pod with torch 2.8.0). Logs, numbers and the
+measurement scripts: `training/runs/embedder_export/`.
+
+**Result: bundle `20261129-0c5d0ac`**, written on the second try; see
+"The bundle" at the end of this section.
+
+**First try: no bundle was written.** The export works and the ONNX file
+equals PyTorch, but the check asked for was "the reader decodes all 20
+ONNX-marked tiles", and it decoded 19. `export_bundle.py --embedder` removed
+`embedder.onnx` and stopped before `contract.json`, in a temporary folder;
+nothing was put in `training/export/`. What follows down to "The bundle" is
+that try and the measurements made to explain it.
+
+**The file.** `embedder.onnx` takes `tile` (`[1, 3, 384, 384]`, float32, RGB,
+NCHW, 0 to 1) and `bits` (`[1, 64]`, float32, 0.0 or 1.0, Message index
+order) and returns `marked` (`[1, 3, 384, 384]`, float32, RGB, 0 to 1): the
+tile plus the mark at the trained strength 0.3, limited to the range.
+Export settings as for `reader.onnx`: opset 20, the dynamo exporter, one
+self-contained file, fixed shapes, standard operators only. Operators: Add
+14, Clip 1, Concat 5, Conv 14, Gemm 1, InstanceNormalization 13, Mul 15, Pad
+14, Relu 13, Reshape 27, Resize 5, Sub 2, Tanh 1. The export takes 7 s.
+
+**The check.** 20 held-out generated labels (`labelgen.ACCEPTANCE_SEEDS` 0 to
+19, one tile each), each marked with the message of a different Product_ID
+(valid messages, `message.encode_message`). "Difference" is ONNX Runtime
+against PyTorch on the 0-to-1 scale; "values off" is how many of the tile's
+442,368 values land on another 8-bit level after rounding (never by more
+than one level). "Wrong" is what `reader.onnx` reads from the marked tile
+rounded to 8 bits, with nothing in between (no print, no camera), among the
+first 63 bits; a tile decodes with at most 4.
+
+| Label | Product_ID | Difference | Values off | Wrong, ONNX-marked | Wrong, PyTorch-marked | Wrong, unmarked | PSNR |
+|---|---|---|---|---|---|---|---|
+| 0 | 3485385464 | 6.4e-06 | 379 | 4 | 4 | 38 | 33.0 dB |
+| 1 | 367860371 | 3.6e-06 | 145 | 1 | 1 | 37 | 35.4 dB |
+| 2 | 770692085 | 8.8e-06 | 396 | 1 | 1 | 31 | 33.0 dB |
+| 3 | 1017093381 | 6.5e-06 | 289 | 2 | 2 | 31 | 35.2 dB |
+| 4 | 778955830 | 7.6e-06 | 359 | 0 | 0 | 24 | 31.3 dB |
+| 5 | 3441447623 | 4.6e-06 | 262 | 0 | 0 | 37 | 33.3 dB |
+| 6 | 3733325604 | 5.1e-06 | 235 | 0 | 0 | 29 | 33.8 dB |
+| 7 | 2500366905 | 4.2e-06 | 207 | 0 | 0 | 38 | 34.4 dB |
+| 8 | 169217806 | 4.0e-06 | 146 | 0 | 0 | 38 | 35.3 dB |
+| 9 | 404279440 | 6.5e-06 | 490 | 2 | 2 | 41 | 35.2 dB |
+| 10 | 1426794759 | 6.0e-06 | 222 | 0 | 0 | 27 | 32.6 dB |
+| 11 | 1860266043 | 7.6e-06 | 285 | 1 | 1 | 25 | 33.7 dB |
+| 12 | 2668153314 | 3.9e-06 | 227 | 2 | 2 | 38 | 36.5 dB |
+| 13 | 2057509658 | 3.7e-06 | 281 | 4 | 4 | 32 | 37.1 dB |
+| 14 | 1137256737 | 7.1e-06 | 448 | 0 | 0 | 24 | 36.9 dB |
+| **15** | 686073414 | 6.7e-06 | 245 | **5** | **5** | 28 | 31.5 dB |
+| 16 | 2969613106 | 6.3e-06 | 292 | 0 | 0 | 39 | 32.4 dB |
+| 17 | 3154984841 | 1.1e-05 | 610 | 2 | 2 | 32 | 35.3 dB |
+| 18 | 140394751 | 3.2e-06 | 195 | 0 | 0 | 28 | 37.1 dB |
+| 19 | 488217608 | 4.0e-06 | 192 | 0 | 0 | 32 | 34.8 dB |
+
+- **Largest pixel difference, ONNX against PyTorch: 1.06e-05 on the 0-to-1
+  scale, 0.0027 of an 8-bit level** (label 17). After rounding to 8 bits no
+  value is more than one level apart and at most 610 of 442,368 (0.14
+  percent) differ at all.
+- **Decoding: 19 of 20, so the check fails.** Label 15 reads 5 wrong bits.
+  10 tiles read with no wrong bit; 24 wrong bits in all, 1.2 per tile.
+- The ONNX-marked and the PyTorch-marked tile read the same number of
+  wrong bits in all 20 rows (and in the three fixture tiles, below). The
+  failure is not the export's.
+
+**Why label 15 fails** (`measurements.json`):
+
+- It is the model's own rate. Over all 256 held-out tiles, read the same
+  way, 247 decode (96.5 percent) and 9 do not (8 with 5 wrong bits, 1 with
+  6; seeds 15, 123, 150, 154, 188, 203, 218, 220, 233); 87 read with no
+  wrong bit, mean 1.27. At that rate 20 tiles in a row all decode about
+  half the time (0.965^20 = 0.49), whatever marks them.
+- Label 15 is not broken. The same tile with 40 other messages decodes 39
+  times (0 to 5 wrong, mostly 2). The failing marked tile read at 16 other
+  offsets within the tile pattern gives 1 to 3 wrong bits every time, and 1
+  with the 16 reads' logits averaged. The check reads once, at offset 0.
+- Read the way acceptance reads (simulated scan at full strength, 16 scans
+  per tile): label 15 decodes in 15 of 16 scans. Over the 20 ONNX-marked
+  tiles: 0.741 with 1 frame, 0.863 with 3 frames averaged, in line with the
+  run's acceptance on 256 tiles (0.766 and 0.895).
+
+**What it took to add the file:** a decision on the check, not a fix to
+the export. The user's decision, 2026-11-29: the check passes when every
+ONNX-marked tile reads the same number of wrong bits as its PyTorch-marked
+tile; the 20-label run stays and its result is recorded; the base rate goes
+into the contract. (With the limit at 5 wrong bits instead of 4, in a
+temporary folder, the old path had run to the end:
+`rehearsal_max_wrong_5.log`.)
+
+**A re-exported reader is another file.** `reader.onnx` exported again on
+the laptop is 8,325,254 bytes; the one in `20261126-ba0ab4d` is 8,324,600
+(torch 2.8.0 on the pod). Both are within 2.3e-05 of the checkpoint's
+PyTorch reader in logits, but their sha256 differ, and the app checks the
+sha256. The bundle below therefore keeps the old file.
+
+**Time for one embed**, ONNX Runtime 1.32.0 on the CPU, each setting in its
+own process with only ONNX Runtime loaded, 30 runs after 4 warm-up runs
+(`time_embed.py`). Windows slows a process it takes for background work
+(power throttling, Balanced plan, on mains); with that switched off for the
+process:
+
+| Threads | Median | Fastest | Slowest |
+|---|---|---|---|
+| default | 135 and 173 ms (two rounds) | 109 ms | 283 ms |
+| 4 | 141 ms | 121 ms | 210 ms |
+| 1 | 318 and 297 ms | 283 ms | 419 ms |
+
+Left throttled, the same runs start at these speeds and then fall to about
+1.0 s (default threads, in one of two rounds) and 1.15 s (1 thread, both
+rounds). Loading the file takes 0.2 to 0.35 s once it is in the disk cache,
+1.5 to 1.8 s the first time. PyTorch on the same CPU, 10 threads: about
+0.48 s (timed inside a busy process, so a rough figure).
+None of this is a browser figure: nothing was run in onnxruntime-web.
+
+**Embedder tile fixtures:** three tiles from
+held-out labels 3, 17 and 42 with the messages of Product_IDs 1001, 1002
+and 1003 (the demo products), as `NN_tile.png`, `NN_marked.png` (PyTorch's
+output rounded to 8 bits) and `NN.json` (the 64 bits and the tolerance).
+ONNX Runtime differs from the expected tiles in 298, 599 and 312 values, by
+one level; the reader reads them with 0, 0 and 2 wrong bits. **Tolerance:
+no value more than 1 level from the expected tile, and at most 1 percent of
+the 442,368 values different at all.** What mistakes do, on fixture 01:
+
+| Mistake | Largest difference, levels | Values differing |
+|---|---|---|
+| none (ONNX Runtime, CPU) | 1 | 0.07 percent |
+| One message bit flipped | 6 | 34 percent |
+| Another Product_ID's bits | 50 | 76 percent |
+| Bits in reverse order | 56 | 81 percent |
+| BGR instead of RGB | 56 | 86 percent |
+| Rows and columns swapped | 58 | 87 percent |
+| The tile returned unmarked | 45 | 83 percent |
+
+**A label larger than one tile: each tile needs its own embedder run.** One
+marked tile is not repeated. The embedder looks at the artwork under the
+mark, so the mark differs from tile to tile even with the same 64 bits.
+`calibration_sheet.mark_label` (which `make_label.py` uses) cuts the
+artwork into 384 px squares from its top left, fills the squares that
+stick out past the artwork by repeating its last column and row, runs each
+square with the same bits, puts the outputs back and crops. The default
+70 x 105 mm artwork is 538 x 806 px: 2 x 3 squares, **6 runs**, of which 2
+are whole tiles. Measured on labels 3, 17 and 42 at that size:
+
+- Done tile by tile with `embedder.onnx`, the result is `mark_label`'s to
+  within one 8-bit level (836 to 1,716 of 1,300,884 values differ).
+- The marks of the two whole tiles of one label correlate at 0.46 to 0.74;
+  their difference is 3.1 to 5.1 levels RMS against marks of 4.1 to 6.6
+  levels RMS.
+- With the first tile's mark put on the second tile's artwork the reader
+  gets 2, 4 and 4 wrong bits, against 1, 2 and 0 with the tile's own mark.
+  It still decoded in these three, at the edge of the error correction;
+  what a borrowed mark does to visibility was not measured.
+
+### The bundle: `20261129-0c5d0ac`
+
+```
+python export_bundle.py kept/eye_model/20261126-ba0ab4d/checkpoint/step_00140000.pt --embedder --reader-from export/20261126-ba0ab4d
+```
+
+Commit `0c5d0ac`, no uncommitted changes in `/training` (`git_dirty:
+false`), `training/export/20261129-0c5d0ac/`, contract version 3. Log:
+`training/runs/embedder_export/export_20261129.log`. Bundle
+`20261126-ba0ab4d` was not touched.
+
+**The reader is the old file.** `--reader-from` copied `reader.onnx`
+(8,324,600 bytes, sha256 `3c8a9b67...`) and the five reader fixtures from
+`20261126-ba0ab4d` byte for byte. Checked: the sha256 is the one that
+bundle's contract states, and on its own fixture patches the file is within
+1.7e-05 of this checkpoint's PyTorch reader. Everything the contract says
+about reading (`flatten`, `camera`, `reading`, `bits`, `fixtures`) is equal
+to the old contract's, or the export stops. `reader_from` in the contract
+names the source bundle; `verification.reader` is that bundle's own.
+
+**The check passed.** Same 20 held-out labels, same Product_IDs and same
+table as above (the numbers reproduce to the digit). ONNX against PyTorch:
+worst 1.06e-05 (0.0027 levels). All 20 held-out tiles and the 3 fixture
+tiles read the same number of wrong bits ONNX-marked as PyTorch-marked: 23
+of 23. Decoding, recorded and no longer required: 19 of 20 (label 15, 5
+wrong).
+
+**Base rate, in the contract** (`embedding.clean_single_read` in short,
+`verification.embedder.clean_single_read` in full). Measured by the export
+itself: all 256 held-out acceptance tiles (seeds 0 to 255), each marked by
+`embedder.onnx` with a different Product_ID's message, rounded to 8 bits
+and read once by `reader.onnx`, no print, no camera, no averaging. **247 of
+256 decode** (at most 4 wrong among the first 63 bits); 87 read with no
+wrong bit; mean 1.27 wrong. By number of wrong bits: 87, 84, 45, 19, 12 for
+0 to 4, then 8 with 5 and 1 with 6. Not decoded: seeds 15, 123, 150, 154,
+188, 203, 218, 220, 233.
+
+**One embedder pass per tile, in the contract** (`embedding.passes_per_label`,
+`whole_label`, `edge_tiles`, `runs_for`): see "A label larger than one
+tile" above.
+
+**Whole-label fixture**, `embedder_fixtures/whole_label/`: `artwork.png`
+(held-out label 3 at the artwork size, 538 x 806 px, so `make_label.py`
+does not resample it), `label.png` and `label.json` exactly as
+`make_label.build_label` wrote them for Product_ID 1001 (876 x 1144 px:
+white, the marked artwork at (169, 169), four AprilTag 36h11 markers of
+108 px), and `fixture.json` (the 64 bits, the origin, 6 embedder runs, how
+the markers are drawn, the tolerance). `make_label.py`'s own self-check of
+this label: 0.875 of 32 simulated scans read (its line is 0.80). The
+artwork marked tile by tile with `embedder.onnx` differs from `label.png`
+in 1,162 of 1,300,884 values, by one level. A second script that uses only
+`artwork.png`, the bits, `label.json` and OpenCV rebuilt the whole label
+(`verify_bundle.py`): inside the artwork 0.089 percent of values differ by
+one level; outside it (white and the markers) nothing differs.
+
+**Files:**
+
+| File | Bytes | |
+|---|---|---|
+| `embedder.onnx` | 158,392,907 | 151.1 MiB; 39,551,523 float32 weights, 38.3 million of them the dense layer that turns 64 bits into the 16 x 192 x 192 message map. sha256 in the contract |
+| `reader.onnx` | 8,324,600 | the file of `20261126-ba0ab4d` |
+| `locator.onnx` | none | no bundle has one: `models.locator` is `null`, the demo finds the tile with corner markers |
+| `contract.json` | 25,121 | 6,996 in `20261126-ba0ab4d` |
+| `embedder_fixtures/01` to `03` | 2,318 / 36,927 / 37,945 (tile), 133,239 / 184,321 / 207,678 (marked), 622 each (JSON) | 604,294 in all |
+| `embedder_fixtures/whole_label/` | 57,392 (artwork), 460,463 (label), 948 (`label.json`), 1,726 (`fixture.json`) | 520,529 in all |
+| `fixtures/` (reader, 5 frames) | 6,554,708 in all | the files of `20261126-ba0ab4d` |
+| The whole bundle | 174,422,159 | 31 files |
+
+The time for one embed is in the table further up (about 135 ms on this
+CPU, about 300 ms on one thread).
+
+**Git LFS.** `embedder.onnx` is over GitHub's 100 MiB limit for a plain
+file. Set up, in commit `0c5d0ac`: `.gitattributes` at the repository root
+with `embedder.onnx filter=lfs diff=lfs merge=lfs -text`, so a file of that
+name goes through LFS wherever it is committed; and `git lfs install
+--local` in this checkout (git-lfs 3.7.1, pre-push hook). Nothing was
+pushed, and no model file is in git: `training/export/` is ignored, and the
+app's copy under `web/public/models/` is Kiro's to make. Still to do, by
+the user:
+
+- The branch on which the bundle is copied into `web/public/models/` needs
+  this `.gitattributes` first. After `git add`, `git lfs ls-files` must
+  list `embedder.onnx` before anything is pushed.
+- `.github/workflows/deploy-web.yml` checks out without LFS, so GitHub
+  Pages would publish the pointer file, not the model. `actions/checkout`
+  needs `with: lfs: true`.
+- Quota (GitHub's billing page for Git LFS, read 2026-11-29): 10 GiB of
+  storage and 10 GiB of bandwidth a month on a personal account, Free or
+  Pro; a public repository counts like a private one. The file is 0.148
+  GiB. Every later version of it adds another 0.148 GiB of storage, and
+  every download counts against bandwidth, an Actions checkout included:
+  about 67 deploys a month if nothing else downloads it. The account's
+  present usage could not be read (the `gh` token has no `user` scope);
+  this repository has no LFS objects yet.
+
+**Not done:** any run in a browser. Not known: whether onnxruntime-web
+runs this file (Pad in wrap mode, InstanceNormalization and Resize are new
+against `reader.onnx`), how long a 158 MB model takes to download and run
+on a phone, and whether a half-precision copy (about 79 MB) still decodes.
+`scan_photo.py` and `make_demo_fixtures.py` still name bundle
+`20261126-ba0ab4d`; its reader is the same file.
+
+### Sample artworks in the bundle: `samples/`
+
+2026-11-29, for the web app's "pick a sample label" list.
+
+```
+python make_samples.py --bundle export/20261129-0c5d0ac
+```
+
+`training/make_samples.py` (new) added `samples/sample_01.png` to
+`sample_05.png` and `samples/manifest.json` to bundle `20261129-0c5d0ac`.
+Nothing else in the bundle changed: `contract.json` has the sha256 it had
+before, `embedder.onnx` and `reader.onnx` have the ones the contract
+states, and `embedder_fixtures/whole_label/artwork.png` was not touched.
+`contract.json` does not mention `samples/`; the manifest stands on its
+own. Log and the record of every seed: `training/runs/samples/`.
+
+**The pictures.** Unmarked generated labels (`labelgen.py`: every word and
+number made up, logos built from shapes, no photo), drawn straight at the
+artwork size of `make_label.py`'s default label, 70 x 105 mm = 538 x 806
+px, with no resampling. Looked at as a sheet
+(`training/runs/samples/sheet.png`): the titles are "Kiohygourt
+Neagrapea", "stuplea butyflail", "Vamovys Lokio", "Brouplezis" and
+"Klotistio Saibel"; no real brand or logo. They are labelgen's ordinary
+output, not designed: on sample 02 a panel covers part of the table.
+
+**The seeds** are taken in order from 2,000,000: outside the training
+seeds (1,000,000 to 1,999,999) and outside the held-out seeds that every
+evaluation draws from (0 to 99,999; so far 0 to 1,999 were used). A label
+is generated with any shape between 0.65 and 1.5 wide for 1 high; a seed
+is skipped, before anything is marked, when fitting it to the 2:3 artwork
+would cut off more than 5 percent of a side. 87 of the 92 seeds from
+2,000,000 to 2,000,091 were skipped for that; the other 5 were tried.
+
+**The check.** For each of Product_IDs 1001, 1002 and 1003 (the demo's
+products) the artwork was marked by `make_label.build_label` (on the
+laptop GPU) and the bundle's `reader.onnx` read each whole tile of
+`label.png` once, with nothing in between. A label of this size has 6
+embedder squares, of which 2 are whole tiles (rows 0 and 1), and only a
+whole tile can be read, so "every tile" is those 2. The same was asked of
+the artwork marked tile by tile with the bundle's `embedder.onnx` on the
+CPU, which is how the app will mark it. Kept only if all 12 reads decode
+(at most 4 wrong among the first 63 bits).
+
+**Result: the first 5 seeds tried were kept. No seed failed, so none was
+replaced.** Wrong bits of 63 for the two whole tiles, `make_label.py`'s
+marking; the `embedder.onnx` marking gave the same numbers except one (sample
+04, Product_ID 1001: 0 and 4):
+
+| File | Seed | 1001 | 1002 | 1003 | `make_label.py` self-check (1001, 1002, 1003) | Bytes |
+|---|---|---|---|---|---|---|
+| `sample_01.png` | 2000024 | 1, 2 | 1, 1 | 0, 3 | 1.000, 1.000, 1.000 | 107,378 |
+| `sample_02.png` | 2000050 | 2, 0 | 3, 0 | 3, 1 | 1.000, 1.000, 1.000 | 36,221 |
+| `sample_03.png` | 2000051 | 0, 1 | 2, 1 | 0, 2 | 1.000, 1.000, 1.000 | 75,311 |
+| `sample_04.png` | 2000053 | 1, 4 | 3, 3 | 0, 4 | 1.000, 1.000, 0.969 | 69,452 |
+| `sample_05.png` | 2000091 | 1, 1 | 1, 3 | 1, 1 | 1.000, 1.000, 1.000 | 44,150 |
+
+The self-check is the share of 32 simulated scans (3 frames averaged) that
+read; its pass line is 0.80. Sample 04 passes but has the least room: one
+tile reads 4 wrong bits, the most the error correction repairs, with two of
+the three IDs. All five are of labelgen's "normal" kind; no mostly-flat
+label came up among the five tried, so the list has none of the hardest
+case. With any other Product_ID a sample is as likely to read as any
+label: the three IDs are a screen, not a guarantee.
+
+`manifest.json` lists, per sample, `file`, `seed`, `size` (`[538, 806]`,
+width then height), `kind`, `bytes`, `sha256` and the check's numbers,
+and for the set the size in mm, the seed range, the rule and the failed
+seeds (none). With `samples/` the bundle is 37 files, 174,761,624 bytes.
 
 ## Generated-label pod run: the stop and the fix
 
@@ -312,6 +643,215 @@ deleted): `contract_version` 2, `camera.trained_px_per_tile` `[231, 340]`,
 `reading.frames_averaged` 3 with `scan_distance_cm` `[19, 28]`.
 
 Results of the calibration, the phone check, the probe and the run go here.
+
+### Probe, 2026-11-25 (laptop, provisional target 1)
+
+Run before the calibration and the phone check, which were skipped to get the
+pod going; the target was set to 1 (S-CIELAB's visible threshold, the design's
+unit), not measured. In the probe any target below the mark's visibility
+pushes the same way, so the probe's result does not depend on it.
+`configs/probe_eye.yaml`, `follow_visibility.target=1.0`, steps 140,000 to
+143,000 from a copy of the fresh run's kept 140,000 checkpoint, 0.82 h at 1.03
+steps per second (a game was sharing the GPU), peak GPU memory 4,079 MiB.
+Controller weight 0.0100 to 0.0397.
+
+| Step | Visibility p90 | Mark cycles | Colour share | Fixed place | Strongest spot | PSNR |
+|---|---|---|---|---|---|---|
+| 140,000 | 19.83 | 44.6 | 37% | 2.05 | 3.72 | 27.7 dB |
+| 140,500 | 10.75 | 26.5 | 39% | 1.72 | 3.06 | 30.3 dB |
+| 141,000 | 10.25 | 25.5 | 38% | 1.81 | 3.35 | 29.6 dB |
+| 141,500 | 8.77 | 25.5 | 41% | 1.88 | 3.45 | 30.3 dB |
+| 142,000 | 8.06 | 25.4 | 40% | 1.93 | 3.54 | 30.2 dB |
+| 142,500 | 6.24 | 25.2 | 41% | 2.08 | 3.75 | 31.1 dB |
+| 143,000 | 5.99 | 25.4 | 42% | 2.00 | 3.61 | 31.2 dB |
+
+Training bit accuracy held: 0.917 mean of the last 1,000 steps, eval 0.937.
+Acceptance on a copy of the 143,000 checkpoint (`runs/probe_eye_eval/`), alpha
+0.3: decodable 0.633 with 1 frame, **0.766 with 3 correlated frames** (probe
+line 0.5), fixed place 2.03, share at or under p95 1: 0.000 (expected: the
+weight only moved fourfold).
+
+**Pass on the probe's lines**: visibility falling (19.83 to 5.99), colour share
+rising (37 to 42 percent), 3-frame decoding above 0.5. Two things against the
+design's expectation: the mark moved to *coarser* spacing (44.6 to 25.4 cycles
+per tile), not finer, in the first 500 steps; and on the sample sheets the
+mark leaves the middle of flat colour and stays on text, edges and, on flat
+tiles, the tile's border and corners. Fixed place stays at 2.0, so no single
+patch, but the border on flat tiles is the thing to look for on the pod's
+30,000 sheet.
+
+### Pod run, 2026-11-26: reading collapsed, cancelled
+
+Commit `981b279`, target 1 (provisional, not calibrated), one RTX PRO 4000
+Blackwell at $0.69 per hour, about 4.0 steps per second, **$3.10** in all.
+
+- **First start, stopped itself at 24,000** (exit code 5, image-loss check):
+  smoothed bit accuracy levelled at 0.948 and never passed the 0.95
+  trigger, so the visibility loss never switched on (PSNR 12.4 dB,
+  fixed place 1.01).
+- **Resumed from 24,000** with `schedule.image_loss.acc_threshold=0.94
+  image_loss_check.enabled=false`; the loss switched on at once. Bit
+  accuracy then fell to chance within 6,000 steps and stayed there:
+
+| Step | Bit acc | PSNR | Fixed place |
+|---|---|---|---|
+| 24,000 | 0.945 | 12.4 dB | 1.01 |
+| 30,000 | 0.516 | 40.2 dB | 1.31 |
+| 40,000 | 0.500 | 52.6 dB | 1.21 |
+| 50,000 | 0.504 | 48.2 dB | 1.41 |
+| 60,000 | 0.506 | 49.8 dB | 1.34 |
+| 62,000 | 0.507 | 50.0 dB | 1.40 (visibility p90 0.56) |
+
+  Cancelled by hand at 63,190 (checkpoint saved, result kept on the volume
+  as `kept/20261126-981b279`; the 24,000 result under the same id was
+  moved aside). The controller weight sat at its floor, 0.01, with `seen`
+  0.7 to 1.3.
+
+**Why.** Target 1 is far below what this mark can be read at.
+Measured on the laptop with the probe's 143,000 checkpoint (old band) by
+turning the strength down, on the 256 held-out labels:
+
+| Alpha | Visibility (0.96 quantile) | Bit acc, 1 frame | Decodable, 3 frames | PSNR |
+|---|---|---|---|---|
+| 0.30 | 8.66 | 0.931 | 0.766 | 32.5 dB |
+| 0.20 | 5.83 | 0.855 | 0.348 | 36.0 dB |
+| 0.15 | 4.39 | 0.779 | 0.125 | 38.5 dB |
+| 0.10 | 2.94 | 0.657 | 0.012 | 42.0 dB |
+| 0.07 | 2.07 | 0.567 | 0.000 | 45.1 dB |
+| 0.05 | 1.48 | 0.520 | 0.000 | 48.0 dB |
+| 0.03 | 0.89 | 0.500 | 0.000 | 52.4 dB |
+
+Visibility 1 is chance reading at about 52 dB, which is where the pod run
+ended up. The 0.80 pass line needs about 9 here. Nothing in the loss could
+stop the slide: by design bit accuracy is not in the controller
+("visibility wins"), `follow_accuracy` (which lowered the image loss when
+reading fell) is off, and the per-pixel delta E is linear in the mark's
+size, so its pull toward zero does not fade as the mark shrinks the way L2's
+did. Once the reader was at chance, its loss gave the embedder nothing to
+grow back towards, and even the floor weight 0.01 held the mark at about 1.
+The probe ran 3,000 steps with the weight under 0.04 and did not reach
+this. The reading check, at step 80,000 only, would have caught it 17,000
+steps late.
+
+### Safeguards, and their laptop test (2026-11-26)
+
+Three settings, all on in `configs/runpod_eye.yaml`:
+
+- `loss.visibility.hinge: true`: only masked delta E above the target
+  costs, so a mark already faint enough is not pulled further.
+- `follow_visibility.min_bit_acc: 0.91` (the reading guard): while the
+  smoothed training bit accuracy is below it, the weight falls whatever
+  the visibility; with `min_weight` 1e-4 (was 0.01) it can fall far.
+- `reading_check.watch_after_trigger: 5000`, `watch_min_bit_acc: 0.75`:
+  exit code 7 at any step from 5,000 steps after the image loss switches
+  on if the last 1,000 steps read under 0.75.
+
+Also `schedule.image_loss.acc_threshold` 0.95 -> 0.94 (the first pod run
+levelled at 0.948).
+
+**Test.** Two arms of 2,000 steps from a copy of the fresh run's 140,000
+checkpoint (`configs/probe_eye.yaml`, old band), target 1, weight starting
+at 0.1 (ten times the pod run's, to make it fail fast), `spread.stop_above`
+off: the control with the pod run's settings, the other with the hinge,
+the guard at 0.91 and `min_weight` 1e-4. Acceptance at alpha 0.3 on a copy
+of each 142,000 checkpoint:
+
+| | Baseline 140,000 | Control 142,000 | Safeguarded 142,000 |
+|---|---|---|---|
+| Visibility p90 (spread row) | 19.83 | 1.82 | 6.19 |
+| Weight at the end | | 0.251 (rising) | 0.041 (falling) |
+| Bit accuracy, 1 frame | 0.931 (143,000 probe) | 0.785 | 0.929 |
+| Decodable, 3 correlated frames | 0.766 (143,000 probe) | **0.039** | **0.750** |
+| Fixed place | 2.05 | 4.36 | 1.83 |
+| PSNR mean | 27.7 dB | 40.1 dB | 31.7 dB |
+
+The control repeats the pod run in 2,000 steps: reading gone, and the mark
+in a patch at the tile corners. The guard engaged in the first few hundred
+steps and lowered the weight; the safeguarded model reads as well as the
+baseline, its mark at about a third of the baseline's visibility and
+spread more evenly (fixed place 1.83, under the baseline's 2.05).
+Whole held-out labels marked by all three (seeds 3, 17, 42, 75 mm, marked
+tile by tile): `training/runs/marked_labels/`. On them the baseline's
+grid is plainly visible (most visible window 10.3 on seed 3), the
+safeguarded mark is fainter and even (3.9), the control's is the faintest
+(0.9) and gathered in patches.
+
+Not shown by this test: where the safeguarded run settles over a whole
+run, and whether target 1 is reachable at all while reading holds
+(visibility p90 stopped near 6 here). With the guard on, a target the
+model cannot reach while reading costs reading nothing: the run ends at
+the lowest visibility it can read at. The calibrated target still
+decides the pass line.
+
+### Pod run with the safeguards, 2026-11-26: finished
+
+Commit `ba0ab4d`, `configs/runpod_eye.yaml` from step 0 (`--fresh`), with
+`follow_visibility.target=1.0` and **`follow_visibility.min_bit_acc=0.93`
+on the command line** (the config still says 0.91). 140,000 steps, 6.07
+hours of training, **$4.41** (priced at $0.73 per hour throughout).
+Kept: `training/kept/eye_model/20261126-ba0ab4d/` (CHECK PASSED, bundle
+included).
+
+- **GPUs.** Started on an RTX PRO 4500 Blackwell (5.56 steps per second,
+  against 4.0 on the PRO 4000); after the restart below, an RTX 4090 (6.2
+  to 6.6 steps per second). The price passed was 0.73 for both, so the
+  cost is approximate.
+- **Volume full at about step 13,800** (`Disk quota exceeded`, exit code
+  1). `--fresh` moves old checkpoints aside rather than deleting them, so
+  the cancelled run's eight (4 GB) were still on the volume. Deleted them
+  and resumed from 12,000. The first resume was started before
+  `setup_runpod.sh` on the new container (no `onnx`) and stopped by hand;
+  the second ran to the end.
+- The image loss switched on at step 10,442. All checks passed: learning
+  (0.917 at 45 minutes), image loss (PSNR 26.2 dB at 24,000), reading
+  (0.931 at 80,000); the reading watch never fired.
+
+| Step | Bit acc | PSNR | Visibility p90 | Visibility mean | Fixed place | Colour share |
+|---|---|---|---|---|---|---|
+| 20,000 | 0.891 | 26.1 dB | 23.2 | 5.71 | 1.28 | 32% |
+| 40,000 | 0.935 | 27.0 dB | 21.0 | 5.28 | 1.29 | 27% |
+| 60,000 | 0.931 | 28.6 dB | 8.83 | 2.30 | 1.30 | 37% |
+| 80,000 | 0.931 | 29.6 dB | 5.09 | 1.37 | 1.29 | 44% |
+| 100,000 | 0.930 | 30.6 dB | 3.11 | 1.07 | 1.29 | 53% |
+| 120,000 | 0.930 | 32.0 dB | 1.90 | 0.75 | 1.29 | 57% |
+| 140,000 | 0.931 | 33.0 dB | 1.44 | 0.65 | 1.28 | 51% |
+
+The guard held training bit accuracy at 0.93 from 40,000 on while
+visibility fell sixteen-fold; the controller weight was still rising
+(0.33) and visibility still falling at the end, so the run had not
+settled. Final eval (mode eval, 8 batches): bit accuracy 0.974, within
+BCH reach 0.891.
+
+**Acceptance** (laptop, `acceptance.py --shots 3`, target 1,
+`training/runs/eye_eval/acceptance/00140000/results.md`):
+
+| Alpha | Decodable, 1 frame | Decodable, 3 correlated frames | Bit acc, 1 frame | Fixed place | Share with p95 at most 1 | PSNR mean |
+|---|---|---|---|---|---|---|
+| 0.30 (trained) | 0.766 | **0.895 PASS** | 0.941 | 1.33 PASS | 0.086 FAIL | 33.9 dB |
+| 0.25 | 0.695 | **0.852 PASS** | 0.920 | 1.33 PASS | 0.652 FAIL | 35.5 dB |
+| 0.20 | 0.488 | 0.758 FAIL | 0.877 | 1.33 PASS | 0.883 FAIL | 37.4 dB |
+| 0.15 | 0.289 | 0.543 FAIL | 0.796 | 1.33 PASS | 0.973 PASS | 39.9 dB |
+
+At the trained strength it reads better than the old model (0.895
+against 0.766 with 3 frames) while far less visible. No strength passes
+reading and visibility together yet: the visibility line needs 95% of
+tiles at p95 at most 1, and the target itself is provisional (not
+calibrated, no phone check).
+
+**Whole labels** (held-out seeds 3, 17, 42, marked tile by tile at print
+scale, `training/runs/eye_eval/labels/`), most visible 50 mm window,
+old fresh run's 140,000 against this run's:
+
+| Seed | Old run | Eye model |
+|---|---|---|
+| 3 | 10.34 (28.2 dB) | 1.51 (33.8 dB) |
+| 17 | 26.15 (28.5 dB) | 2.01 (35.3 dB) |
+| 42 | 9.28 (27.6 dB) | 1.10 (32.3 dB) |
+
+The old mark is a grid that outlines text and shapes; the new one is a
+fine, even texture with no grid, strongest on edges (the logo on seed 17,
+the star badge on seed 3). On flat pale colour it is still faintly
+visible as a texture at 100 percent.
 
 ## Locator (stage 2)
 

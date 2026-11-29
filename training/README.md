@@ -339,6 +339,28 @@ inputs and stops before writing `contract.json` if they differ by more than
 
 `locator.onnx` is added once the locator exists; that part has never run.
 
+```bash
+python export_bundle.py kept/eye_model/20261126-ba0ab4d/checkpoint/step_00140000.pt --embedder --reader-from export/20261126-ba0ab4d
+```
+
+`--embedder` also writes `embedder.onnx` (artwork tile and 64 bits in, marked
+tile out, about 158 MB) and `embedder_fixtures/` (three tiles, and one whole
+label made by `make_label.py`). Before the file is added it is checked on 20
+held-out generated labels: ONNX against PyTorch, and `reader.onnx` reading
+every ONNX-marked tile with the same number of wrong bits as the
+PyTorch-marked one. If that fails the file is removed and no `contract.json`
+is written. The export also measures how many of the 256 held-out tiles
+decode on one clean read (the model's base rate) and writes it into the
+contract.
+
+`--reader-from` keeps that bundle's `reader.onnx` and `fixtures/` byte for
+byte instead of exporting them again: a re-export with another torch version
+computes the same numbers but is another file, and the app checks the file's
+sha256. Results: `/docs/runs.md`, "Embedder export for the browser".
+
+`embedder.onnx` is over GitHub's 100 MiB limit for a plain file. The
+repository's `.gitattributes` sends any file of that name through Git LFS.
+
 ## The config
 
 Everything is in `configs/default.yaml`; `configs/smoke.yaml`,

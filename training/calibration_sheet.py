@@ -10,10 +10,18 @@ delta E of a tile (visibility.py). The number has to come from the eye that will
 Config overrides (dotted.key=value) go after the first form, e.g. loss.visibility.masking_floor=0.6 to rebuild
 the sheet under a new masking floor; they are kept in calibration_key.json and used by the second form.
 
-The first form writes <out>/calibration.html (print it at 100 percent: each tile is 50 mm wide),
-calibration_key.json and pairs/*.png. Every pair is a tile beside its clean original, left and right
-shuffled, and every marked tile is scaled to a set masked visibility (LEVELS). The pairs are flat-colour
-and busy labels marked by the model, and pure gratings on mid-grey in luminance and blue-yellow.
+The first form writes <out>/calibration.html (print it at 100 percent: each grating tile is 50 mm wide,
+each label LABEL_MM on its long side), calibration_key.json and pairs/*.png. Every pair is a picture beside
+its clean original, left and right shuffled, and every marked picture is scaled to a set masked visibility
+(LEVELS). The pairs are 40 different whole labels marked by the model, each shown once at one level (12
+mostly flat-colour labels, 2 per level, and the 28 most detailed labels of the held-out pool, ``pick_labels``),
+and pure gratings on mid-grey in luminance and blue-yellow at every level.
+
+A whole label is marked the way the app marks artwork: cut into 50 mm tiles, each tile marked with the same
+message, the residuals put back together. Its visibility is that of its most visible 50 mm window
+(``_p95``), so a label's level means the same as the per-tile target the run trains to. At LABEL_MM = 75 mm
+a 50 mm tile covers 683 of the label's 1024 layout units, inside the zoom range the model trained on
+(labelgen.MIN_CROP up to the label's short side, which is at least 683).
 
 Look at each numbered pair from arm's length (about 50 cm) and write down the numbers of the pairs where
 you see any difference. The second form takes those numbers and applies the design's rules
@@ -52,16 +60,66 @@ HERE = Path(__file__).resolve().parent
 LEVELS = (0.5, 1.0, 2.0, 3.0, 5.0, 8.0)  # masked p95 delta E of the marked tiles
 FLOORS = (0.5, 0.6, 0.7, 0.8, 0.9, 1.0)  # masking floors tried when a busy pair is seen
 ALPHA = 0.30
-FLAT_LABELS, BUSY_LABELS = 3, 2
+FLAT_LABELS, BUSY_LABELS = 12, 28  # 40 different labels, each shown once, at one level
+POOL = 2000                         # held-out seeds the labels are picked from
 GRATINGS = (("luminance", 23), ("luminance", 74), ("blue-yellow", 23), ("blue-yellow", 74))
 MAX_FACTOR = 4.0
 TOLERANCE = 0.05
 SEED = 0
+LABEL_MM = 75.0         # long side of a whole label on paper; two fit side by side on A4
+WINDOW_STEP = 96        # px between the 50 mm windows a label's visibility is measured in
+
+
+def _starts(size: int) -> list[int]:
+    """Offsets of TILE_PX windows along a side of ``size`` px, WINDOW_STEP apart, the last flush with the end."""
+    if size < TILE_PX:
+        raise ValueError(f"a picture side of {size} px is under one tile ({TILE_PX} px)")
+    starts = list(range(0, size - TILE_PX + 1, WINDOW_STEP))
+    return starts if starts[-1] == size - TILE_PX else starts + [size - TILE_PX]
+
+
+def windows(x: torch.Tensor) -> torch.Tensor:
+    """The TILE_PX windows of one picture (1,3,H,W), stacked (N,3,TILE_PX,TILE_PX); a single tile is its own window."""
+    return torch.cat(
+        [x[..., top : top + TILE_PX, left : left + TILE_PX] for top in _starts(x.shape[-2]) for left in _starts(x.shape[-1])]
+    )
 
 
 @torch.no_grad()
 def _p95(clean: torch.Tensor, marked: torch.Tensor, cfg: dict) -> float:
-    return float(tile_visibility(clean, marked, cfg)["p95"][0])
+    """Masked p95 delta E of the picture's most visible 50 mm window (of the tile itself for a single tile)."""
+    return float(tile_visibility(windows(clean), windows(marked), cfg)["p95"].max())
+
+
+def label_image(seed: int, cfg: dict) -> torch.Tensor:
+    """Whole label ``seed`` at print scale, LABEL_MM on its long side, (1,3,H,W) in [0,1]."""
+    from labelgen import build_label, render_label
+
+    tile_mm = float((cfg.get("demo") or {}).get("tile_mm", 50))
+    label = build_label(int(seed))
+    long_px = round(LABEL_MM / tile_mm * TILE_PX)
+    # The longest labels (aspect 1.5) can round a few px under one tile on the short side: grow them that
+    # little (at most about 1 mm) so a 50 mm window fits.
+    while round(min(label.width, label.height) * long_px / max(label.width, label.height)) < TILE_PX:
+        long_px += 1
+    image = render_label(label, long_px)
+    return torch.from_numpy(image.copy()).permute(2, 0, 1).float().div(255.0)[None]
+
+
+@torch.no_grad()
+def mark_label(embedder, clean: torch.Tensor, bits: torch.Tensor, alpha: float) -> torch.Tensor:
+    """The residual for a whole picture (1,3,H,W): cut into TILE_PX tiles from the top left (edges padded by
+    repeating the border), each tile marked with ``bits`` (1, MESSAGE_BITS), put back together and cropped."""
+    import torch.nn.functional as F
+
+    h, w = clean.shape[-2:]
+    rows, cols = -(-h // TILE_PX), -(-w // TILE_PX)
+    padded = F.pad(clean, (0, cols * TILE_PX - w, 0, rows * TILE_PX - h), mode="replicate")
+    tiles = padded.unfold(2, TILE_PX, TILE_PX).unfold(3, TILE_PX, TILE_PX)  # (1,3,rows,cols,T,T)
+    tiles = tiles.permute(0, 2, 3, 1, 4, 5).reshape(rows * cols, 3, TILE_PX, TILE_PX)
+    residual = embedder(tiles, bits.expand(rows * cols, -1), alpha=alpha)
+    residual = residual.reshape(rows, cols, 3, TILE_PX, TILE_PX).permute(2, 0, 3, 1, 4)
+    return residual.reshape(1, 3, rows * TILE_PX, cols * TILE_PX)[..., :h, :w]
 
 
 def quantise(x: torch.Tensor) -> torch.Tensor:
@@ -72,7 +130,8 @@ def quantise(x: torch.Tensor) -> torch.Tensor:
 @torch.no_grad()
 def scale_factor(clean: torch.Tensor, residual: torch.Tensor, level: float, cfg: dict) -> tuple[float, torch.Tensor]:
     """The factor in [0, MAX_FACTOR] that makes ``(clean + factor * residual).clamp(0, 1)`` have a masked
-    p95 delta E within 5 percent of ``level``, and that tile. ``clean`` and ``residual`` are one tile, (1,3,H,W).
+    p95 delta E within 5 percent of ``level`` (``_p95``: its most visible window), and that picture.
+    ``clean`` and ``residual`` are one picture, (1,3,H,W), a tile or a whole label.
 
     The marked tile is quantised to 8 bits inside the search, so the p95 is that of the tile as printed
     (the p95 is then a step function of the factor, and the search keeps the closest tile it saw). The
@@ -214,16 +273,37 @@ def _relative(path: Path, folder: Path) -> str:
         return str(path.resolve())
 
 
+def pick_labels(seeds) -> list[tuple[int, str, float]]:
+    """The sheet's labels as (seed, kind, level), every label once.
+
+    FLAT_LABELS flat-colour labels (labelgen's "flat" kind) with something drawn on them, a blank rectangle
+    does not look like a label, in seed order; and the BUSY_LABELS most detailed of the rest, by how many
+    shapes and text runs they hold. Each kind goes round the levels in turn, so every level gets its share
+    of both (12 flat labels: 2 per level).
+    """
+    from labelgen import build_label
+
+    built = [(int(seed), build_label(int(seed))) for seed in seeds]
+    flat = [seed for seed, label in built if label.kind == "flat" and label.ops][:FLAT_LABELS]
+    rest = [(seed, label) for seed, label in built if label.kind != "flat"]
+    detailed = [seed for seed, _ in sorted(rest, key=lambda item: -len(item[1].ops))][:BUSY_LABELS]
+    if len(flat) < FLAT_LABELS or len(detailed) < BUSY_LABELS:
+        raise ValueError(f"{len(seeds)} seeds give {len(flat)} flat and {len(detailed)} detailed labels")
+    return [(seed, "flat label", LEVELS[i % len(LEVELS)]) for i, seed in enumerate(flat)] + [
+        (seed, "busy label", LEVELS[i % len(LEVELS)]) for i, seed in enumerate(detailed)
+    ]
+
+
 def kind_text(desc: dict) -> str:
     return f"grating, {desc['channel']}, {desc['cycles']} cycles" if desc["kind"] == "grating" else desc["kind"]
 
 
 def build(args: argparse.Namespace) -> int:
-    from acceptance import IMAGES, PAGE_CSS, content_scores, fixed_bits
+    from acceptance import PAGE_CSS, fixed_bits
     from checkpoint import load_checkpoint
     from config import load_config
-    from data import data_source, generated_tiles
-    from labelgen import ACCEPTANCE_SEEDS
+    from data import data_source
+    from labelgen import HELDOUT_SEEDS
     from train import Trainer
     from viz import save_image
 
@@ -244,12 +324,7 @@ def build(args: argparse.Namespace) -> int:
     trainer.embedder.eval()
     print(f"checkpoint {path}, step {trainer.step}, device {device}")
 
-    seeds = ACCEPTANCE_SEEDS[:IMAGES]
-    tiles = generated_tiles(seeds)
-    busy, flat = content_scores(tiles, cfg)
-    flat_picks = flat.argsort(descending=True)[:FLAT_LABELS].tolist()
-    busy_picks = [i for i in busy.argsort(descending=True).tolist() if i not in flat_picks][:BUSY_LABELS]
-    labels = [(i, "flat label") for i in flat_picks] + [(i, "busy label") for i in busy_picks]
+    labels = pick_labels(HELDOUT_SEEDS[:POOL])  # [(seed, kind, level)], every label once
     bits = fixed_bits(len(labels), SEED)
 
     items, skipped = [], []  # items: (description, clean (1,3,H,W), marked)
@@ -263,11 +338,10 @@ def build(args: argparse.Namespace) -> int:
         items.append(({**desc, "level": level, "factor": factor}, quantise(clean).cpu(), marked.cpu()))
 
     with torch.no_grad():
-        for n, (index, kind) in enumerate(labels):
-            tile = tiles[index][None].to(device)
-            residual = trainer.embedder(tile, bits[n : n + 1].to(device), alpha=ALPHA)
-            for level in LEVELS:
-                add({"kind": kind, "source": f"seed {int(seeds[index])}"}, tile, residual, level)
+        for n, (seed, kind, level) in enumerate(labels):
+            image = label_image(seed, cfg).to(device)
+            residual = mark_label(trainer.embedder, image, bits[n : n + 1].to(device), ALPHA)
+            add({"kind": kind, "source": f"seed {seed}"}, image, residual, level)
         for channel, cycles in GRATINGS:
             grey, residual = grating(channel, cycles)
             for level in LEVELS:
@@ -276,16 +350,19 @@ def build(args: argparse.Namespace) -> int:
     rng = random.Random(SEED)
     rng.shuffle(items)
     out = Path(args.out)
+    tile_mm = float((cfg.get("demo") or {}).get("tile_mm", 50))
     key_pairs, body = [], []
     for number, (desc, clean, marked) in enumerate(items, start=1):
         marked_left = rng.random() < 0.5
         left, right = (marked, clean) if marked_left else (clean, marked)
         save_image(left[0], out / "pairs" / f"{number:02d}_left.png")
         save_image(right[0], out / "pairs" / f"{number:02d}_right.png")
+        h_mm, w_mm = (px / TILE_PX * tile_mm for px in clean.shape[-2:])
+        size = f'style="width: {w_mm:.2f}mm; height: {h_mm:.2f}mm"'
         body.append(
             f'<div class="pair"><span class="n">{number}</span>'
-            f'<img src="pairs/{number:02d}_left.png" alt="pair {number}, left">'
-            f'<img src="pairs/{number:02d}_right.png" alt="pair {number}, right"></div>'
+            f'<img src="pairs/{number:02d}_left.png" {size} alt="pair {number}, left">'
+            f'<img src="pairs/{number:02d}_right.png" {size} alt="pair {number}, right"></div>'
         )
         key_pairs.append(
             {"pair": number, **desc, "marked": "left" if marked_left else "right", "p95": _p95(clean, marked, cfg)}
@@ -300,12 +377,14 @@ def build(args: argparse.Namespace) -> int:
 <title>Calibration sheet</title>
 <style>
 {PAGE_CSS}
+  @media print {{ body {{ margin: 0; }} }}  /* two {LABEL_MM:g} mm labels side by side need the page's full width */
 </style>
 </head>
 <body>
 <h1>Calibration sheet</h1>
 <p>Print at 100 percent, view from arm's length, about 50 cm, write down the numbers of the pairs where you can
-see any difference. Each tile is 50 mm wide on paper. In every pair one tile carries a faint mark. The answers are
+see any difference. On paper each grey grating square is {tile_mm:g} mm wide and each label {LABEL_MM:g} mm on its
+long side: check one grating square with a ruler. In every pair one picture carries a faint mark. The answers are
 in calibration_key.json; do not open it first.</p>
 {chr(10).join(body)}
 {footer}
@@ -315,7 +394,7 @@ in calibration_key.json; do not open it first.</p>
     (out / "calibration.html").write_text(page, encoding="utf-8")
     key = {
         "config": _relative(Path(args.config), out), "overrides": overrides,
-        "checkpoint": str(path), "step": trainer.step, "alpha": ALPHA,
+        "checkpoint": str(path), "step": trainer.step, "alpha": ALPHA, "label_mm": LABEL_MM,
         "levels": list(LEVELS), "seed": SEED, "pairs": key_pairs,
         "skipped": skipped,
     }
