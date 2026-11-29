@@ -6,3 +6,6 @@ embedder.onnx filter=lfs diff=lfs merge=lfs -text
 # Model bundle copies must stay byte-identical to the bundle (contract.json has
 # CRLF line ends), so git never converts their line endings.
 web/public/models/** -text
+# Pre-made label copies from training/export/demo-fixtures/ (label.json has
+# CRLF line ends) stay byte-identical to their source.
+web/public/premade/** -text

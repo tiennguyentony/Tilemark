@@ -88,5 +88,41 @@
       "bytes": 139117,
       "sha256": "9cf60ea41b612ecaab73d153197a0665e9c3a2c3f07b8038c3647d81e2b17c96"
     }
-  ]
+  ],
+  "premade": {
+    "source": "training/export/demo-fixtures/synthetic",
+    "target": "web/public/premade",
+    "files": [
+      {
+        "path": "1001/label.png",
+        "bytes": 460463,
+        "sha256": "a3917fbe739505504e6634c43b427814854fe6e256acf121ba52f126c8cc88bf"
+      },
+      {
+        "path": "1001/label.json",
+        "bytes": 945,
+        "sha256": "19310d5b61c4a38ade89dc185f095f25a566b5fef0c86d3a4c5a9155445cda28"
+      },
+      {
+        "path": "1002/label.png",
+        "bytes": 537822,
+        "sha256": "4d5f867143a4bd7640a8eb897df5a3ce5254e1f6576292fadbb20e823d9ed0ad"
+      },
+      {
+        "path": "1002/label.json",
+        "bytes": 958,
+        "sha256": "7d1ddbff68aa4ed9709195d1f2ae9c9a8f5b1e84a8a7f9c5e519eb41cade7e2d"
+      },
+      {
+        "path": "1003/label.png",
+        "bytes": 579146,
+        "sha256": "e85a1be1f673318a75ca7b878025e24f787f15d1c598a8bcefc4699a68d51381"
+      },
+      {
+        "path": "1003/label.json",
+        "bytes": 959,
+        "sha256": "61a424fdf3c1155117e7e10bb3c45548b23239018b961ffa83ba5c73fea54e5a"
+      }
+    ]
+  }
 }

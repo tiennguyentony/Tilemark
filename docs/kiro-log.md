@@ -561,3 +561,14 @@ Nothing recorded.
 - Question decided conservatively (user asleep): `bundle.test.ts`'s describe name and a comment in `pipeline.test.ts` still say `20261126-ba0ab4d`, though both now read the 20261129 contract. Left unchanged, because the task allows changing only the listed expectations. Rename them in a later task if wanted.
 **Went wrong or had to redo:**
 Nothing recorded.
+**Feature:** spec (create-label, task 3.1, overnight run)
+**Output:**
+- `.gitattributes`: added `web/public/premade/** -text` (R8) before staging; `git check-attr text` gives `unset` for the copies.
+- Copied `label.png` and `label.json` of `/training/export/demo-fixtures/synthetic/{1001,1002,1003}/` unchanged to `web/public/premade/{1001,1002,1003}/` (6 files, read-only use of `/training`). `git check-ignore` matches none of the 6 paths (exit 1). Working-tree SHA-256 equals the source for all 6.
+- `web/src/reader/__tests__/bundle-manifest.json`: new `premade` key (`source`, `target`, `files` with path, bytes, SHA-256 of the 6 files); the existing entries are unchanged.
+- Staged blobs (`git cat-file blob :<path>`) have the SHA-256 of the source file for all 6; the HEAD blobs are checked again after the commit.
+- `npm test`: 33 files, 310 tests passed.
+**Caught, corrected, or changed my mind about:**
+- No test reads the `premade` key yet; the Pre_Made_Label_Test (`premade.test.ts`) belongs to a later task, so none was added here.
+**Went wrong or had to redo:**
+Nothing recorded.
