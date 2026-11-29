@@ -864,3 +864,13 @@ Nothing recorded.
 - Approach for the failure cases, chosen without asking (overnight run): no copy of the 158 MB model. Each case builds a temp bundle under pytest's `tmp_path` with a 4,096-byte fake `embedder.onnx` and a `contract.json` copied from the real one with `models.embedder.bytes` and `sha256` set to the fake file's values, then changes the fake file. The real file is checked only in the passing case.
 **Went wrong or had to redo:**
 Nothing recorded.
+**Feature:** spec (create-label task 11.1, `server/app/pipeline.py`)
+**Output:**
+- `server/app/pipeline.py`: `square_grid` (ceil(h/T), ceil(w/T)), `cut_squares` (row by row from the top left; edge padding by indexing with `min(y, h - 1)` and `min(x, w - 1)`), `paste_squares` (checks grid position, duplicates, shape and count; crops to w × h), `to_input` (float32 value / 255, RGB, NCHW `[1, 3, T, T]`), `to_u8` (`floor(clip(v, 0, 1) × 255 + 0.5)` in float32, as `quantise` in `training/calibration_sheet.py`), `mark_artwork(art, bits, run, tile)` (one `run(to_input(square), bits)` per square, output shape checked, pasted back). Imports only NumPy and the standard library.
+- `server/tests/test_pipeline.py`, 7 sanity tests: 538 × 806 gives a 3 × 2 grid and 6 runs; small edge-padding case; cut/paste round trip on a 538 × 806 artwork; `to_input` index mapping and `to_u8` inverse, clip and round half up (2.5 → 3); each run receives its own square (inverting run gives `255 - art`); wrong output shape raises; the module imports no ONNX Runtime.
+- Checks: `python -m pytest -q` in `/server`: 124 passed.
+**Caught, corrected, or changed my mind about:**
+- `calibration_sheet.mark_label` was read as reference only (not imported). It pads with `F.pad(..., mode="replicate")` and runs all squares in one batch; the server pads the same way by clamped indexing and runs one square per call (Requirement 6.1, 6.6).
+- Conservative choice made without asking (overnight run): the conversion arithmetic is float32, matching the reference's float32 tensors, rather than float64. The fixture comparison against `embedder_fixtures/whole_label/label.png` (design: 1,160 of 1,300,884 values off by 1) was not rerun here, because it needs the ONNX Runtime session of a later task.
+**Went wrong or had to redo:**
+- The first commit recorded `docs/kiro-log.md` as an empty file: the append and the `git add` were issued at the same time, so `git add` read the file while it was being rewritten (blob `e69de29`). A second amend raced the same way and staged the previous version. Found with `git show --stat` (866 lines deleted); re-staged the file and amended the unpushed commit. The working-tree file was intact throughout.
