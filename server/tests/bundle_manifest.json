@@ -188,5 +188,53 @@
       "bytes": 44150,
       "sha256": "a54ba5600f5b937c571a72148050f7cb0f4ac2c1775e794157a3d18e2c816a15"
     }
-  ]
+  ],
+  "samples": {
+    "source": "training/export/20261129-0c5d0ac",
+    "target": "server/samples",
+    "files": [
+      {
+        "path": "sample-1.png",
+        "source": "embedder_fixtures/whole_label/artwork.png",
+        "bytes": 57392,
+        "sha256": "1aa80a0594c1942401aa0d5e7599f617cf4e305ee29655cb1e63ecd8c02e0f8c"
+      },
+      {
+        "path": "sample_01.png",
+        "source": "samples/sample_01.png",
+        "bytes": 107378,
+        "sha256": "1ae862fa96a2d2bab7ac746990100dad3e8b74fa329ea8571b9103f36eb51554"
+      },
+      {
+        "path": "sample_02.png",
+        "source": "samples/sample_02.png",
+        "bytes": 36221,
+        "sha256": "b770cf78dfc109827c874aa8ed4bb1544c14eeb698c39b5e74f8c0a27eea4f07"
+      },
+      {
+        "path": "sample_03.png",
+        "source": "samples/sample_03.png",
+        "bytes": 75311,
+        "sha256": "45e7859522d15e0910162ec62ba7f2cc072530befcc57df2b919cd7355df698f"
+      },
+      {
+        "path": "sample_04.png",
+        "source": "samples/sample_04.png",
+        "bytes": 69452,
+        "sha256": "83e11c995c4533a107f5802a520068a305fdf1a41ad698e6842e0d092d41ca4b"
+      },
+      {
+        "path": "sample_05.png",
+        "source": "samples/sample_05.png",
+        "bytes": 44150,
+        "sha256": "a54ba5600f5b937c571a72148050f7cb0f4ac2c1775e794157a3d18e2c816a15"
+      },
+      {
+        "path": "manifest.json",
+        "source": "samples/manifest.json",
+        "bytes": 6953,
+        "sha256": "37da63028d1896e7733a389f547dc4ffbaa6afee7797c5f2767270774c23e672"
+      }
+    ]
+  }
 }

@@ -815,3 +815,15 @@ Nothing recorded.
 - `git lfs install --local` was not run: `.git/hooks/pre-push` already calls `git lfs pre-push`. No LFS objects were pushed.
 **Went wrong or had to redo:**
 - `ConvertTo-Json` in Windows PowerShell 5 wrote the manifest with wide padding; reformatted it with Node `JSON.stringify(m, null, 2)` (same data, LF line ends).
+**Feature:** spec (create-label task 10.2, Copy the Samples)
+**Output:**
+- `.gitattributes`: added `server/samples/** -text` after `server/models/** -text`, before staging the copies.
+- `server/samples/`: `sample-1.png` (copy of `embedder_fixtures/whole_label/artwork.png`, 57,392 bytes), `sample_01.png` … `sample_05.png` and `manifest.json` (6,953 bytes, CRLF line ends) copied unchanged from `/training/export/20261129-0c5d0ac/`. Byte count and SHA-256 of all 7 copies equal the bundle files and the 10.1 `files` entries (0 mismatches).
+- `server/tests/bundle_manifest.json`: new `samples` key with `source`, `target` (`server/samples`) and `files` (7 entries: `path` in `server/samples/`, `source` path in the bundle, bytes, SHA-256). The existing `files` list is unchanged.
+- `git check-attr text filter`: `text: unset`, `filter: unspecified` for the Samples; `git check-ignore` matches none of them. After the commit, the blob SHA-256 of each of the 7 files is checked against the bundle file (result in the task report).
+**Caught, corrected, or changed my mind about:**
+- The task says "bundle source path" without a format; recorded it relative to the bundle folder named in `samples.source`, matching the `path` convention of the existing `files` list.
+- Edited the manifest by text insertion instead of `ConvertTo-Json`, keeping 2-space indentation and LF line ends as in 10.1.
+- `.kiro/specs/create-label/tasks.md` and `tasks.meta.json` have uncommitted changes from the orchestrator; left unstaged.
+**Went wrong or had to redo:**
+Nothing recorded.

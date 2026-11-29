@@ -13,5 +13,8 @@ web/public/premade/** -text
 # to the bundle (contract.json has CRLF line ends). These lines come after the
 # embedder.onnx line and set only -text, so embedder.onnx keeps filter=lfs.
 server/models/** -text
+# The Samples under /server/samples/ are copies of bundle files (manifest.json
+# has CRLF line ends) and stay byte-identical to them.
+server/samples/** -text
 # Defensive: bundle files are never tracked, but never convert them either.
 training/export/** -text
