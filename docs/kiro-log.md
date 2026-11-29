@@ -549,3 +549,15 @@ Nothing recorded.
 - Checked the 33 untracked files before committing: no secrets, `.env`, model or checkpoint files. `print/wraps/` holds 9 PNG files, about 17 MB.
 **Went wrong or had to redo:**
 - Task 2's sub-agent was interrupted. `npm test`, `npm run test:fixtures` and `npm run build` have not run on the switch; task 2 stays in progress.
+
+**Feature:** spec (create-label, task 2, overnight run)
+**Output:**
+- Reviewed the six files of WIP commit `27d93e4` against task 2; no change needed. The app's bundle is `20261129-0c5d0ac` (`web/src/race/readerSource.ts`, `web/src/reader/__tests__/fixtures.ts`, `web/scripts/copy-bundle.mjs`, the hint in `bundle.fixtures.test.ts`, the comment in `web/src/reader/browser.ts`, the pinned ID in `web/src/race/__tests__/tileReader.test.ts`). `STAND_IN_BUNDLE_ID` unchanged.
+- `npm run copy-bundle`: 17 files (`contract.json`, `reader.onnx`, 15 `fixtures/` files) into `web/public/models/20261129-0c5d0ac/`, reader.onnx SHA-256 `3c8a9b67…10149fea` matches the contract.
+- `npm test`: 33 files, 310 tests passed. `npm run test:fixtures`: 6 files, 75 tests passed. `npm run build`: passed; `dist/` holds no `embedder.onnx`; the race chunk names only `20261129-0c5d0ac`.
+- The 16 non-contract files of `web/public/models/20261126-ba0ab4d/` and `20261129-0c5d0ac/` have equal SHA-256. `web/public/models/20261126-ba0ab4d/` kept (R2).
+- `.kiro/steering/model-bundle.md` names `20261129-0c5d0ac`, its source folder and copy set, and says its `reader.onnx` and `fixtures/` are those of `20261126-ba0ab4d` byte for byte (commit `9c00954`).
+**Caught, corrected, or changed my mind about:**
+- Question decided conservatively (user asleep): `bundle.test.ts`'s describe name and a comment in `pipeline.test.ts` still say `20261126-ba0ab4d`, though both now read the 20261129 contract. Left unchanged, because the task allows changing only the listed expectations. Rename them in a later task if wanted.
+**Went wrong or had to redo:**
+Nothing recorded.
