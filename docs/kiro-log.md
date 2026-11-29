@@ -582,3 +582,12 @@ Nothing recorded.
 - Question decided conservatively (user asleep): the task did not say whether the premade folder may hold files outside the manifest. Added a check that `web/public/premade/` holds exactly the manifest files and that the folders are exactly 1001, 1002, 1003, so an unrecorded file fails.
 **Went wrong or had to redo:**
 Nothing recorded.
+**Feature:** spec (create-label, task 4.1, overnight run)
+**Output:**
+- `web/src/reader/contract.ts`: new `EmbeddingSpec` (`pxPerMm`, `printDpi`, `tileMm`); `ReaderContract.embedding: EmbeddingSpec | null`, read from `embedding.px_per_mm`, `embedding.print_dpi` and `embedding.tile_mm` when `embedding` exists, else `null` (`20261126-ba0ab4d`). Each value must be a finite positive number; errors name the field. `|pxPerMm × tileMm − TILE_PX| < 1e-6` is required, else an error naming `embedding.px_per_mm`. No other change to `parseContract`.
+- `npm test`: 34 files, 322 tests passed (`bundle.test.ts` unchanged). `npm run build` (`tsc && vite build`): passed.
+**Caught, corrected, or changed my mind about:**
+- Question decided conservatively (user asleep): the task did not say whether zero or negative embedding values are allowed. They are rejected (must be positive), which only adds checks on fields the task introduces; the 20261129 values (7.68, 195.072, 50) pass.
+- Unit tests for the block are task 4.2 and were not added here.
+**Went wrong or had to redo:**
+- A one-off `node -e` import of `contract.ts` for a manual check failed on extensionless imports; dropped, since task 4.2 covers the values in Vitest.

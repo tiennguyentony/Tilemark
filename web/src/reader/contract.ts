@@ -24,6 +24,11 @@ export interface ReaderContract {
   /** reading.frames_averaged */
   readonly framesAveraged: number
   readonly flatten: FlattenSpec
+  /**
+   * The optional `embedding` block: PX_PER_MM, PRINT_DPI and the printed tile width in mm.
+   * null when the bundle has none (20261126-ba0ab4d). When present, pxPerMm × tileMm = TILE_PX.
+   */
+  readonly embedding: EmbeddingSpec | null
   readonly reader: {
     readonly file: string
     readonly bytes: number
@@ -31,6 +36,15 @@ export interface ReaderContract {
     readonly input: TensorSpec
     readonly output: TensorSpec
   }
+}
+
+export interface EmbeddingSpec {
+  /** embedding.px_per_mm (PX_PER_MM) */
+  readonly pxPerMm: number
+  /** embedding.print_dpi (PRINT_DPI) */
+  readonly printDpi: number
+  /** embedding.tile_mm */
+  readonly tileMm: number
 }
 
 type Json = Record<string, unknown>
@@ -72,6 +86,26 @@ function tensor(v: unknown, field: string): TensorSpec {
   return Object.freeze({ name: str(o.name, `${field}.name`), shape: Object.freeze(numArray(o.shape, `${field}.shape`)) })
 }
 
+function positive(v: unknown, field: string): number {
+  const n = num(v, field)
+  if (!(n > 0)) fail(field, `must be a positive number, got ${n}`)
+  return n
+}
+
+/** The optional `embedding` block; its px_per_mm × tile_mm must be TILE_PX. */
+function embeddingSpec(v: unknown, tilePx: number): EmbeddingSpec | null {
+  if (v === undefined) return null
+  const e = obj(v, 'embedding')
+  const pxPerMm = positive(e.px_per_mm, 'embedding.px_per_mm')
+  const printDpi = positive(e.print_dpi, 'embedding.print_dpi')
+  const tileMm = positive(e.tile_mm, 'embedding.tile_mm')
+  // 7.68 × 50 is not exact in binary floating point, so compare with a small tolerance.
+  if (!(Math.abs(pxPerMm * tileMm - tilePx) < 1e-6)) {
+    fail('embedding.px_per_mm', `× embedding.tile_mm must be TILE_PX (${tilePx}), got ${pxPerMm} × ${tileMm} = ${pxPerMm * tileMm}`)
+  }
+  return Object.freeze({ pxPerMm, printDpi, tileMm })
+}
+
 /** Check a parsed contract.json and return the fields the reader uses. Throws an Error naming the field. */
 export function parseContract(json: unknown): ReaderContract {
   const c = obj(json, '(root)')
@@ -103,6 +137,7 @@ export function parseContract(json: unknown): ReaderContract {
   if (!(range[0] > 0 && range[0] < range[1])) fail('camera.trained_px_per_tile', `must be [low, high] with 0 < low < high, got ${JSON.stringify(range)}`)
   const stream = numArray(camera.stream_px, 'camera.stream_px', 2)
   const reading = obj(c.reading, 'reading')
+  const embedding = embeddingSpec(c.embedding, tilePx)
 
   return Object.freeze({
     bundleId: str(c.bundle_id, 'bundle_id'),
@@ -112,6 +147,7 @@ export function parseContract(json: unknown): ReaderContract {
     streamShortSide: posInt(Math.min(stream[0], stream[1]), 'camera.stream_px'),
     framesAveraged: posInt(reading.frames_averaged, 'reading.frames_averaged'),
     flatten: Object.freeze({ target_size: Object.freeze([size[0], size[1]] as const), target_corners: Object.freeze(targetCorners) }),
+    embedding,
     reader: Object.freeze({
       file: str(r.file, 'models.reader.file'),
       bytes: posInt(r.bytes, 'models.reader.bytes'),
