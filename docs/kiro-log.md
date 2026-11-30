@@ -1178,3 +1178,11 @@ Nothing recorded.
 - Fixes the counterexample `#id=1&name=\ud800` (seed 384) from the earlier 18.3 entry: `decodeURIComponent` passes an unencoded lone surrogate through, so the parser returned it as a name. The test was not changed.
 **Went wrong or had to redo:**
 - Nothing recorded.
+**Feature:** spec (create-label task 18.4)
+**Output:**
+- `web/src/__tests__/fragment.test.ts`: new unit tests for the Fragment_Codec. `parseFragment` returns `null` for 28 cases: missing or empty id, `id=0`, `id=01`, `id=+1`, `id=-1`, `id= 1`, trailing and encoded spaces, `1.0`, `1e3`, `0x10`, `id=4294967296`, an 11-digit id, duplicate `id` and `name` keys, empty, `=`-less and missing name, bad escapes (`%`, `%G0`, `%E2%82`), encoded and raw lone surrogates, 61-code-point ASCII and astral names, `''` and `#`. Accept cases: with and without `#`, ID 1 and ID 4294967295, a 60-code-point astral name, pairs in either order with an extra key. `formatFragment` throws `RangeError` for ids 0, -1, 1.5, 4294967296, NaN and Infinity, and for empty, 61-code-point and lone-surrogate names.
+- `npm test`: 51 files, 550 tests, all passed.
+**Caught, corrected, or changed my mind about:**
+- No bug found in `web/src/fragment.ts`; it is unchanged. Overnight run, no questions asked.
+**Went wrong or had to redo:**
+- Nothing recorded.
