@@ -1125,3 +1125,12 @@ Nothing recorded.
 - No source file changed; `productId.ts` passed as written in task 17.2.
 **Went wrong or had to redo:**
 - Nothing recorded.
+**Feature:** spec (create-label task 17.4)
+**Output:**
+- `web/src/ui/create/__tests__/productIdCodec.properties.test.ts` (new): Property 14, one fast-check property at 200 runs with a fixed seed. Draws (random 32-bit values mixed with 0, 1001, 1002, 1003 and the neighbours 1, 1004, 0xffffffff) go to `pickProductId`; `messageBitsFor(id)` gives a 64-length Uint8Array of 0/1 values; `decodeMessage` returns that id with 0 corrected bits.
+- `npm test`: 48 files, 495 tests passed.
+**Caught, corrected, or changed my mind about:**
+- Chosen without asking (overnight run): the draws always end with 1 (allowed), so `pickProductId` cannot loop forever. The test also checks `correctedBits` is 0, which follows from an unchanged encode.
+- No source file and no file under `web/src/codec` changed.
+**Went wrong or had to redo:**
+- Nothing recorded.
