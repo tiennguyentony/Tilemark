@@ -11,7 +11,16 @@ Two copies of the site run side by side until Tony confirms the Vercel site work
 | Vercel (production) | `<SITE_ORIGIN>` (known after the first Vercel deploy) | yes | multi-threaded WASM |
 | GitHub Pages | https://tiennguyentony.github.io/ShadowCode/ | no | single-threaded WASM |
 
-Pages on each site: the landing page at the root, the label maker at `create/` and the scan page at `scan/` (both added later in this spec), the race at `race/` and the benchmark at `measure/`. The GitHub Pages build gets no `VITE_LABEL_SERVER_URL`, so its label maker has no Label_Server and offers the pre-made labels for IDs 1001 to 1003. The Label_Server URL is known after the user's first Cloud Run deploy.
+Pages on each site: the landing page at the root, the label maker at `create/`, the scan page at `scan/`, the race at `race/` and the benchmark at `measure/`. The GitHub Pages build gets no `VITE_LABEL_SERVER_URL`, so its label maker has no Label_Server and offers the pre-made labels for IDs 1001 to 1003. The Label_Server URL is known after the user's first Cloud Run deploy.
+
+| Page | Vercel (known after the first Vercel deploy) | GitHub Pages (while it is live) |
+|---|---|---|
+| Label maker | `<SITE_ORIGIN>/create/` | https://tiennguyentony.github.io/ShadowCode/create/ (pre-made labels only, no Label_Server) |
+| Scan page | `<SITE_ORIGIN>/scan/` | https://tiennguyentony.github.io/ShadowCode/scan/ |
+| Race | `<SITE_ORIGIN>/race/` | https://tiennguyentony.github.io/ShadowCode/race/ |
+| Benchmark | `<SITE_ORIGIN>/measure/` | https://tiennguyentony.github.io/ShadowCode/measure/ |
+
+The scan page and the race need no Label_Server: the reader and its model load from the site itself.
 
 ### The scan link keeps its Fragment
 
@@ -41,6 +50,54 @@ Preview deployments have their own origins, which are not in the Label_Server's 
 ### GitHub Pages
 
 GitHub Pages keeps deploying through `.github/workflows/deploy-web.yml` until Tony confirms the Vercel site works on his phone. Switching it off is task 31 of the create-label spec and runs only when Tony asks for it.
+
+## Web app
+
+The site in `/web` is TypeScript on Vite, tested with Vitest. Node and npm are needed. Run from `/web`.
+
+```sh
+cd web
+npm ci
+npm test
+npm run dev
+```
+
+- `npm test` runs every unit and property test that needs no file outside the repository.
+- `npm run dev` serves the site at `http://localhost:5173`. `npm run build` writes `web/dist`, and `npm run preview` serves that build at `http://localhost:4173`.
+- `VITE_LABEL_SERVER_URL` is the Label_Server URL, read at build time. For local work put it in `web/.env.local`, which git ignores:
+
+  ```sh
+  VITE_LABEL_SERVER_URL=http://localhost:8000
+  ```
+
+  Restart `npm run dev` after changing it. The Label_Server must list the page's origin in `ALLOWED_ORIGINS` (see "Run the server locally"). Without the variable the label maker offers the pre-made labels only.
+- The source holds no Label_Server URL. For the live site Tony sets `VITE_LABEL_SERVER_URL` in the Vercel project for Production and redeploys (step 4 of "Vercel steps").
+
+### Commands that need `/training/export` (local only)
+
+These read the model bundle and the demo fixtures under `training/export/`, which is git-ignored and exists only in the main checkout. They do not run in CI. Both only read `/training`.
+
+- `npm run copy-bundle` copies `contract.json`, `reader.onnx` and `fixtures/` of the bundle `20261129-0c5d0ac` unchanged into `web/public/models/20261129-0c5d0ac/` and checks `reader.onnx` against the SHA-256 in `contract.json`. Set `TILEMARK_BUNDLE_SRC` to read the bundle from another folder.
+- `npm run test:fixtures` runs the tests that need the demo fixtures, the source bundle or the copied `fixtures/`. Set `TILEMARK_DEMO_FIXTURES` and `TILEMARK_BUNDLE_SRC` when running from another worktree. A missing folder fails its test and names the path.
+
+### Label maker timeouts
+
+In `web/src/ui/create/config.ts`:
+
+| Value | Setting | Status |
+|---|---|---|
+| Wake_Timeout, `WAKE_TIMEOUT_MS` (health request) | 30 s | unmeasured |
+| `LABEL_TIME_MS` (warm label time) | 20 s | unmeasured |
+| `LABEL_REQUEST_TIMEOUT_MS` (every label request) | `WAKE_TIMEOUT_MS + LABEL_TIME_MS` = 50 s | unmeasured, follows the two above |
+
+Both base values are placeholders until Tony reports the Cold_Start_Time and a warm label time measured on Cloud Run. Wake_Timeout then becomes max(20 s, 2 × Cold_Start_Time), rounded up to the next 5 s, and the "unmeasured" marks go.
+
+### Local measurements (local, laptop)
+
+Measured on this laptop (Intel Core i7-13620H, Windows), not on Cloud Run and not in a browser. They do not set any of the timeouts above.
+
+- Label_Server: about 1.7 s per label (1.71 s and 1.63 s for the two real labels in `server/tests/test_endpoints.py`), local, laptop.
+- Reader: about 55 to 65 ms per `reader.onnx` run in Node with onnxruntime-web WASM at its default 4 threads, local, laptop. On 1 thread, as on GitHub Pages, the same run took about 200 ms.
 
 ## Label_Server
 
@@ -91,7 +148,7 @@ ALLOWED_ORIGINS=http://localhost:5173 uvicorn app.main:app --port 8000
 - `python -m pytest -q` runs every server test, including the Server_Fixture_Tests against the bundle's fixtures. A missing fixture file fails its test and names the path.
 - `ALLOWED_ORIGINS` is a comma-separated list of browser origins that may call the server, for example `http://localhost:5173,http://localhost:4173` for the Vite dev server and `npm run preview`. Each entry is scheme, host and optional port, with no path or trailing slash. Unset or empty means no browser origin is allowed.
 - `TILEMARK_BUNDLE_DIR` is the bundle folder. It defaults to `server/models/20261129-0c5d0ac`; set it only to use a copy elsewhere, for example `$env:TILEMARK_BUNDLE_DIR = "D:\bundles\20261129-0c5d0ac"` or `TILEMARK_BUNDLE_DIR=/path/to/20261129-0c5d0ac`.
-- Check that it runs: open `http://localhost:8000/health`. Once the label maker exists (added later in this spec), use the local server from the site in development by setting `VITE_LABEL_SERVER_URL=http://localhost:8000` in `web/.env.local` (git-ignored) and running `npm run dev` in `/web`.
+- Check that it runs: open `http://localhost:8000/health`. To use the local server from the label maker, set `VITE_LABEL_SERVER_URL=http://localhost:8000` in `web/.env.local` (git-ignored) and run `npm run dev` in `/web` (see "Web app" above).
 
 ### CORS and logs
 

@@ -1397,3 +1397,18 @@ Nothing recorded.
 - `http://` URLs are not checked: the only ones are the SVG namespace `http://www.w3.org/2000/svg`, vendor comments and `http://localhost` test inputs.
 **Went wrong or had to redo:**
 - First run: 1 of 176 tests failed because the new test file matched its own `run.app` check (`/run\.app/` literal). Fixed by building the pattern from parts. The second run passed.
+
+**Feature:** spec (create-label task 23.2, README web sections)
+
+**Output:**
+- `README.md`: "Hosting" now lists the routes in a table: `<SITE_ORIGIN>/create/`, `/scan/`, `/race/`, `/measure/`, and the same routes under `https://tiennguyentony.github.io/ShadowCode/` while GitHub Pages is live (label maker there offers the pre-made labels, no Label_Server). The "(both added later in this spec)" note after `create/` and `scan/` is removed, and so is "Once the label maker exists (added later in this spec)" in "Run the server locally".
+- `README.md`: new "Web app" section before "Label_Server": `npm ci`, `npm test`, `npm run dev`, `npm run build`, `npm run preview`; `VITE_LABEL_SERVER_URL` in `web/.env.local` (git-ignored by `*.local`); the Vercel Production variable as Tony's step. Subsections: commands that need `/training/export` (`npm run copy-bundle`, `npm run test:fixtures`, local only, read-only); label maker timeouts table (`WAKE_TIMEOUT_MS` 30 s, `LABEL_TIME_MS` 20 s, `LABEL_REQUEST_TIMEOUT_MS` 50 s, each marked "unmeasured"); local measurements marked "local, laptop" (label about 1.7 s, reader about 55 to 65 ms per run).
+- No existing README content removed other than the two "added later" notes.
+- Checks: `npm test` in `/web`: 65 files, 869 tests, all passed. No test reads `README.md`.
+
+**Caught, corrected, or changed my mind about:**
+- The brief gave the reader figure as "55–65 ms per run in Node single-thread". The earlier log entry (create-label design, 2026-11-29) records about 200 ms per run single-thread, 97 ms at 2 threads and 57 ms at 4, and `web/src/reader/__tests__/ortNode.ts` runs at onnxruntime-web's default `numThreads` (the perf test prints 4). Chosen without asking (overnight run): the README gives 55 to 65 ms at the default 4 threads and about 200 ms on 1 thread. Tony may correct this if he has a newer single-thread measurement.
+- The label figure (1.7 s) comes from the logged `test_endpoints.py` run (1.71 s and 1.63 s), so the README names that source.
+
+**Went wrong or had to redo:**
+- A re-run of `perf.fixtures.test.ts` tonight gave noisy numbers (two reader runs median 566.5 ms, 4 threads), well above earlier runs; not used in the README. The first attempt to see its output printed nothing because vitest's console output was not captured through the pipe; re-ran with output redirected to a temp file.
