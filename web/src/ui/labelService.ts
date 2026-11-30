@@ -19,7 +19,11 @@
  * This module does not import /create/'s labelClient.ts (create-label isolation rule); it shares
  * only the pure ID and bits helpers. `fetch` and the timers are injected so the tests run in Node.
  */
+import { parseServerUrl } from './create/config'
 import { messageBitsFor, pickProductId } from './create/productId'
+
+/** The env var with the Label_Server base URL; the same one /create/ reads. */
+export const SERVER_URL_ENV = 'VITE_LABEL_SERVER_URL'
 
 /** Abort the request after this long. A Cloud Run cold start adds a few seconds to the 3 to 4 s. */
 export const LABEL_TIMEOUT_MS = 60_000
@@ -199,25 +203,6 @@ export function createLabelService(base: string, deps: LabelServiceDeps = browse
 // Which service this build uses
 // ---------------------------------------------------------------------------
 
-/**
- * The base URL: `https://…`, or `http://localhost:<port>` for development. Returned without a
- * trailing slash; null when empty or not accepted.
- */
-export function parseServiceUrl(raw: unknown): string | null {
-  if (typeof raw !== 'string' || raw.trim() === '') return null
-  let url: URL
-  try {
-    url = new URL(raw.trim())
-  } catch {
-    return null
-  }
-  if (url.username || url.password || url.search || url.hash) return null
-  const https = url.protocol === 'https:' && url.hostname !== ''
-  const local = url.protocol === 'http:' && (url.hostname === 'localhost' || url.hostname === '127.0.0.1')
-  if (!https && !local) return null
-  return url.href.replace(/\/+$/, '')
-}
-
 export type ServiceChoice =
   | { readonly kind: 'real'; readonly base: string }
   /** Dev only: the URL is empty and the page runs under `vite` (npm run dev). */
@@ -225,12 +210,13 @@ export type ServiceChoice =
   | { readonly kind: 'notConfigured'; readonly technical: string }
 
 export function chooseService(rawUrl: unknown, dev: boolean): ServiceChoice {
-  const base = parseServiceUrl(rawUrl)
+  // The same rules as /create/: https://…, or http://localhost:<port> for development.
+  const base = parseServerUrl(rawUrl)
   if (base !== null) return { kind: 'real', base }
   const empty = typeof rawUrl !== 'string' || rawUrl.trim() === ''
   if (empty && dev) return { kind: 'mock' }
   return {
     kind: 'notConfigured',
-    technical: empty ? 'VITE_LABEL_SERVICE_URL is empty' : 'VITE_LABEL_SERVICE_URL must be https:// or http://localhost:<port>',
+    technical: empty ? `${SERVER_URL_ENV} is empty` : `${SERVER_URL_ENV} must be https:// or http://localhost:<port>`,
   }
 }

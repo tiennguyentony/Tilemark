@@ -59,7 +59,7 @@
   - `/make/`'s client sends `POST /label` (multipart/form-data): `bits` = `encodeMessage(id)` with an ID chosen like `/create/` (random, not 0, not 1001 to 1003), plus exactly one of `sample_id` or `artwork`. The reply is a synchronous 200 `image/png`, with no job and no polling
   - Map the JSON errors (400, 404, 413, 415, 500) to plain messages with the technical line; show a loading state for the 3 to 4 s request; keep the dev mock when the URL is empty
   - _Requirements: 4.3, 4.4, 4.5_
-- [ ] 9. One env var: `/make/` reads `VITE_LABEL_SERVER_URL` like `/create/`; remove `VITE_LABEL_SERVICE_URL` from code, docs and tests
+- [x] 9. One env var: `/make/` reads `VITE_LABEL_SERVER_URL` like `/create/`; remove `VITE_LABEL_SERVICE_URL` from code, docs and tests
 - [ ] 10. Product names for IDs 1001 to 1003 in `web/src/config.ts` (skipped while the names given are placeholders)
 - [ ] 11. Landing label: copy `web/public/premade/1001/label.png` to `web/public/label-1001.png`
   - _Requirements: 2.1_

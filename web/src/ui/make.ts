@@ -2,7 +2,7 @@
  * Make a label page (web-ui spec task 5, Requirement 4).
  *
  * - State and copy rules: ./makeState.ts. Service client: ./labelService.ts.
- * - With VITE_LABEL_SERVICE_URL empty, `npm run dev` uses ./labelServiceMock.ts (loaded only
+ * - With VITE_LABEL_SERVER_URL empty (the same env var as /create/), `npm run dev` uses ./labelServiceMock.ts (loaded only
  *   behind import.meta.env.DEV, so it is not in a production build) and the page says
  *   "Mock label service". A production build without the URL shows "Label service not configured".
  * - Names and service URLs reach the DOM through textContent and element properties only.
@@ -66,7 +66,7 @@ const PRESET_URLS = [1, 2, 3].map((n) => new URL(`../artwork/artwork-${n}.png`, 
 // Service
 // ---------------------------------------------------------------------------
 
-const choice = chooseService(import.meta.env.VITE_LABEL_SERVICE_URL, import.meta.env.DEV)
+const choice = chooseService(import.meta.env.VITE_LABEL_SERVER_URL, import.meta.env.DEV)
 let makeLabel: MakeLabel | null = choice.kind === 'real' ? createLabelService(choice.base) : null
 const notConfigured: MakeError | null =
   choice.kind === 'notConfigured' ? { message: LABEL_ERROR_COPY.notConfigured, technical: choice.technical } : null

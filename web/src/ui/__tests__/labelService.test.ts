@@ -13,9 +13,10 @@ import {
   LABEL_ERROR_COPY,
   LABEL_TIMEOUT_MS,
   LabelServiceError,
-  parseServiceUrl,
+  SERVER_URL_ENV,
   type LabelServiceDeps,
 } from '../labelService'
+import { parseServerUrl } from '../create/config'
 import { createMockLabelService, MOCK_DURATION_MS } from '../labelServiceMock'
 
 const BASE = 'https://labels.example'
@@ -151,12 +152,24 @@ describe('names and URLs', () => {
     expect(cleanName('')).toBeNull()
   })
 
-  it('parseServiceUrl accepts https and localhost only', () => {
-    expect(parseServiceUrl('https://labels.example/')).toBe('https://labels.example')
-    expect(parseServiceUrl('http://localhost:8080')).toBe('http://localhost:8080')
-    expect(parseServiceUrl('http://labels.example')).toBeNull()
-    expect(parseServiceUrl('https://labels.example/?a=1')).toBeNull()
-    expect(parseServiceUrl('')).toBeNull()
+  it('chooseService uses the same URL rules as /create/ (parseServerUrl)', () => {
+    for (const raw of ['https://labels.example/', 'http://localhost:8080', 'http://labels.example', 'https://labels.example/?a=1', 'http://localhost', '']) {
+      const base = parseServerUrl(raw)
+      const choice = chooseService(raw, false)
+      expect(choice.kind, raw).toBe(base === null ? 'notConfigured' : 'real')
+      if (base !== null) expect(choice).toEqual({ kind: 'real', base })
+    }
+  })
+
+  it('/make/ and /create/ read one env var, VITE_LABEL_SERVER_URL', () => {
+    expect(SERVER_URL_ENV).toBe('VITE_LABEL_SERVER_URL')
+    const make = readFileSync(resolve(import.meta.dirname, '../make.ts'), 'utf8')
+    expect(make).toContain('import.meta.env.VITE_LABEL_SERVER_URL')
+    const example = readFileSync(resolve(import.meta.dirname, '../../../.env.example'), 'utf8')
+    expect(example).toMatch(/^VITE_LABEL_SERVER_URL=$/m)
+    expect(example).not.toContain('VITE_LABEL_SERVICE_URL')
+    expect(make).not.toContain('VITE_LABEL_SERVICE_URL')
+    expect(chooseService('', false)).toEqual({ kind: 'notConfigured', technical: 'VITE_LABEL_SERVER_URL is empty' })
   })
 })
 

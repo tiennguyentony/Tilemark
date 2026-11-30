@@ -173,3 +173,11 @@ To use the real label service, copy `web/.env.example` to `web/.env.local` and s
 - Result: build passes; `npm test` 78 files, 1026 passed.
 - Not covered by this task: a `/make/` label gets a new random ID, and a phone's Scan page only confirms IDs in its catalog (1001 to 1003, plus the ID in the `#id=…&name=…` fragment that `/create/`'s QR code carries). Without that fragment the phone will not show the product. See the morning notes for Tony.
 - Known difference: the server returns the whole label (tags and surround, 876 × 1144) while "Original" shows only the artwork, so the two previews do not look the same as the copy says.
+### Task 9: One env var (done)
+
+- `/make/` now reads `VITE_LABEL_SERVER_URL`, the name `/create/` uses, and checks it with `/create/`'s `parseServerUrl` (`https://…` or `http://localhost:<port>`), so both pages accept the same URLs. `VITE_LABEL_SERVICE_URL` is gone from `web/` (code, tests, `.env.example`).
+- `web/.env.example`: one variable, with a note on what an empty value does on each page.
+- `.kiro/specs/web-ui/design.md` "Label service (Cloud Run)": replaced the proposed job and poll contract with the `/server` contract and the env var; "Inputs still needed" item 1 now names the Cloud Run URL.
+- Tests: `labelService.test.ts` checks that `chooseService` matches `parseServerUrl` and that `make.ts` and `.env.example` use only `VITE_LABEL_SERVER_URL`.
+- Result: build passes; `npm test` 78 files, 1027 passed.
+- Left as they are: earlier entries in this log and in `docs/kiro-log.md` that name `VITE_LABEL_SERVICE_URL` (the log rule says not to edit earlier entries), and `design/tilemark-design/HANDOFF.md` Decision 1, which still names it. `/design` is the designer's handoff and not in Kiro's ownership list in `boundaries.md`.

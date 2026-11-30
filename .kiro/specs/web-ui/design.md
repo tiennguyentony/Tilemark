@@ -43,29 +43,29 @@ Fonts: IBM Plex Sans and IBM Plex Mono, 400 and 500, Latin subset, WOFF2 in `web
 
 ## Label service (Cloud Run)
 
-The make page calls a Cloud Run service over HTTPS. The service is built and deployed outside `/web`. The web app only needs its base URL, set with `VITE_LABEL_SERVICE_URL` in `web/.env` (with a `web/.env.example` checked in).
+The make page calls the Label_Server in `/server` (create-label spec), deployed on Cloud Run, the same service `/create/` uses. The web app reads its base URL from `VITE_LABEL_SERVER_URL` (one env var for both pages, documented in `web/.env.example`), with `/create/`'s URL rules: `https://…`, or `http://localhost:<port>` for development.
 
-Proposed contract. Confirm it with the service before task 5.3, and change the client, not the UI, if it differs.
+Contract (from `server/app/main.py` and `server/app/request.py`; confirmed against the deployed service on 2026-11-30, tasks 8 and 9):
 
 ```
-POST {base}/labels
-  Content-Type: multipart/form-data
-  name: string (1–60 characters)
-  artwork: PNG or JPEG file (a preset is uploaded as its own PNG)
-→ 202 { "jobId": "abc123" }
+POST {base}/label
+  Content-Type: multipart/form-data   (no custom headers, so no CORS preflight)
+  bits:      64 characters 0/1, encodeMessage(id)
+  sample_id: a Sample_ID from GET /health     } exactly one of the two
+  artwork:   PNG or JPEG file, at most 10 MiB } (each side 64 to 6000 px)
+→ 200 image/png (876 x 1144 px, 195.072 dpi), header X-Tilemark-Bundle-Id
+→ 400 / 404 / 413 / 415 / 500 JSON { "error": "…", "field"?: "…" }
 
-GET {base}/labels/{jobId}
-→ 200 { "status": "running", "progress": 0.0–1.0 }
-→ 200 { "status": "done", "id": 1004, "name": "…", "markedUrl": "https://…png", "originalUrl": "https://…png" }
-→ 200 { "status": "failed", "error": "message" }
+GET {base}/health
+→ 200 { "status": "ok", "bundle_id": "…", "samples": [ … ], "uploads": true }
 ```
 
-- The client polls every 500 ms while `status` is `running` and drives the progress bar from `progress`.
-- The client gives up after 60 s with "The label took too long. Try again". A Cloud Run cold start can add a few seconds before the first `running` reply.
-- The service must allow CORS from the web origin, including `http://localhost:5173` for development.
-- Download saves `markedUrl` as `tilemark-<id>.png`.
+- The page picks the product ID like `/create/` (random 32-bit, never 0 or 1001 to 1003) and never sends the product name.
+- The reply is synchronous (3 to 4 s warm). There is no progress, so the marking state shows "Usually 3 to 4 s" and no bar. The client gives up after 60 s with "The label took too long. Try again".
+- The service allows CORS only for the origins in its `ALLOWED_ORIGINS` env var (`server/app/config.py`), set on Cloud Run. Include the web origin and `http://localhost:5173` for development.
+- Download saves the returned PNG as `tilemark-<id>.png`.
 - Print opens the browser print dialog with only the marked label, at 114 × 149 mm.
-
+- With `VITE_LABEL_SERVER_URL` empty, `npm run dev` uses a mock that returns the artwork unmarked; a production build shows "Label service not configured".
 ## Scan states
 
 ```
@@ -116,6 +116,6 @@ submitting|marking --failed or timeout--> form (inputs kept, error shown)
 
 ## Inputs still needed from Tony
 
-1. The Cloud Run base URL, and confirmation of the label service contract above.
+1. The Cloud Run base URL: https://tilemark-label-809072094932.us-central1.run.app (contract confirmed, see above).
 2. The product names for IDs 1001 to 1003.
 3. The marked label PNG for ID 1001.
