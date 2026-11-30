@@ -93,3 +93,13 @@
   - In a production build without a URL, the form shows "Label service not configured" (with `VITE_LABEL_SERVICE_URL is empty` as the technical line) as soon as the page opens, and again on submit.
   - Download fetches `markedUrl` into a Blob, so the file name works across origins. This needs CORS on the PNG URL. On failure it shows "The download did not start. Try again" with the technical line.
   - Print CSS uses `mm` (114 × 149 mm, 10 mm page margin), which is not a token.
+### Task 6: Camera check page (done)
+
+- `web/measure/index.html`: tokens and `base.css` only, wordmark row with "Camera check" on the right, a visually hidden `<h1>`, the camera `<select>` as a 48 px token field with its label above, Freeze and Save frame as secondary buttons, Clear measurements as a text button, the benchmark buttons as secondary buttons. Plain labels without colons or pipes: "Stream", "Camera name", "WebGPU" as a definition list, "Measurements", "Average of the last 5". Same element IDs, so `measure.ts` logic and `readerBench.ts` are unchanged.
+- `web/src/ui/measure.ts`: mounts the wordmark; camera failures use `cameraErrors.ts` (same copy as Scan: plain line, steps, technical line); marker colours come from `--tm-error` (points) and `--tm-bg` (line) instead of hex values; one-line copy without trailing periods.
+- `web/src/__tests__/hosting.test.ts` (create-label): added `make/index.html` to the HTML entries and `make` / `artwork` to the root-absolute path check, so the new page gets the same sub-path and same-origin checks.
+- Tests: new `measurePage.test.ts`.
+- Browser check at 375 × 812 with a fake camera and at 1280 × 800 with the camera denied (shows "Allow camera access for this site, then reload", the steps and `NotAllowedError: Permission denied`).
+- **Went wrong:** one desktop screenshot run had no fake camera flag, and my CDP script granted camera permission, so headless Chrome opened this laptop's real webcam for a few seconds and the screenshot showed the room. I deleted the screenshot (it was only in my temp folder, never in the repo) and changed the script to deny the camera unless a fake device is used.
+- Result: build passes; `npm test` 78 files, 1023 passed.
+- Choices the spec did not settle: "Label" became "Camera name" (the track label), so it does not read like a Tilemark label. The Camera check page has no Reload button for camera errors (it has no primary action); the copy still says to reload.

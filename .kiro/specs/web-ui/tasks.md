@@ -45,7 +45,7 @@
   - [x] 5.4 900 px+ layout from the `A-Make-Desktop*` designs, with the "No printer?" line on the result
     - _Requirements: 4.6, 4.7_
 
-- [ ] 6. Camera check page
+- [x] 6. Camera check page
   - Tokens, wordmark row with "Camera check", 44 px controls, plain labels, shared camera errors
   - _Requirements: 5.1_
 

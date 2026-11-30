@@ -57,7 +57,7 @@ describe('GitHub workflows', () => {
 })
 
 // HTML entries: the Vite inputs that exist now; scan/ and create/ join once their pages are added.
-const HTML_ENTRIES = ['index.html', 'measure/index.html', 'race/index.html', 'scan/index.html', 'create/index.html']
+const HTML_ENTRIES = ['index.html', 'measure/index.html', 'race/index.html', 'scan/index.html', 'create/index.html', 'make/index.html']
   .map((p) => resolve(WEB, p))
   .filter((p) => existsSync(p))
 
@@ -75,7 +75,7 @@ describe('two hosts, one build (Decision 21)', () => {
     expect(read(resolve(WEB, 'vite.config.ts'))).toMatch(/base:\s*'\.\/'/)
   })
   // A string literal that starts with a root-absolute site path breaks under /ShadowCode/ on GitHub Pages.
-  const ROOT_ABSOLUTE = /(['"`])\/(?:models|premade|samples|assets|race|scan|create|measure)\//
+  const ROOT_ABSOLUTE = /(['"`])\/(?:models|premade|samples|assets|race|scan|create|measure|make|artwork)\//
   const files = [...filesUnder(resolve(WEB, 'src')).filter((p) => !isTest(p)), ...HTML_ENTRIES]
   it.each(files.map(rel))('%s has no root-absolute site path', (file) => {
     const hits = read(resolve(REPO, file))

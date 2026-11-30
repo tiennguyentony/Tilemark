@@ -1,8 +1,10 @@
 // Camera calibration page: freeze a frame, tap two points 1 cm apart on a ruler,
 // read the distance in stream pixels. Save frame downloads the frozen frame as PNG.
 
+import { cameraErrorCopy, cameraUnavailableCopy, type CameraErrorCopy } from './cameraErrors'
 import { frameFileName } from './frameName'
 import { mountReaderBench } from './readerBench'
+import { mountWordmark } from './wordmark'
 
 const MAX_MEASUREMENTS = 5
 
@@ -22,7 +24,13 @@ const canvas = $<HTMLCanvasElement>('frame')
 const listEl = $('list')
 const avgEl = $('avg')
 
+mountWordmark($('wordmark'), { home: '../', pageName: 'Camera check' })
+
 const ctx = canvas.getContext('2d')!
+// Marker colours from tokens.css: error red for the tapped points, page dark for the line.
+const css = getComputedStyle(document.documentElement)
+const MARK_POINT = css.getPropertyValue('--tm-error').trim()
+const MARK_LINE = css.getPropertyValue('--tm-bg').trim()
 // Untouched copy of the frozen frame, used to redraw under the markers.
 const frozen = document.createElement('canvas')
 const frozenCtx = frozen.getContext('2d')!
@@ -34,8 +42,24 @@ let isFrozen = false
 let points: Point[] = []
 const measurements: number[] = []
 
-function showError(msg: string) {
-  errorEl.textContent = msg
+/** A plain line in the error colour, and optionally steps and the technical line (same copy as Scan). */
+function showError(msg: string, detail?: string, technical?: string) {
+  errorEl.replaceChildren()
+  if (!msg) return
+  const add = (cls: string, text: string | undefined) => {
+    if (!text) return
+    const p = document.createElement('p')
+    p.className = cls
+    p.textContent = text
+    errorEl.append(p)
+  }
+  add('tm-error', msg)
+  add('detail', detail)
+  add('tm-meta', technical)
+}
+
+function showCameraError(copy: CameraErrorCopy) {
+  showError(copy.message, copy.steps, copy.technical)
 }
 
 function updateInfo() {
@@ -44,7 +68,7 @@ function updateInfo() {
   const s = track.getSettings()
   // videoWidth/videoHeight are the decoded frame size, i.e. what Freeze captures.
   resEl.textContent = `${video.videoWidth}x${video.videoHeight} (settings ${s.width}x${s.height}${s.frameRate ? ` @ ${Math.round(s.frameRate)} fps` : ''})`
-  labelEl.textContent = track.label || '(no label)'
+  labelEl.textContent = track.label || 'none given'
 }
 
 async function fillCameraList(activeId: string | undefined) {
@@ -75,7 +99,7 @@ async function startCamera(deviceId?: string) {
   try {
     stream = await navigator.mediaDevices.getUserMedia({ video: video_, audio: false })
   } catch (e) {
-    showError(`getUserMedia failed: ${(e as Error).name}: ${(e as Error).message}`)
+    showCameraError(cameraErrorCopy(e))
     return
   }
   video.srcObject = stream
@@ -103,7 +127,7 @@ function freeze() {
   canvas.hidden = false
   saveBtn.disabled = false
   freezeBtn.textContent = 'Live'
-  hintEl.textContent = 'Tap two points 1 cm apart on the ruler.'
+  hintEl.textContent = 'Tap two points 1 cm apart on the ruler'
 }
 
 function unfreeze() {
@@ -121,7 +145,7 @@ function redraw() {
   // Marker size scales with the frame so it stays visible at any resolution.
   const r = Math.max(4, canvas.width / 200)
   ctx.lineWidth = Math.max(1, r / 3)
-  ctx.strokeStyle = '#ff0040'
+  ctx.strokeStyle = MARK_POINT
   for (const p of points) {
     ctx.beginPath()
     ctx.moveTo(p.x - r * 2, p.y)
@@ -131,7 +155,7 @@ function redraw() {
     ctx.stroke()
   }
   if (points.length === 2) {
-    ctx.strokeStyle = '#00e0ff'
+    ctx.strokeStyle = MARK_LINE
     ctx.beginPath()
     ctx.moveTo(points[0].x, points[0].y)
     ctx.lineTo(points[1].x, points[1].y)
@@ -149,7 +173,7 @@ function renderMeasurements() {
   )
   avgEl.textContent = measurements.length
     ? (measurements.reduce((a, b) => a + b, 0) / measurements.length).toFixed(2)
-    : '-'
+    : '–'
 }
 
 canvas.addEventListener('pointerdown', (ev) => {
@@ -167,7 +191,7 @@ canvas.addEventListener('pointerdown', (ev) => {
     measurements.push(d)
     if (measurements.length > MAX_MEASUREMENTS) measurements.shift()
     renderMeasurements()
-    hintEl.textContent = `Last: ${d.toFixed(1)} px. Tap again for another pair, or press Live.`
+    hintEl.textContent = `Last pair ${d.toFixed(1)} px. Tap again for another pair, or press Live`
   }
   redraw()
 })
@@ -178,7 +202,7 @@ function saveFrame() {
   const name = frameFileName(frozen.width, frozen.height, new Date())
   frozen.toBlob((blob) => {
     if (!blob) {
-      showError('Save frame failed: the frame could not be encoded as PNG.')
+      showError('The frame did not save. Try again', undefined, 'HTMLCanvasElement.toBlob returned null')
       return
     }
     const url = URL.createObjectURL(blob)
@@ -201,14 +225,14 @@ cameraSelect.addEventListener('change', () => startCamera(cameraSelect.value))
 async function checkWebGpu() {
   const gpu = (navigator as Navigator & { gpu?: { requestAdapter(): Promise<unknown> } }).gpu
   if (!gpu) {
-    gpuEl.textContent = 'no (navigator.gpu missing)'
+    gpuEl.textContent = 'no, navigator.gpu is missing'
     return
   }
   try {
     const adapter = await gpu.requestAdapter()
-    gpuEl.textContent = adapter ? 'yes (adapter found)' : 'navigator.gpu present, but no adapter'
+    gpuEl.textContent = adapter ? 'yes, adapter found' : 'no adapter, navigator.gpu is present'
   } catch (e) {
-    gpuEl.textContent = `navigator.gpu present, requestAdapter failed: ${(e as Error).message}`
+    gpuEl.textContent = `requestAdapter failed, ${(e as Error).name}: ${(e as Error).message}`
   }
 }
 
@@ -217,7 +241,7 @@ mountReaderBench({ auto: $<HTMLButtonElement>('bench-auto'), wasm: $<HTMLButtonE
 checkWebGpu()
 renderMeasurements()
 if (!navigator.mediaDevices?.getUserMedia) {
-  showError('getUserMedia is not available. The page must be served over HTTPS or from localhost.')
+  showCameraError(cameraUnavailableCopy(globalThis.isSecureContext === true))
 } else {
   startCamera()
 }
