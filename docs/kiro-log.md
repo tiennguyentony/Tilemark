@@ -1337,3 +1337,13 @@ Nothing recorded.
 - No new tests here: the pure helpers are for task 20.4's `createScreenState.test.ts`.
 **Went wrong or had to redo:**
 - Nothing recorded.
+
+**Feature:** spec (create-label task 20.4)
+**Output:**
+- `web/src/ui/create/__tests__/createScreenState.test.ts`: 18 unit tests of `createScreenState.ts`. Create disabled for invalid names (empty, blank, 61 characters, lone surrogate) and during attempts or a shown result; a 4xx gives the error state and re-enables Create; too-plain re-enables Create; no Server_URL gives the unreachable state offering Pre_Made_IDs 1001 to 1003 with the no-server copy; health timeout, network, 5xx and 4xx give the same unreachable state; offered Samples are the static list before the health answer, then the intersection in static order.
+- Task 20.3's choices covered: Create enabled in the unreachable state while a Server_URL exists; disabled with no Server_URL or a failed Reader_Core; a health list with none of the six Samples gives no selection, Create disabled, and `web/create/index.html` holds the `samples-empty` message.
+- `npm test`: 62 files, 677 tests passed. `tsc --noEmit` clean.
+**Caught, corrected, or changed my mind about:**
+- The "none of the six" message lives in the page markup, not in a pure function, so the test checks the `samples-empty` paragraph in `web/create/index.html` rather than adding a DOM environment. No bug found in `createScreenState.ts`.
+**Went wrong or had to redo:**
+- Nothing recorded.
