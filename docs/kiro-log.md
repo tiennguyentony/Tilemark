@@ -1208,3 +1208,12 @@ Nothing recorded.
 - Chosen without asking: the Scanner property uses the base's Confirmation_Count (2 or 3), as design Property 19 states; the "second consecutive Decode_Result" wording of the task is checked separately with the app base (count 2).
 **Went wrong or had to redo:**
 - Nothing recorded.
+**Feature:** spec (create-label task 18.8)
+**Output:**
+- `web/src/ui/scanStatus.ts`: new, pure, no DOM, `import type` only (`ReaderHint` from `../race/tileReader`, `SessionProducts` from `../sessionProducts`). `scanStatusLines({ shownId, hint, missingTags, nameOf, readerState })` returns frozen `{ kind: 'product' | 'id' | 'hint' | 'status' | 'error', text }` lines in the order product, ID, hint, then status or error. A Shown_Product gives its `nameOf` name (left out if unknown or empty) and `ID <n>`; the hint keeps the race page wording with the first letter upper case (`Show all four corners (missing tag 1, 2)`); `readerState` `loading` gives "Loading reader", `error` gives "Reader error: <message>" with any trailing period removed, `ready` with no Shown_Product gives "Show the label to the camera". No product name is typed in, and none is shown without a Shown_Product.
+- `npm test`: 53 files, 562 tests, all passed. `npm run build` (`tsc && vite build`): passed.
+**Caught, corrected, or changed my mind about:**
+- Overnight run, no questions asked. Chosen without asking: `readerState` is a tagged union (`loading` / `ready` / `error` with `message`) so `scan.ts` passes the raw error message; the hint wording matches the race page's `showHint` (design: "the Reader_Hint is shown as on the race page") rather than new copy; a Shown_Product stays in the lines during a reader error, with the error line added below it.
+- No unit test file added in this task: task 18.10 owns the `scanStatusLines` cases in `web/src/ui/__tests__/scan.test.ts`.
+**Went wrong or had to redo:**
+- Nothing recorded.
