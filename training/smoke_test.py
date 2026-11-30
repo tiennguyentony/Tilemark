@@ -1439,6 +1439,90 @@ def check_print_tone(cfg: dict) -> None:
     print("print tone checks passed: identity at strength 0, monotone, gain and colours cover the measured print")
 
 
+def check_print_grain(cfg: dict) -> None:
+    """printsim's grain: fixed on the surface, not repeating with the tile, coarser than white, mostly brightness,
+    stronger under more ink; and print_surface (tone, then grain) on surfaces of any shape."""
+    from printsim import print_grain, print_surface
+
+    p = copy.deepcopy(cfg["simulation"]["print"])
+    flat = torch.full((8, 3, 3 * TILE_PX, 3 * TILE_PX), 0.5)
+    assert torch.equal(print_grain(flat, p["grain"], 0.0), flat), "strength 0 is not the identity"
+    torch.manual_seed(0)
+    grain = print_grain(flat, p["grain"], 1.0) - flat
+    sd = grain.std(dim=(1, 2, 3))
+    assert sd.max() <= p["grain"]["sigma"] * 1.05 and sd.max() > 0.3 * p["grain"]["sigma"], f"grain size {sd.tolist()}"
+    a, b = grain[:, :, :TILE_PX, :TILE_PX].flatten(1), grain[:, :, :TILE_PX, TILE_PX : 2 * TILE_PX].flatten(1)
+    repeat = F.cosine_similarity(a, b, dim=1).abs().max().item()
+    assert repeat < 0.1, f"the grain repeats with the tile (likeness {repeat:.2f})"
+    spectrum = torch.fft.rfft2(grain.mean(dim=1)).abs() ** 2
+    fy = torch.fft.fftfreq(grain.shape[-2]).view(-1, 1)
+    fx = torch.fft.rfftfreq(grain.shape[-1]).view(1, -1)
+    period = 1.0 / torch.sqrt(fx**2 + fy**2).clamp_min(1e-9)
+    inside = (spectrum[:, (period >= 1.2) & (period <= 12.0)].sum() / spectrum[:, period < 1e8].sum()).item()
+    assert inside > 0.6, f"only {inside:.2f} of the grain's power lies between 1.2 and 12 px"
+    colour = ((grain - grain.mean(dim=1, keepdim=True)).std() / grain.mean(dim=1).std()).item()
+    assert 0.02 < colour < 0.5, f"coloured part of the grain is {colour:.2f} of the brightness part"
+    dark, light = torch.full((8, 3, 256, 256), 0.2), torch.full((8, 3, 256, 256), 0.9)
+    torch.manual_seed(1)
+    g_dark = (print_grain(dark, p["grain"], 1.0) - dark).std().item()
+    torch.manual_seed(1)
+    g_light = (print_grain(light, p["grain"], 1.0) - light).std().item()
+    assert 1.8 < g_dark / g_light < 3.5, f"grain on heavy ink is {g_dark / g_light:.1f} times the grain on light paper, wanted 2 to 3"
+    odd = torch.rand(1, 3, 250, 333)
+    assert print_surface(odd, p, 1.0).shape == odd.shape, "an odd-sized surface changes shape"
+    wide = print_surface(torch.rand(1, 3, 1000, 2000), p, 1.0)
+    assert wide.min() >= 0 and wide.max() <= 1 and torch.isfinite(wide).all()
+    assert torch.equal(print_surface(odd, p, 0.0), odd), "print_surface at strength 0 is not the identity"
+    near = print_surface(odd, p, 1e-6)
+    assert (near - odd).abs().max() < 1e-4, "a jump just above strength 0"
+    leaf = torch.rand(1, 3, 64, 64, requires_grad=True)
+    print_surface(leaf, p, 1.0).sum().backward()
+    assert torch.isfinite(leaf.grad).all() and leaf.grad.abs().sum() > 0, "no gradient through the print step"
+    print("print grain checks passed: identity at strength 0, no tile repeat, coarse, mostly brightness, more under ink, any shape")
+
+
+def check_phone_step(cfg: dict) -> None:
+    """printsim's phone step: nothing at strength 0; at full strength brightness detail is sharpened, colour detail
+    smoothed, and a grey frame stays grey."""
+    from printsim import PhoneDraws, phone_draws, phone_process
+
+    p = cfg["simulation"]["phone"]
+    generator = torch.Generator().manual_seed(0)
+    x = torch.rand(2, 3, 96, 96, generator=generator, dtype=torch.float64)
+    same = phone_process(x, phone_draws(2, p, 0.0, x.device, x.dtype), p)
+    assert (same - x).abs().max() < 1e-9, "strength 0 changes the frame"
+    near = phone_process(x, phone_draws(2, p, 1e-6, x.device, x.dtype), p)
+    assert (near - x).abs().max() < 1e-4, "a jump just above strength 0"
+
+    def luma(t: torch.Tensor) -> torch.Tensor:
+        return 0.299 * t[:, 0] + 0.587 * t[:, 1] + 0.114 * t[:, 2]
+
+    def fine(t: torch.Tensor) -> torch.Tensor:
+        return t - F.avg_pool2d(t, 5, stride=1, padding=2)
+
+    full = PhoneDraws(torch.full((2,), p["sharpen"], dtype=x.dtype), torch.full((2,), p["chroma_blur_px"], dtype=x.dtype))
+    out = phone_process(x, full, p)
+    sharper = (fine(luma(out).unsqueeze(1)).std() / fine(luma(x).unsqueeze(1)).std()).item()
+    assert 1.15 < sharper < 1.7, f"brightness detail is {sharper:.2f} times the original, wanted 1.2 to 1.6 at full strength"
+
+    def chroma(t: torch.Tensor) -> torch.Tensor:
+        return t[:, 2] - luma(t)
+
+    softer = (fine(chroma(out).unsqueeze(1)).std() / fine(chroma(x).unsqueeze(1)).std()).item()
+    assert softer < 0.45, f"colour detail left is {softer:.2f}, wanted under 0.45 at full strength"
+    grey = torch.rand(2, 1, 96, 96, generator=generator, dtype=torch.float64).repeat(1, 3, 1, 1)
+    tint = phone_process(grey, full, p)
+    assert (tint - tint.mean(dim=1, keepdim=True)).abs().max() < 1e-9, "a grey frame comes out coloured"
+    torch.manual_seed(0)
+    d = phone_draws(4096, p, 1.0, x.device, x.dtype)
+    assert d.sharpen.min() >= 0 and d.sharpen.max() <= p["sharpen"] and d.chroma_sigma.max() <= p["chroma_blur_px"]
+    assert d.sharpen.max() > 0.9 * p["sharpen"] and d.chroma_sigma.max() > 0.9 * p["chroma_blur_px"], "the draws do not fill their ranges"
+    leaf = x.clone().requires_grad_(True)
+    phone_process(leaf, full, p).sum().backward()
+    assert torch.isfinite(leaf.grad).all()
+    print("phone step checks passed: identity at strength 0, sharper brightness, softer colour, grey stays grey")
+
+
 def check_locator_view() -> None:
     """Stage 2: in-plane rotation, a print that ends inside the frame, the target corners and the turn-free loss.
 
@@ -1670,6 +1754,7 @@ def run_smoke(
         check_multi_shot()
         check_scan(trainer)
         check_print_tone(cfg)
+        check_print_grain(cfg)
         check_locator_view()
         check_reading_check(str(device))
         check_eye_config()
