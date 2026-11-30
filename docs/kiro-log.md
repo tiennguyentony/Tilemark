@@ -1142,3 +1142,12 @@ Nothing recorded.
 - No bug found; `productName.ts` is unchanged. Chosen without asking (overnight run): the white-space cases follow `String.prototype.trim`, so U+00A0, U+3000 and U+FEFF count as white space.
 **Went wrong or had to redo:**
 - Nothing recorded.
+**Feature:** spec (create-label task 18.1)
+**Output:**
+- `web/src/fragment.ts` (new, no imports): `formatFragment(id, name)` returns `#id=<decimal>&name=<encodeURIComponent(name)>` and throws `RangeError` for an id that is not an integer in [1, 4294967295], a name that is not 1 to 60 code points, or a name with a lone surrogate. `parseFragment(hash)` strips one leading `#`, splits on `&` and at the first `=`, requires exactly one `id` and one `name` (other keys ignored), checks `id` against `^[1-9][0-9]{0,9}$` and the 2^32 − 1 limit, decodes `name` with `decodeURIComponent` inside `try`, and checks 1 to 60 code points without trimming. The whole parser body is also inside `try`, so it returns `null` instead of throwing.
+- Local constants `FRAGMENT_MAX_NAME_LENGTH = 60`, `FRAGMENT_MIN_ID = 1`, `FRAGMENT_MAX_ID = 0xffffffff`; the comment says the name limit must equal `MAX_PRODUCT_NAME_LENGTH` in `web/src/ui/create/config.ts`.
+- `npm test`: 49 files, 504 tests passed. `npm run build` passed. A Node smoke run round-tripped `a&b=c #%+ 😀` with ID 4294967295 and gave `null` for `id=01`, `id=4294967296` and a truncated escape.
+**Caught, corrected, or changed my mind about:**
+- Chosen without asking (overnight run): a pair without `=` counts as its key with an empty value, so a bare `id` or `name` gives `null`; keys are compared undecoded. No tests added here; tasks 18.2 to 18.4 own the Fragment tests, including a check that the local limit equals `MAX_PRODUCT_NAME_LENGTH`.
+**Went wrong or had to redo:**
+- Nothing recorded.
