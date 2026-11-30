@@ -1242,3 +1242,13 @@ Nothing recorded.
 - Overnight run, no questions asked. The test reads product names from `PRODUCTS` instead of typing them, so it keeps working when Tony supplies the real names.
 **Went wrong or had to redo:**
 - Nothing recorded.
+**Feature:** spec (create-label task 19.1)
+**Output:**
+- `web/src/ui/create/selfCheck.ts`: new. `selfCheck(label, deps, productId, threshold)` checks `threshold` with `parseSelfCheckThreshold(threshold, layout.wholeTiles.length)` before any Reader run, calls `readWholeTiles` with `deps.contract` and `deps.runReader` (optional `layout`, `now`), counts tiles with `result?.id === productId`, returns `{ passed, total, pass: passed >= threshold, tiles }` with each tile's `ms`. Pure: no DOM, no fetch.
+- `web/src/ui/create/__tests__/selfCheck.test.ts`: new, 4 tests on `web/public/premade/1001/label.png` (pngjs). Scripted runReader (tile 1 gives ID 1001, tile 2 gives ID 4242): 2 inputs of 3 × 384 × 384, tiles at (169, 169) and (169, 553), 1 of 2 passed, fails at threshold 2, passes at threshold 1, `ms` 12.5 and 7 from a stepped clock; threshold 0 and 3 throw RangeError with no Reader run. Committed `reader.onnx` on wasm in Node: premade/1001 passes 2 of 2 for ID 1001 and 0 of 2 for ID 1002.
+- `npm test`: 55 files, 593 tests, all passed. `npm run build`: passed.
+**Caught, corrected, or changed my mind about:**
+- The source returned by `loadTileReader` (`web/src/reader/browser.ts`, `TileReaderSource`) already exposes `contract` and `runReader`, so no separate contract dependency was needed; `SelfCheckDeps` is the structural subset `{ contract, runReader }`, which `TileReaderSource` satisfies.
+- Overnight run, no questions asked. Conservative choice: an invalid threshold throws instead of being clamped.
+**Went wrong or had to redo:**
+- Nothing recorded.
