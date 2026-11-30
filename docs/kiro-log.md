@@ -1374,3 +1374,15 @@ Nothing recorded.
 - No bug found in `qr.ts` or `resultView.ts`. The QR payload is checked through the rendered SVG's `data-text` rather than by decoding the QR image.
 **Went wrong or had to redo:**
 - Nothing recorded.
+**Feature:** spec (create-label task 22)
+**Output:**
+- `web/src/ui/create/__tests__/scannerUrl.test.ts` (6 tests): for the bases `https://example.vercel.app/create/`, `https://tiennguyentony.github.io/ShadowCode/create/` and `http://localhost:5173/create/`, `scannerUrl(id, name, siteRootFrom('../', base))` is `<site root>scan/` followed by `formatFragment(id, name)`, and `parseFragment(new URL(result).hash)` returns the same id and name (fast-check, 300 runs, seed 0x22). A static check walks `web/scan/index.html`, `web/src/ui/scan.ts` and their transitive relative imports (28 files, listed with `console.info`; no `web/public/404.html` exists) for `location.replace`, `location.assign`, `location.href =`, `history.replaceState` and `history.pushState` without `location.hash` in the same statement: none found. `vercel.json` has no `redirects` or `rewrites`. `SCANNER_PATH` is defined only in `web/src/ui/create/config.ts` and equals `'scan/'`.
+- `web/src/ui/create/config.ts`: the `SCANNER_PATH` comment now states the hash rule and why the Vercel `trailingSlash` redirect and the GitHub Pages directory redirect keep the Fragment.
+- `README.md`: new section "The scan link keeps its Fragment" under Hosting.
+- `npm test`: 64 files, 693 tests passed.
+**Caught, corrected, or changed my mind about:**
+- Used the scan paths (18.7 verdict small), not the race fallback.
+- Conservative choice made without asking: the `vercel.json` check fails on any redirect or rewrite whose source names `scan` or holds a pattern (`(`, `:`, `*`), since a catch-all could also reach `/scan`. This is stricter than "no redirect for `/scan`"; loosen it if a catch-all rewrite is wanted later.
+- The navigation check strips comments first and treats a statement as ending at `;` or a line end; a self-test checks that it flags `location.replace('../scan/')` and allows `location.replace('scan/' + location.hash)` and `location.href === x`.
+**Went wrong or had to redo:**
+- Nothing recorded.

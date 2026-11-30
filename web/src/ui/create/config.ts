@@ -49,8 +49,11 @@ export const BUNDLE_ID = '20261129-0c5d0ac'
 /**
  * The Scanner_Path: the Scan_Page route, relative to the site root (Requirement 17.7,
  * Decisions 5 and 22). The QR link is `<site root>scan/#id=…&name=…`.
- * The route, and any redirect, trailing-slash redirect or base-path normalisation in front
- * of it, must keep the Fragment (`location.hash`), or the Scan_Page loses the label's ID.
+ * The Scan_Page route must keep `location.hash`, and any redirect or base-path normalisation
+ * in front of it must keep the hash too, or the Scan_Page loses the label's ID. The Vercel
+ * `trailingSlash` redirect and the GitHub Pages directory redirect (`/ShadowCode/scan` →
+ * `/ShadowCode/scan/`) keep it, because browsers carry the Fragment across a redirect whose
+ * `Location` has none. Checked by `__tests__/scannerUrl.test.ts` (task 22).
  */
 export const SCANNER_PATH = 'scan/'
 
