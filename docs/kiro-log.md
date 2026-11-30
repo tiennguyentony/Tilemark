@@ -1477,3 +1477,15 @@ Nothing recorded.
 - A sub-agent added a duplicate uncommitted `## 2026-11-30` heading during task 19.4 (system clock read 2026-11-29, -08:00); restored before commit. Git commit times show +0700, one day ahead of the log headings.
 **Went wrong or had to redo:**
 - Task 18.3's property test first failed (lone surrogate); fixed in `be3b96c`.
+
+## 2026-11-30
+
+**Feature:** spec (create-label, task 24: checkpoint Delivery_Group 4)
+**Output:**
+- Checkpoint results: `npm test` 869 passed, `npm run test:fixtures` 78 passed, `npm run build` OK in `/web`; `python -m pytest -q` 1252 passed in `/server`; `.github/workflows/deploy-web.yml` unchanged against master.
+- `.kiro/specs/create-label/tasks.md`: Decision 22, the "Race page untouched (Decision 22)" rule and task 24's text now allow the change to `web/src/race/__tests__/licenses.test.ts` that lists `qrcode` as a runtime dependency (R12), user-approved. The Delivery_Group 5 heading note records that the user chose to run Delivery_Group 5. No task checkbox changed.
+- `.kiro/specs/create-label/design.md`: the Delivery_Group 4 test note on race files names the same exception.
+**Caught, corrected, or changed my mind about:**
+- `git diff master -- web/src/race` showed `web/src/race/__tests__/licenses.test.ts`, changed by commit `949436d` (task 21.1) to expect `qrcode` as a runtime dependency, which follows from R12 / D10. The user accepted it; recorded as an allowed exception instead of reverting it.
+**Went wrong or had to redo:**
+- Nothing recorded.
