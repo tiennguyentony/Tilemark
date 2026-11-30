@@ -1386,3 +1386,14 @@ Nothing recorded.
 - The navigation check strips comments first and treats a statement as ending at `;` or a line end; a self-test checks that it flags `location.replace('../scan/')` and allows `location.replace('scan/' + location.hash)` and `location.href === x`.
 **Went wrong or had to redo:**
 - Nothing recorded.
+
+**Feature:** spec (create-label task 23.1, module isolation test)
+**Output:**
+- `web/src/ui/create/__tests__/isolation.test.ts` (new): follows `message.isolation.test.ts`, with a transitive import walk over relative imports. Checks that every non-test file under `web/src/reader/**`, `web/src/codec/**`, `web/src/race/**`, plus `fragment.ts`, `sessionProducts.ts`, `ui/scan.ts`, `ui/scanStatus.ts` and `ui/race.ts`, never reaches `ui/create/labelClient.ts`. Also checks that `labelClient` is imported only from `web/src/ui/create/**`, that `fragment.ts` imports nothing, that `sessionProducts.ts` imports only `./config` and `./fragment`, that `ui/race.ts` does not reach `sessionProducts`, and that no file under `web/src` (`.ts/.js/.css/.html/.json`) holds a Label_Server URL.
+- `npm test`: 65 files, 869 tests passed.
+**Caught, corrected, or changed my mind about:**
+- Conservative URL rule, decided without asking (overnight run). After comments are stripped: (1) the Cloud Run host `run.app` is forbidden in every file. (2) In non-test files an `https://` URL is allowed only as a plain `href="https://…"` anchor and only in a listed file. (3) In test files an `https://` host must be a reserved example host (RFC 2606: `example`, `*.example`, `example.com`, `*.test`) or one of `example.vercel.app` and `tiennguyentony.github.io`. The task text named only those two origins for tests. Existing tests use `label.example`, `label.example.test`, `example.test`, `other.example` and `example.com` as fake servers, so reserved example hosts are allowed rather than changing existing tests.
+- Named exceptions, each with a reason in the test: `web/src/main.ts` (master's Vite starter: anchor links to vite.dev, typescriptlang.org, GitHub, Discord, X, Bluesky) and `web/src/ui/__tests__/createConfig.test.ts` (`https://label-abc.a.run.app` as `parseServerUrl` input; the app never uses it). That existing test was left unedited. A test checks that each listed exception file exists.
+- `http://` URLs are not checked: the only ones are the SVG namespace `http://www.w3.org/2000/svg`, vendor comments and `http://localhost` test inputs.
+**Went wrong or had to redo:**
+- First run: 1 of 176 tests failed because the new test file matched its own `run.app` check (`/run\.app/` literal). Fixed by building the pattern from parts. The second run passed.
