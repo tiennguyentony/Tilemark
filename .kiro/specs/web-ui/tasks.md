@@ -49,6 +49,6 @@
   - Tokens, wordmark row with "Camera check", 44 px controls, plain labels, shared camera errors
   - _Requirements: 5.1_
 
-- [ ] 7. Check
+- [x] 7. Check
   - Compare each page at 375 × 812 and 1280 × 800 with its reference design; run once with reduced motion; confirm the race page still builds and runs unchanged
   - _Requirements: 1.1 to 5.1_

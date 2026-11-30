@@ -103,3 +103,16 @@
 - **Went wrong:** one desktop screenshot run had no fake camera flag, and my CDP script granted camera permission, so headless Chrome opened this laptop's real webcam for a few seconds and the screenshot showed the room. I deleted the screenshot (it was only in my temp folder, never in the repo) and changed the script to deny the camera unless a fake device is used.
 - Result: build passes; `npm test` 78 files, 1023 passed.
 - Choices the spec did not settle: "Label" became "Camera name" (the track label), so it does not read like a Tilemark label. The Camera check page has no Reload button for camera errors (it has no primary action); the copy still says to reload.
+### Task 7: Check (done)
+
+- How: headless Chrome driven over the DevTools protocol (a script in my temp folder, not in the repo), against `npm run dev` and, for production behaviour, `vite preview` of `npm run build`. Fake camera from Chrome, and for real reads the fixture frame `training/export/demo-fixtures/synthetic/1001/01_frame.png` (read only) as fake video.
+- 375 × 812 and 1280 × 800, compared with the reference designs:
+  - Home: matches `Main` and `A-Landing-Desktop` except that the label is missing (no `label-1001.png`).
+  - Scan: Camera off (`A-Scan-Permission`), Camera blocked (`A-Scan-Denied`, also seen on Camera check), Looking (`A-Scan-Looking`), Not sure yet (`A-Scan-NotSure`), Confirmed with the accent outline and `ID 1001` tag on the tile (`A-Scan-Confirmed`), on phone and desktop. The loading state was not captured on screen, because the model loads from cache in under 300 ms on this machine; its copy and bar are covered by unit tests.
+  - Make a label: all six `A-Make-*` states (see task 5).
+  - Camera check: phone with a fake camera, desktop with the camera denied.
+- Reduced motion (`prefers-reduced-motion: reduce` emulated): on a confirmed read the panel and overlay have `animation-name: none` and buttons `transition-duration: 0s`. Without it: `tm-fade-in` on both, buttons 140 ms.
+- Production build: `/make/` shows "Label service not configured" with `VITE_LABEL_SERVICE_URL is empty`; no mock code or note in `dist/`. IBM Plex Sans 400 / 500 and Mono 400 load from `dist/fonts/` (Mono 500 is not used on the screen checked).
+- Race page: no file changed under `web/race`, `web/src/ui/race.ts`, `web/src/race` or `.kiro/specs/race` (`git diff e18d80b`). It builds, loads the reader on wasm, and with the fixture video a Tilemark run reads `Product 1001`. Nothing changed under `/training`, `/print` or `.github`. The only change outside `/web` and this spec folder is the OFL line in `.kiro/steering/tech.md`.
+- **Went wrong:** one full `npm test` run had 3 failures in `reader/__tests__/frame.test.ts` and `codec/__tests__/message.properties.test.ts` (files I did not touch). They took 13 s and 23 s and passed alone in 1 s, so the cause was load from headless Chrome processes my script left running. I stopped those 2 processes (only ones with my temp profile); the next full run passed.
+- Result: build passes; `npm test` 78 files, 1023 passed.
