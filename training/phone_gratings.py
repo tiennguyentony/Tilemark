@@ -163,9 +163,10 @@ def camera_frame(page_image: torch.Tensor, cfg: dict, px_per_tile: float, seed: 
     with torch.random.fork_rng(devices=[]):
         torch.manual_seed(seed)
         frame, _, _ = _scene(page_image, sim_cfg, 1.0)
-        sigma, quality = _sensor_draws(page_image.shape[0], sim_cfg, 1.0, page_image)
+        # The print and phone steps (simulation.effects.print / .phone) come along when the config has them on.
+        sigma, quality, phone = _sensor_draws(page_image.shape[0], sim_cfg, 1.0, page_image)
         frame = F.interpolate(frame, size=size, mode="bilinear", antialias=True, align_corners=False)
-        return _sensor(frame, sigma, quality, sim["jpeg"]["chroma_subsampling"])
+        return _sensor(frame, sigma, quality, sim["jpeg"]["chroma_subsampling"], phone, sim.get("phone"))
 
 
 # -- measuring a frame -------------------------------------------------------

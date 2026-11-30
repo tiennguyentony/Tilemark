@@ -576,6 +576,132 @@ The run passes when all of these hold:
 
 Then keep the result (section 10) as for any run.
 
+## The print-reader run
+
+Stage 1 of the print step: the reader alone learns to read through the
+simulated print and phone, the embedder frozen, from the eye-model run's
+140,000 step checkpoint. Why and how:
+`/docs/superpowers/specs/2026-11-30-print-step-design.md`. Run name
+`print_reader`, `configs/runpod_print_reader.yaml`, 30,000 steps. On the
+laptop's RTX 4070 the same run makes 3.2 steps a second (about 2.5 hours).
+Done twice on a pod, 2026-11-30 (RTX PRO 4000 Blackwell, 9 and 12 vCPUs):
+9.1 and 10.1 steps a second, 50 to 55 minutes, $0.46 and $0.47. The second
+run's name was `print_reader_v2`: a name whose folder already holds
+checkpoints resumes from them. Results: `/docs/runs.md`, "Print step".
+
+The code is on the branch `training/print-step`. Deploy the pod as for any
+run (checklist steps 3 to 5; a 20 GB volume is enough).
+
+**A. The code, on the pod.** With the branch pushed to GitHub:
+
+```bash
+cd /workspace && { [ -d ShadowCode ] || git clone https://github.com/tiennguyentony/ShadowCode.git; }
+```
+
+```bash
+cd /workspace/ShadowCode && git fetch origin && git checkout training/print-step && git pull && git log -1 --oneline
+```
+
+Without a push, the branch travels as one file. On the laptop, in the
+repository:
+
+```powershell
+git bundle create print-step.bundle training/print-step
+```
+
+```powershell
+scp -P <port> -i $HOME\.ssh\<key> print-step.bundle root@<pod ip>:/workspace/
+```
+
+and on the pod (`finish_run.sh` needs a real git checkout, so `git archive`
+is not enough here):
+
+```bash
+git clone -b training/print-step /workspace/print-step.bundle /workspace/ShadowCode && cd /workspace/ShadowCode && git log -1 --oneline
+```
+
+**B. The checkpoint to start from.** On the laptop, from `training`, send a
+copy; never point anything at the kept folder itself:
+
+```powershell
+ssh -p <port> -i $HOME\.ssh\<key> root@<pod ip> "mkdir -p /workspace/init"
+```
+
+```powershell
+scp -P <port> -i $HOME\.ssh\<key> runs/print_reader/init/step_00140000.pt root@<pod ip>:/workspace/init/
+```
+
+It is 500 MB (499,543,405 bytes). Check the size on the pod with
+`ls -l /workspace/init`.
+
+**C. Setup, on the pod.** It times the label generator and prints the fastest
+worker count N:
+
+```bash
+cd /workspace/ShadowCode/training && CONFIG=configs/runpod_print_reader.yaml bash setup_runpod.sh
+```
+
+On an image whose Python refuses `pip install` outside a virtual environment
+(Ubuntu 24.04, "externally-managed-environment"), allow it for this one
+command; the container is thrown away with the pod:
+
+```bash
+cd /workspace/ShadowCode/training && PIP_BREAK_SYSTEM_PACKAGES=1 CONFIG=configs/runpod_print_reader.yaml bash setup_runpod.sh
+```
+
+Over ssh, `RUNPOD_POD_ID` is not set (it is in the environment of the
+container's first process only), and without it `pod_run.sh` cannot stop
+the pod. Load it in the shell that starts the run:
+
+```bash
+set -a; eval "$(tr ' ' '
+' < /proc/1/environ | grep '^RUNPOD_' | sed "s/=\(.*\)$/=''/")"; set +a
+```
+
+**D. The run, on the pod, in tmux:**
+
+```bash
+tmux new -s print_reader
+```
+
+```bash
+cd /workspace/ShadowCode/training && bash pod_run.sh print_reader configs/runpod_print_reader.yaml --price-per-hour <price> data.num_workers=<N> train.init_from=/workspace/init/step_00140000.pt
+```
+
+The first lines have to show:
+
+- `starting at step 0 from the models of /workspace/init/step_00140000.pt, with a fresh optimizer`
+- `the embedder is frozen (train.freeze_embedder): only the reader learns, and no image loss applies`
+- at step 100 a bit accuracy above 0.85: the print steps have barely started
+  (they ramp over the first 5,000 steps), so the reader still reads.
+
+The run stops the pod when it ends. With the print steps at full strength
+(from step 5,000) the bit accuracy dips, to about 0.65 to 0.70, and has to
+climb again: the run that worked reached 0.79 by step 12,000 and ended at
+0.76 to 0.81. A run that sits near 0.60 from step 5,000 to the end has not
+learned this simulation (the first run did that). The shipped reader itself
+scores about 0.74 on it.
+
+**E. Keep the result** (section 10), on the laptop, from `training`:
+
+```powershell
+python keep_result.py --run print_reader --pod root@<pod ip> --port <port> --key $HOME\.ssh\<key>
+```
+
+A frozen run's checkpoint loads only with a config that has
+`train.freeze_embedder: true`, such as the run's own. To put it through the
+acceptance test without the print steps (on the laptop, from a copy of the
+checkpoint; the overrides come before `--alphas`):
+
+```powershell
+python acceptance.py --config configs/print_reader.yaml --checkpoint <copy of the checkpoint> --out runs/print_reader_acceptance train.init_from=x data.num_workers=4 simulation.effects.print=false simulation.effects.phone=false --alphas 0.3
+```
+
+`kept/print_reader/<bundle id>/bundle/reader.onnx` is the new reader. The
+photos of the printed labels are read with it on the laptop
+(`print/wraps/tools/pool_logits.py`, then `pool_decode.py`), against the pass
+lines of the design, Goal 2.
+
 ## The spread run
 
 The pod trains `configs/runpod_spread.yaml`: the long run's settings

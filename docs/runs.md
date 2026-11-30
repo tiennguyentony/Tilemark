@@ -1973,3 +1973,353 @@ reader, range 154 to 340, exported from commit `e5b5090` with no uncommitted
 changes (`git_dirty: false`). It replaces `20261121-8f13ea4`, which was
 exported from uncommitted code with the earlier 150 low end and has been
 deleted.
+
+## Print step: the yardstick check
+
+2026-11-30. Design: `docs/superpowers/specs/2026-11-30-print-step-design.md`.
+The three marked wraps were sent through the new print and phone steps
+(`training/printsim.py`) and measured exactly as the three photos of the real
+print were (`print/wraps/tools/sim_transfer.py`, `print_transfer.py`). A figure
+passes when the photo's value lies between the 5th and 95th percentile of 50
+simulated captures. Five rounds; outputs in `print/wraps/reads/yardstick_round*.txt`.
+
+Result of round 5: **40 of 42 counting figures pass.** The two that do not are
+Slurpernatural's colour gain for green and blue (photo 1.00 and 1.14; the
+simulation's 95th percentile 0.90 and 0.97).
+
+| Figure | Tomb & Truffle | Hearth & Hex | Slurpernatural |
+|---|---|---|---|
+| Mark left, 1 to 2 px: photo (simulation 5th to 95th) | 0.20 (0.12 to 0.50) | 0.14 (0.11 to 0.49) | 0.39 (0.17 to 0.57) |
+| Mark left, 2 to 4 px | 0.21 (0.13 to 0.53) | 0.13 (0.12 to 0.54) | 0.34 (0.18 to 0.60) |
+| Mark left, 4 to 8 px | 0.22 (0.14 to 0.60) | 0.16 (0.16 to 0.62) | 0.41 (0.22 to 0.68) |
+| Colour detail left, 1 to 2 px | 0.43 (0.08 to 0.74) | 0.39 (0.13 to 0.76) | 0.48 (0.06 to 0.73) |
+| Colour detail left, 2 to 4 px | 0.68 (0.29 to 0.91) | 0.61 (0.40 to 0.90) | 0.70 (0.25 to 0.89) |
+| Colour detail left, 4 to 8 px | 0.87 (0.61 to 0.99) | 0.80 (0.73 to 0.97) | 0.84 (0.59 to 0.96) |
+| Grain, 1 to 2 px, levels | 3.36 (1.09 to 5.28) | 2.22 (0.99 to 5.13) | 4.74 (1.88 to 7.12) |
+| Grain, 2 to 4 px | 2.61 (0.97 to 5.55) | 1.70 (0.85 to 5.17) | 3.91 (1.45 to 7.55) |
+| Grain, 4 to 8 px | 1.69 (0.73 to 4.61) | 1.30 (0.61 to 4.34) | 2.74 (1.03 to 6.05) |
+| Background R, G, B | all pass | all pass | all pass |
+| Colour gain, R / G / B | does not count | 0.37 / 0.46 / 0.54, all pass | 0.65 pass; 1.00 and 1.14 **fail** |
+
+What the rounds changed, each on evidence from the round before:
+
+- **The route of a simulated capture.** The design fixed the simulated camera
+  at 285 px per tile. The simulated JPEG then halved colour resolution at a
+  scale two to three times coarser than the real close-up photos did. A
+  simulated capture now takes the photo's route: phone step and JPEG at the
+  photo's own size (630 to 934 px per tile), then shrunk to 285 like the photo.
+- **The camera's colour step is in.** The photos carry the camera's exposure
+  and contrast; with that step left out the print's tone had to stand in for it.
+- **The grain is 1/f noise**, not band-passed white noise: in the photos the
+  grain in a band of detail is about 0.75 of the grain in the band twice as
+  fine (white noise gives 0.5).
+- **The tone curve has a power.** One print flattened the cream label's light
+  tints and kept the red label's mid-tone contrast; a plain quadratic curve
+  cannot do both in one draw.
+- **Light tints lose their colour.** Hearth & Hex's cream (232, 220, 197)
+  printed as neutral grey (188, 190, 190), so desaturation reaches 0.9.
+- **The colour gain that counts is the row sum** of the fitted gain matrix
+  (all file channels moved together). Its diagonal is unstable where the
+  artwork's colours lie near one line.
+
+On the two figures that fail: the colour gain is read off a second-degree
+colour map fitted to the whole label, and on tone maps of known gain it reads
+green and blue about 0.82 of the truth for settings like Slurpernatural's (a
+true gain of 1.2 reads 0.97 to 1.01). The photo's 1.14 would need true
+mid-tone gains of about 1.35 in one draw in twenty.
+
+Final ranges (`training/configs/default.yaml`, `simulation.print` and
+`simulation.phone`):
+
+| Setting | Value at strength 1 |
+|---|---|
+| `print.tone.highlight_slope` | 0.05 to 1 |
+| `print.tone.power` | 2 to 6 |
+| `print.tone.paper_white` | 0.68 to 1 |
+| `print.tone.black` | 0 to 0.20 |
+| `print.tone.desaturation` | 0 to 0.9 |
+| `print.tone.mix` | +-0.4 |
+| `print.grain.sigma` | 0 to 0.16 |
+| `print.grain.chroma`, `ink` | 0.15, 4.0 |
+| `print.grain.fine_px`, `slope` | 0.4 to 1.2, 0.6 to 1.4 |
+| `phone.sharpen`, `sharpen_radius_px` | 0 to 0.6, 1.0 |
+| `phone.chroma_blur_px` | 0 to 8.0 |
+
+Limits: one print shop, one phone, three photos, all close-ups. The phone
+step's ranges are fitted at the photos' scale, not at scan distance.
+
+Training speed with both steps on, reader only, on the laptop's RTX 4070:
+3.2 steps a second (300-step run, 4 data workers, 29% of the time spent
+waiting for data).
+
+## Print step: Stage 1 (reader only)
+
+2026-11-30. **Failed.** The reader did not learn to read through the simulated
+print, and the reader it produced is worse than the one it started from, on
+the simulation and on the three real photos. Not shipped; the checkpoint is
+kept for the record in `training/kept/print_reader/20261130-79a95b7/`.
+
+The run: `configs/runpod_print_reader.yaml` at commit `79a95b7`, from the
+eye-model run's 140,000 step checkpoint, embedder frozen. RunPod, RTX PRO 4000
+Blackwell (24 GB), 12 vCPUs, 12 loader workers. 30,000 steps in 0.92 h at 9.11
+steps a second, $0.46 at about $0.50 an hour. The pod was stopped by hand
+after the copy (`runpodctl stop pod`).
+
+Training bit accuracy (the print and phone steps ramp from 0 to full over the
+first 5,000 steps):
+
+| Step | 1,000 | 2,000 | 3,000 | 4,000 | 5,000 | 10,000 | 20,000 | 30,000 |
+|---|---|---|---|---|---|---|---|---|
+| Bit accuracy | 0.850 | 0.867 | 0.689 | 0.617 | 0.592 | 0.510 | 0.621 | 0.605 |
+
+Final evaluation at full strength: bit accuracy 0.588, within 4 wrong bits
+0.016. The plan's line was 0.85; under 0.70 counts as "cannot learn this
+simulation".
+
+On the three photos (all squares averaged, wrong bits of 63, limit 4;
+`print/wraps/reads/pool_decode.txt` and `reads/stage1/pool_decode.txt`):
+
+| Photo | Reader before | Stage 1 reader | Pass line |
+|---|---|---|---|
+| Tomb & Truffle, 285 px, as shot | 13 | 23 | 21 of 42 squares alone (got 0) |
+| Tomb & Truffle, 200 px, softened 1 px | 2 | 17 | |
+| Hearth & Hex, 285 px, as shot | 19 | 27 | 8 or fewer |
+| Hearth & Hex, 200 px, softened 1 px | 16 | 24 | |
+| Slurpernatural marked, 285 px, as shot | 27 | 22 | none |
+| Slurpernatural unmarked, closest catalog ID | 28 | 29 | 20 or more: holds |
+
+Why, as far as measured (`training/runs/print_step/ablate.py`, eval-mode bit
+accuracy over 320 tiles, the six older effects at full strength throughout):
+
+| New effects switched on | Reader before | Stage 1 reader |
+|---|---|---|
+| none | 0.955 | 0.885 |
+| print tone only | 0.818 | 0.744 |
+| print grain only | 0.750 | 0.702 |
+| print grain only, a quarter the size | 0.923 | 0.835 |
+| phone step only | 0.891 | 0.821 |
+| phone colour smoothing only, 0 to 3.1 px | 0.931 | 0.863 |
+| all, as trained | 0.611 | 0.575 |
+
+- **The training made the reader worse everywhere**, also with none of the
+  new effects on, and also on the very mix it trained on (0.611 to 0.575). It
+  did not get stuck; it lost ground. With nearly every sample unreadable the
+  loss sits near chance (0.61 to 0.69, chance is 0.693) and the reader drifts.
+- **The grain is the largest single cost**, then the tone map. Colour
+  smoothing is the smallest: the idea that it was applied at too coarse a
+  scale explains little (0.611 to 0.636 when it is cut to 3.1 px).
+- **The simulation is harsher than the best of the real prints, and its
+  disturbance is of the wrong kind.** The old reader was run on simulated
+  captures of the three labels and on the photos, read the same way
+  (`print/wraps/tools/sim_read.py`, `reads/sim_read_old_reader.txt`):
+
+| Label | Photo, as shot | Simulation, median (5th to 95th) | Photo, softened 1 px | Simulation, softened |
+|---|---|---|---|---|
+| Tomb & Truffle, all squares | 13 | 22 (0 to 29) | 2 | 20 (0 to 32) |
+| Hearth & Hex, all squares | 21 | 24 (0 to 30) | 18 | 24 (0 to 30) |
+| Slurpernatural, all squares | 26 | 27 (6 to 31) | 25 | 26 (6 to 33) |
+
+  Softening by 1 px takes the real Tomb & Truffle from 13 wrong bits to 2 and
+  the simulated one from 22 to 20. What hurts the reader on real paper is
+  fine and a small blur removes it; what hurts it in the simulation is not.
+  The 1/f grain was fitted to a residual that also holds placement error and
+  colour-map misfit, and most likely put in mottle that is not on the paper.
+
+What this means for the yardstick check above: matching the measured figures
+(40 of 42) was not enough. The reader's own wrong bits on simulated against
+real captures is the yardstick that counts, and the simulation does not yet
+pass it.
+
+Three things about the pod, for the next run:
+
+- This image (Ubuntu 24.04, Python 3.12) refuses `pip install` outside a
+  virtual environment; `setup_runpod.sh` was run with
+  `PIP_BREAK_SYSTEM_PACKAGES=1`.
+- `RUNPOD_POD_ID` and the key are in the environment of the container's first
+  process only. An ssh session does not have them; `pod_run.sh` cannot stop
+  the pod unless they are loaded first (`/proc/1/environ`).
+- The export on the pod failed its own tolerance by a hair (ONNX against
+  PyTorch 1.013e-04, limit 1e-04, outputs up to 71). The same checkpoint
+  exports on the laptop's CPU.
+
+## Print step: recalibration
+
+2026-11-30, after Stage 1 failed. Two questions, one variable at a time.
+
+**A. Why is the simulated print harder to read than the real one, and in a
+different way?** The shipped reader read simulated captures of the labels and
+the real photos the same way (`print/wraps/tools/sim_read.py`, outputs in
+`print/wraps/reads/readcheck/`). All squares averaged, median wrong bits of
+63, Tomb & Truffle / Hearth & Hex:
+
+| New effects switched on | Wrong bits |
+|---|---|
+| none | 0 / 0 |
+| tone map only | 1 / 1 |
+| grain only (the 1/f grain) | 0 / 1 |
+| phone step only | 0 / 0 |
+| tone map and grain | 18 / 21 |
+| tone map and phone step | 2 / 1 |
+| grain and phone step | 1 / 4 |
+| strong, wide sharpening only | 0 / 0 |
+| all, as Stage 1 trained | 22 / 24 |
+| the real photos | 13 / 21 (softened by 1 px: 2 / 18) |
+
+No single effect is harsh. The tone map with the grain is: the tone map
+shrinks the mark, and grain at the mark's own sizes then covers it. The real
+Tomb & Truffle shows what the real grain is like: a 1 px blur removes the
+damage (13 to 2), and averaging squares does not help before the blur (14 for
+single squares, 13 averaged) but does after it (9, then 2). Crops of the
+photos at full size show a fine texture, 0.2 to 0.5 mm, 7 to 20 levels, and no
+dot screen. The simulated grain was tried in several shapes, tone map and
+phone step on:
+
+| Grain | Tomb & Truffle as shot | softened 1 px |
+|---|---|---|
+| 1/f, as Stage 1 trained | 22 | 20 |
+| white with a fine cut, sigma 0.16 | 16 | 12 |
+| amplitude rising as f, sigma 0.30 | 16 | 7 |
+| amplitude rising as f squared, sigma 0.30 | 8 | 2 |
+| amplitude rising as f squared, sigma 0.50 | 16 | 2 |
+| the real photo | 13 | 2 |
+
+Only grain finer than the mark behaves like the paper. The fix
+(`simulation.print.grain`): `slope` -4 to -2 (it was 0.6 to 1.4), `fine_px`
+0.4 to 0.6, `sigma` up to 0.4. Most of this grain is finer than a camera at
+scan distance resolves, which is why `sigma` is large. `phone.chroma_blur_px`
+went from 8 to 3 and is now stated in camera pixels at scan distance; it had
+been fitted in the close-up photos' own pixels and applied two to three times
+too wide.
+
+The reading check with these settings (30 draws a label,
+`reads/readcheck/final_old_reader.txt`). All 12 photo figures lie between the
+simulation's 5th and 95th percentile:
+
+| Label | Photo as shot | Simulation, median (5th to 95th) | Photo softened | Simulation softened |
+|---|---|---|---|---|
+| Tomb & Truffle, all squares | 13 | 21 (0 to 27) | 2 | 4 (0 to 22) |
+| Hearth & Hex, all squares | 21 | 20 (1 to 27) | 18 | 6 (0 to 26) |
+| Slurpernatural, all squares | 26 | 25 (7 to 30) | 25 | 15 (3 to 26) |
+
+The earlier yardstick check (mark left, grain in bands, colour) no longer
+decides anything; its grain figures measured the leftover of a fit, not grain.
+
+**B. Did the training setup itself damage the reader?** No. 1,500 steps of
+reader-only training with the new effects off: final evaluation 0.945 bit
+accuracy, 0.781 within 4 wrong bits (before: 0.955, 0.80). The damage in
+Stage 1 came from a mix in which almost every sample was unreadable.
+
+**Pilot with the recalibrated simulation**, on the laptop: 3,000 steps, the
+new effects at full strength from step 1,000, everything else as Stage 1.
+
+| Eval-mode bit accuracy, 320 tiles | Reader before | Pilot reader |
+|---|---|---|
+| none of the new effects | 0.945 | 0.940 |
+| all | 0.737 (0.134 within 4 wrong bits) | 0.754 (0.194) |
+
+| Photo, all squares averaged, wrong bits of 63 | Reader before | Pilot reader |
+|---|---|---|
+| Tomb & Truffle, 285 px, as shot | 13 | 8 |
+| Tomb & Truffle, softened 1 px | 2 | 5 |
+| Hearth & Hex, 285 px, as shot | 19 | 19 |
+| Slurpernatural marked, as shot | 27 | 28 |
+| Unmarked print, closest catalog ID | 28 | 27 |
+
+The reader no longer loses ground, and after 2,000 steps at full strength it
+reads the real Tomb & Truffle better as shot. It now reads worse after a blur
+than without one: it is learning the grain, so the blur stops helping.
+
+## Print step: Stage 1, second run
+
+2026-11-30, with the recalibrated simulation. **The reader improved on the
+real print.** Tomb & Truffle now reads as shot, without the 1 px softening the
+old reader needed. Hearth & Hex is better and still does not read. The pass
+lines of the design (Goal 2) are not all met; see the table.
+
+The run: `configs/runpod_print_reader.yaml` at commit `aa59c8f`, run name
+`print_reader_v2`, from the eye-model run's 140,000 step checkpoint, embedder
+frozen. RunPod, RTX PRO 4000 Blackwell, 9 vCPUs, 9 loader workers. 30,000
+steps in 0.83 h at 10.13 steps a second, $0.47 at $0.57 an hour. The copy
+checked (`CHECK PASSED`, 50 files) and the pod was stopped straight after.
+Kept in `training/kept/print_reader_v2/20261130-aa59c8f/`; the reader is
+`bundle/reader.onnx` there.
+
+Training bit accuracy (the print and phone steps at full strength from step
+5,000): 0.91 at step 2,000, 0.67 at 6,000, 0.79 at 12,000 to 14,000, 0.76 to
+0.81 over the last 6,000 steps. Final evaluation at full strength: 0.784.
+
+Eval-mode bit accuracy over 320 tiles (`runs/print_step/ablate.py`):
+
+| New effects switched on | Reader before | Second run's reader |
+|---|---|---|
+| none | 0.945 (0.794 within 4 wrong bits) | 0.942 (0.769) |
+| print tone only | 0.819 | 0.831 |
+| print grain only | 0.899 | 0.905 |
+| phone step only | 0.941 | 0.936 |
+| all | 0.737 (0.134) | 0.779 (0.209) |
+
+On the three photos (`print/wraps/reads/stage1_v2/pool_decode.txt`; all
+squares averaged, wrong bits of 63, limit 4):
+
+| Photo | Reader before | Second run's reader | Pass line (Goal 2) |
+|---|---|---|---|
+| Tomb & Truffle, 285 px, as shot | 13 | **2: reads** | |
+| Tomb & Truffle, 200 px, softened 1 px | 2 | 1 | |
+| Tomb & Truffle, squares that read alone, 285 px as shot | 0 of 42 | 2 of 42 | 21 of 42: **not met** |
+| Hearth & Hex, 285 px, as shot | 19 | 16 | 8 or fewer: **not met** |
+| Hearth & Hex, 200 px, as shot | 19 | 13 | |
+| Slurpernatural marked, 285 px, as shot | 27 | 23 | none |
+| Unmarked print, closest catalog ID | 28 | 30 | 20 or more: **met** |
+| `acceptance.py`, print steps off: decodable with 3 frames | 0.895 | 0.859 | 0.80 or more: **met** |
+
+How many squares of Tomb & Truffle a scan needs, as shot at 285 px (share of
+200 random subsets that read by today's rule of 4 wrong bits / inside a
+catalog of 1,000 products at one false read in a million):
+
+| Squares pooled | 1 | 2 | 4 | 8 | 16 |
+|---|---|---|---|---|---|
+| Reader before, as shot | 0% / 14% | 0% / 23% | 0% / 30% | 0% / 27% | 0% / 25% |
+| Reader before, softened 1 px at 200 px | 6% / 69% | 31% / 95% | 50% / 100% | 72% / 100% | 92% / 100% |
+| Second run's reader, as shot | 4% / 75% | 26% / 98% | 53% / 100% | 83% / 100% | 98% / 100% |
+| Second run's reader, softened 1 px at 200 px | 14% / 82% | 48% / 99% | 78% / 100% | 95% / 100% | 99% / 100% |
+
+What it shows:
+
+- The recalibrated simulation teaches something that carries to paper. The
+  new reader, reading as shot, does what the old one did only after softening,
+  and a little better with softening as well.
+- A single square is still not enough: 2 of 42 read alone. The gain is in how
+  few squares a scan has to pool.
+- Hearth & Hex is the design's second outcome row: the simulation is right
+  for what survives, and too little of the mark is left on light tints. That
+  is the embedder's side: Stage 2.
+- Reading of clean simulated captures costs a little: bit accuracy 0.942
+  against 0.945 over 320 tiles, and in `acceptance.py` with the print steps
+  off 0.859 of tiles decode from 3 frames against 0.895 (1 frame: 0.750
+  against 0.766). Both stay above the 0.80 line.
+
+## Print step: before Stage 2
+
+From the review of the whole branch, 2026-11-30. Two things are left as they
+are on purpose, because changing them changes what a model learns and so
+belongs with Stage 2, where the embedder trains through the simulation:
+
+- **The clamp after the grain** (`printsim.print_surface`) acts at surface
+  resolution, before the camera averages the fine grain away. In the darkest
+  ink about half the pixels clip at full strength: the mean rises by about 20
+  levels and a small change in the artwork comes through at about 0.45.
+  `grain.sigma` was fitted, and the second Stage 1 reader trained, with the
+  clamp in place. Moving it needs the reading check run again.
+- **`train.init_from` with an unfrozen embedder** starts the image-loss
+  trigger over, so the image and visibility losses stay off until bit
+  accuracy passes `schedule.image_loss.acc_threshold` (0.94). Under the print
+  steps the reader sits near 0.78, so the trigger would not fire and nothing
+  would limit the mark. `train.py` now warns. Stage 2 needs a way to start
+  with the trigger already set.
+
+Smaller points from the same review, not done: the grain's ink factor is read
+from the picture after the tone map, not before it; `print_strength` is not
+in the logs; the comparison against the old `simulate.py` was a one-off and
+no checksum is pinned; `check_print_grain` has an upper bound that cannot be
+reached and a docstring that still says "coarser"; the design's text still
+says the light-end slope "can fall to 0.2" where the config has 0.05.

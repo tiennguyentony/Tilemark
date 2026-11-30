@@ -1,0 +1,75 @@
+# Stage 1 of the print step: the reader alone learns to read through the
+# simulated print and phone (simulation.effects.print / .phone, printsim.py),
+# with the embedder frozen. The labels already printed, and the photos of
+# them, stay valid, so the result is tested on those photos. Design:
+# docs/superpowers/specs/2026-11-30-print-step-design.md, "Stage 1".
+#
+# configs/runpod_eye.yaml (the shipped model's config, so the band matches
+# its checkpoint) with these changes:
+#
+# - train.freeze_embedder. The run starts at step 0 from the models of the
+#   140,000 step checkpoint of the eye-model run (train.init_from, on the
+#   command line) with a fresh optimizer, and runs 30,000 steps.
+# - The six existing effects are at full strength from the first step
+#   (schedule.sim_strength: no ramp): the reader already reads through them.
+#   The two new effects ramp from 0 to 1 over the first 5,000 steps
+#   (schedule.print_strength).
+# - The visibility target is set (1.0, the eye-model run's) only because
+#   train.py asks for one; with the embedder frozen no image loss applies and
+#   the controller does not move. Its reading guard is off for the same reason.
+# - The checks that stop a pod run are off (early_stop, image_loss_check,
+#   reading_check, budget), as in probe_eye.yaml: they watch the embedder.
+# - Made for the laptop's RTX 4070: train.expect_gpu, data.num_workers 4,
+#   paths under runs/print_reader.
+#
+# Put a COPY of the checkpoint under runs/print_reader/init first; never point
+# this at the folder of the kept run. Run from training/:
+#
+#   python train.py --config configs/print_reader.yaml --keep-awake train.init_from=runs/print_reader/init/step_00140000.pt
+base: runpod_eye.yaml
+
+train:
+  freeze_embedder: true
+  init_from: null              # on the command line
+  total_steps: 30000
+  expect_gpu: "RTX 4070"
+
+simulation:
+  effects:
+    print: true
+    phone: true
+
+schedule:
+  sim_strength:
+    start_step: 0
+    ramp_steps: 0
+    max_strength: 1.0
+  print_strength:
+    start_step: 0
+    ramp_steps: 5000
+  image_loss:
+    follow_visibility:
+      target: 1.0
+      min_bit_acc: null
+
+data:
+  num_workers: 4
+
+log:
+  dir: runs/print_reader/logs
+
+checkpoint:
+  dir: runs/print_reader/checkpoints
+  keep: 3
+
+early_stop:
+  enabled: false
+
+image_loss_check:
+  enabled: false
+
+reading_check: null
+
+budget:
+  max_hours: null
+  max_cost_usd: null

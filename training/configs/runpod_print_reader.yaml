@@ -1,0 +1,35 @@
+# Stage 1 of the print step on a pod: configs/print_reader.yaml (the reader
+# alone, through the simulated print and phone, from the 140,000 step
+# checkpoint of the eye-model run) with only what a pod needs changed.
+# Design: docs/superpowers/specs/2026-11-30-print-step-design.md, "Stage 1".
+# Steps: training/RUNPOD.md, "The print-reader run".
+#
+# - train.expect_gpu off: the pod's GPU is whatever was deployed.
+# - data.num_workers is not set here: setup_runpod.sh times the label
+#   generator on the pod and prints the fastest N; pass data.num_workers=N.
+# - A 4-hour limit on the run. It is expected to take about an hour.
+# - log.dir and checkpoint.dir are set by pod_run.sh from the run name.
+#
+# The checkpoint to start from is copied to the volume first, to
+# /workspace/init/step_00140000.pt, and named on the command line:
+#
+#   bash pod_run.sh print_reader configs/runpod_print_reader.yaml --price-per-hour <price> data.num_workers=<N> train.init_from=/workspace/init/step_00140000.pt
+base: print_reader.yaml
+
+train:
+  expect_gpu: null
+  init_from: null              # on the command line
+
+data:
+  num_workers: null            # from setup_runpod.sh's labelgen benchmark: data.num_workers=N
+
+log:
+  dir: /workspace/runs/print_reader/logs
+
+checkpoint:
+  dir: /workspace/runs/print_reader/checkpoints
+  keep: 3
+
+budget:
+  max_hours: 4
+  max_cost_usd: null

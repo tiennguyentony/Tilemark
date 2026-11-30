@@ -1322,7 +1322,8 @@ def check_scan(trainer: Trainer) -> None:
 
     cfg = copy.deepcopy(trainer.cfg)
     cfg["simulation"]["enabled"] = True
-    cfg["simulation"]["effects"] = {name: True for name in cfg["simulation"]["effects"]}
+    # The six effects this check is about. The print and phone steps have their own (check_print_wiring).
+    cfg["simulation"]["effects"] = {name: name not in ("print", "phone") for name in cfg["simulation"]["effects"]}
     assert cfg.get("camera_px_per_tile") is not None, "check_scan needs camera_px_per_tile for the resolution step"
     generator = torch.Generator().manual_seed(0)
     coarse = torch.rand(2, 3, 12, 12, generator=generator)
@@ -1395,6 +1396,225 @@ def check_scan(trainer: Trainer) -> None:
     print(
         "scan checks passed: frames share the pose exactly, differ only by noise and JPEG, one frame is simulate, "
         "blur, colour and resolution drawn alike"
+    )
+
+
+def check_print_tone(cfg: dict) -> None:
+    """printsim's tone map: nothing at strength 0, monotone, and wide enough to hold what the real print did.
+
+    The measured figures are from docs/superpowers/specs/2026-11-30-print-step-design.md: on paper the cream
+    (232, 220, 197) came out as (188, 190, 190) with a local gain of 0.23 to 0.39, the red (204, 66, 58) as
+    (187, 110, 81).
+    """
+    from printsim import apply_tone, tone_draws
+
+    p = cfg["simulation"]["print"]
+    generator = torch.Generator().manual_seed(0)
+    x = torch.rand(4, 3, 16, 16, generator=generator, dtype=torch.float64)
+    x[0, :, 0, 0], x[0, :, 0, 1] = 0.0, 1.0
+    assert torch.equal(apply_tone(x, tone_draws(4, p, 0.0, x.device, x.dtype)), x), "strength 0 is not the identity"
+    near = apply_tone(x, tone_draws(4, p, 1e-6, x.device, x.dtype))
+    assert (near - x).abs().max() < 1e-5, "a jump just above strength 0"
+    torch.manual_seed(0)
+    cream = torch.tensor([232, 220, 197], dtype=torch.float64).div(255).view(1, 3, 1, 1).repeat(512, 1, 1, 1)
+    draws = tone_draws(512, p, 1.0, x.device, x.dtype)
+    step = 0.01
+    together = (apply_tone(cream + step, draws) - apply_tone(cream - step, draws)) / (2 * step)
+    assert together.min() > 0, "the tone map is not monotone"
+    one = torch.eye(3, dtype=torch.float64).view(3, 3, 1, 1) * step     # one channel moved at a time: the gain the photos gave
+    gain = torch.stack([(apply_tone(cream + one[c], draws) - apply_tone(cream - one[c], draws))[:, c] / (2 * step) for c in range(3)])
+    assert gain.min() < 0.25 and gain.max() > 0.9, f"local gain at cream covers {gain.min():.2f} to {gain.max():.2f}, wanted 0.2 to 1.0"
+    red = torch.tensor([204, 66, 58], dtype=torch.float64).div(255).view(1, 3, 1, 1).repeat(512, 1, 1, 1)
+    for name, colour, seen in (("cream", cream, [188, 190, 190]), ("red", red, [187, 110, 81])):
+        out = apply_tone(colour, draws).flatten(1) * 255
+        low, high = torch.quantile(out, 0.01, dim=0), torch.quantile(out, 0.99, dim=0)
+        target = torch.tensor(seen, dtype=torch.float64)
+        assert ((low <= target) & (target <= high)).all(), (
+            f"the measured {name} {seen} is outside what the draws give ({low.tolist()} to {high.tolist()})"
+        )
+    # One print did both of these (yardstick rounds 1 and 2, print/wraps/reads): light tints nearly flat (the cream
+    # label kept about a fifth of its contrast) while mid-tones kept all of theirs (the red label's green channel).
+    red_gain = ((apply_tone(red + step, draws) - apply_tone(red - step, draws)) / (2 * step))[:, 1].flatten()
+    cream_gain = together.flatten(1).amax(dim=1)
+    both = ((cream_gain < 0.2) & (red_gain > 0.9)).sum().item()
+    assert both >= 5, f"only {both} of 512 draws flatten the cream (gain under 0.2) and keep the red's green contrast (gain over 0.9)"
+    edge = x.clone().requires_grad_(True)
+    toned = apply_tone(edge, tone_draws(4, p, 1.0, x.device, x.dtype))
+    toned.sum().backward()
+    assert torch.isfinite(toned).all() and torch.isfinite(edge.grad).all(), "not finite at 0 or 1"
+    assert toned.min() >= 0 and toned.max() <= 1, "the tone map leaves 0 to 1"
+    print("print tone checks passed: identity at strength 0, monotone, gain and colours cover the measured print")
+
+
+def check_print_grain(cfg: dict) -> None:
+    """printsim's grain: fixed on the surface, not repeating with the tile, coarser than white, mostly brightness,
+    stronger under more ink; and print_surface (tone, then grain) on surfaces of any shape."""
+    from printsim import print_grain, print_surface
+
+    p = copy.deepcopy(cfg["simulation"]["print"])
+    flat = torch.full((8, 3, 3 * TILE_PX, 3 * TILE_PX), 0.5)
+    assert torch.equal(print_grain(flat, p["grain"], 0.0), flat), "strength 0 is not the identity"
+    torch.manual_seed(0)
+    grain = print_grain(flat, p["grain"], 1.0) - flat
+    sd = grain.std(dim=(1, 2, 3))
+    assert sd.max() <= p["grain"]["sigma"] * 1.05 and sd.max() > 0.3 * p["grain"]["sigma"], f"grain size {sd.tolist()}"
+    a, b = grain[:, :, :TILE_PX, :TILE_PX].flatten(1), grain[:, :, :TILE_PX, TILE_PX : 2 * TILE_PX].flatten(1)
+    repeat = F.cosine_similarity(a, b, dim=1).abs().max().item()
+    assert repeat < 0.1, f"the grain repeats with the tile (likeness {repeat:.2f})"
+    spectrum = torch.fft.rfft2(grain.mean(dim=1)).abs() ** 2
+    fy = torch.fft.fftfreq(grain.shape[-2]).view(-1, 1)
+    fx = torch.fft.rfftfreq(grain.shape[-1]).view(1, -1)
+    # The grain is fine: finer than the mark, with little of it at the mark's own sizes. That is what the reader
+    # showed on the real print (docs/runs.md, "Print step: recalibration"): softening a photo by 1 px took it from
+    # 13 wrong bits to 2, which grain with weight at the mark's sizes (white, or coarser) does not allow. Measured
+    # here as the grain in three bands of detail (a Gaussian of width s minus one twice as wide: 1 to 2, 2 to 4 and
+    # 4 to 8 px); white noise would give 0.5 and 0.25 of the finest band's grain in the next two.
+    reach = -2.0 * math.pi**2 * (fx**2 + fy**2)
+
+    def in_band(width: float) -> float:
+        return (spectrum * (torch.exp(reach * width**2) - torch.exp(reach * (2 * width) ** 2)) ** 2).sum().sqrt().item()
+
+    middle, coarse = in_band(2.0) / in_band(1.0), in_band(4.0) / in_band(1.0)
+    assert middle < 0.35 and coarse < 0.12, (
+        f"grain in the 2-to-4 and 4-to-8 px bands is {middle:.2f} and {coarse:.2f} of the 1-to-2 band's, wanted under 0.35 and 0.12"
+    )
+    period = 1.0 / torch.sqrt(fx**2 + fy**2).clamp_min(1e-9)
+    fine_share = (spectrum[:, period < 5.0].sum() / spectrum[:, period < 1e8].sum()).item()
+    assert fine_share > 0.7, f"only {fine_share:.2f} of the grain's power is finer than 5 px"
+    colour = ((grain - grain.mean(dim=1, keepdim=True)).std() / grain.mean(dim=1).std()).item()
+    assert 0.02 < colour < 0.5, f"coloured part of the grain is {colour:.2f} of the brightness part"
+    dark, light = torch.full((8, 3, 256, 256), 0.2), torch.full((8, 3, 256, 256), 0.9)
+    torch.manual_seed(1)
+    g_dark = (print_grain(dark, p["grain"], 1.0) - dark).std().item()
+    torch.manual_seed(1)
+    g_light = (print_grain(light, p["grain"], 1.0) - light).std().item()
+    assert 1.8 < g_dark / g_light < 3.5, f"grain on heavy ink is {g_dark / g_light:.1f} times the grain on light paper, wanted 2 to 3"
+    odd = torch.rand(1, 3, 250, 333)
+    assert print_surface(odd, p, 1.0).shape == odd.shape, "an odd-sized surface changes shape"
+    wide = print_surface(torch.rand(1, 3, 1000, 2000), p, 1.0)
+    assert wide.min() >= 0 and wide.max() <= 1 and torch.isfinite(wide).all()
+    assert torch.equal(print_surface(odd, p, 0.0), odd), "print_surface at strength 0 is not the identity"
+    near = print_surface(odd, p, 1e-6)
+    assert (near - odd).abs().max() < 1e-4, "a jump just above strength 0"
+    leaf = torch.rand(1, 3, 64, 64, requires_grad=True)
+    print_surface(leaf, p, 1.0).sum().backward()
+    assert torch.isfinite(leaf.grad).all() and leaf.grad.abs().sum() > 0, "no gradient through the print step"
+    print("print grain checks passed: identity at strength 0, no tile repeat, fine, mostly brightness, more under ink, any shape")
+
+
+def check_phone_step(cfg: dict) -> None:
+    """printsim's phone step: nothing at strength 0; at full strength brightness detail is sharpened, colour detail
+    smoothed, and a grey frame stays grey."""
+    from printsim import PhoneDraws, phone_draws, phone_process
+
+    p = cfg["simulation"]["phone"]
+    generator = torch.Generator().manual_seed(0)
+    x = torch.rand(2, 3, 96, 96, generator=generator, dtype=torch.float64)
+    same = phone_process(x, phone_draws(2, p, 0.0, x.device, x.dtype), p)
+    assert (same - x).abs().max() < 1e-9, "strength 0 changes the frame"
+    near = phone_process(x, phone_draws(2, p, 1e-6, x.device, x.dtype), p)
+    assert (near - x).abs().max() < 1e-4, "a jump just above strength 0"
+
+    def luma(t: torch.Tensor) -> torch.Tensor:
+        return 0.299 * t[:, 0] + 0.587 * t[:, 1] + 0.114 * t[:, 2]
+
+    def fine(t: torch.Tensor) -> torch.Tensor:
+        return t - F.avg_pool2d(t, 5, stride=1, padding=2)
+
+    full = PhoneDraws(torch.full((2,), p["sharpen"], dtype=x.dtype), torch.full((2,), p["chroma_blur_px"], dtype=x.dtype))
+    out = phone_process(x, full, p)
+    sharper = (fine(luma(out).unsqueeze(1)).std() / fine(luma(x).unsqueeze(1)).std()).item()
+    assert 1.15 < sharper < 1.7, f"brightness detail is {sharper:.2f} times the original, wanted 1.2 to 1.6 at full strength"
+
+    def chroma(t: torch.Tensor) -> torch.Tensor:
+        return t[:, 2] - luma(t)
+
+    softer = (fine(chroma(out).unsqueeze(1)).std() / fine(chroma(x).unsqueeze(1)).std()).item()
+    assert softer < 0.45, f"colour detail left is {softer:.2f}, wanted under 0.45 at full strength"
+    grey = torch.rand(2, 1, 96, 96, generator=generator, dtype=torch.float64).repeat(1, 3, 1, 1)
+    tint = phone_process(grey, full, p)
+    assert (tint - tint.mean(dim=1, keepdim=True)).abs().max() < 1e-9, "a grey frame comes out coloured"
+    torch.manual_seed(0)
+    d = phone_draws(4096, p, 1.0, x.device, x.dtype)
+    assert d.sharpen.min() >= 0 and d.sharpen.max() <= p["sharpen"] and d.chroma_sigma.max() <= p["chroma_blur_px"]
+    assert d.sharpen.max() > 0.9 * p["sharpen"] and d.chroma_sigma.max() > 0.9 * p["chroma_blur_px"], "the draws do not fill their ranges"
+    leaf = x.clone().requires_grad_(True)
+    phone_process(leaf, full, p).sum().backward()
+    assert torch.isfinite(leaf.grad).all()
+    print("phone step checks passed: identity at strength 0, sharper brightness, softer colour, grey stays grey")
+
+
+def check_print_wiring(trainer: Trainer) -> None:
+    """The print and phone steps inside simulate and simulate_scan (flattened mode).
+
+    Off, and in a config saved before they existed, nothing changes and no extra random number is drawn. On: a
+    one-frame scan is still simulate; the print's grain is the same in every frame of a scan while the phone step
+    is drawn per frame; print_strength scales the two steps on their own; gradients reach the surface. Direct mode
+    and the locator's view refuse the two effects.
+    """
+    from simulate import _simulate_direct, simulate_scan, simulate_view
+
+    cfg = copy.deepcopy(trainer.cfg)
+    cfg["simulation"]["enabled"] = True
+    cfg["simulation"]["effects"] = {name: True for name in cfg["simulation"]["effects"]}
+    assert cfg.get("camera_px_per_tile") is not None, "check_print_wiring needs camera_px_per_tile for the resolution step"
+    generator = torch.Generator().manual_seed(0)
+    coarse = torch.rand(2, 3, 12, 12, generator=generator)
+    surface = F.interpolate(coarse, size=(3 * TILE_PX, 3 * TILE_PX), mode="bicubic", align_corners=False).clamp(0.0, 1.0)
+
+    off = copy.deepcopy(cfg)
+    off["simulation"]["effects"]["print"] = off["simulation"]["effects"]["phone"] = False
+    old = copy.deepcopy(off)                      # a config saved before this change: no such keys at all
+    for key in ("print", "phone"):
+        del old["simulation"]["effects"][key], old["simulation"][key]
+    torch.manual_seed(1)
+    a = simulate(surface, off, 1.0)
+    after_a = torch.rand(1)
+    torch.manual_seed(1)
+    b = simulate(surface, old, 1.0)
+    after_b = torch.rand(1)
+    assert torch.equal(a.frame, b.frame) and torch.equal(after_a, after_b), "an old config is not the same as the new steps off"
+    torch.manual_seed(1)
+    (old_first,) = simulate_scan(surface, old, 1.0, frames=1)
+    assert torch.equal(old_first.frame, a.frame), "simulate_scan with an old config is not simulate with the new steps off"
+
+    torch.manual_seed(1)
+    on = simulate(surface, cfg, 1.0)
+    assert (on.frame - a.frame).abs().mean() > 0.01, "the new steps change nothing"
+    torch.manual_seed(1)
+    (first,) = simulate_scan(surface, cfg, 1.0, frames=1)
+    assert torch.equal(first.frame, on.frame), "a one-frame scan is not simulate with the new steps on"
+    torch.manual_seed(1)
+    none = simulate(surface, cfg, 1.0, print_strength=0.0)
+    assert torch.equal(none.frame, a.frame), "print_strength 0 is not the new steps off"
+
+    quiet = copy.deepcopy(cfg)                    # only print on: its grain is the scan's, so the frames are equal
+    quiet["simulation"]["effects"].update(noise=False, jpeg=False, phone=False)
+    torch.manual_seed(2)
+    scan = simulate_scan(surface, quiet, 1.0, frames=3)
+    assert torch.equal(scan[1].frame, scan[0].frame) and torch.equal(scan[2].frame, scan[0].frame), (
+        "the grain differs between frames of a scan"
+    )
+    quiet["simulation"]["effects"]["phone"] = True   # the phone step draws per frame
+    torch.manual_seed(2)
+    scan = simulate_scan(surface, quiet, 1.0, frames=3)
+    assert not torch.equal(scan[1].frame, scan[0].frame), "the phone step is the same in every frame"
+
+    leaf = surface.clone().requires_grad_(True)
+    simulate(leaf, cfg, 1.0).frame.sum().backward()
+    assert torch.isfinite(leaf.grad).all() and leaf.grad.abs().sum() > 0, "no gradient through the simulation"
+
+    tile = surface[:, :, :TILE_PX, :TILE_PX]
+    for call in (lambda: _simulate_direct(tile, cfg, 1.0), lambda: simulate_view(tile, cfg, 1.0, (360, 640), (60.0, 120.0))):
+        try:
+            call()
+        except NotImplementedError as error:
+            assert "flattened" in str(error), str(error)
+        else:
+            raise AssertionError("direct mode or the locator's view took the new steps without a word")
+    print(
+        "print wiring checks passed: off and old configs unchanged, one frame is simulate, grain shared by a scan, "
+        "phone step per frame, print_strength on its own, direct mode and the locator's view refuse"
     )
 
 
@@ -1574,6 +1794,136 @@ def check_reading_check(device_name: str) -> None:
     )
 
 
+def check_freeze(device_name: str) -> None:
+    """train.freeze_embedder, checkpoint.load_models and schedule.print_strength (the reader-only stage).
+
+    A frozen run starts at step 0 from another run's models with an optimizer over the reader alone; training
+    moves the reader and not the embedder, with no image loss; the print steps ramp on their own schedule; and
+    the run resumes from its own checkpoint.
+    """
+    from checkpoint import load_latest_checkpoint, load_models
+
+    device = torch.device(device_name)
+    with tempfile.TemporaryDirectory(prefix="tilemark_freeze_") as tmp:
+        root = Path(tmp)
+        (root / "data").mkdir()
+        make_tiny_dataset(root / "data")
+        base = [f"data.train_dir={(root / 'data').as_posix()}", "train.total_steps=6"]
+        torch.manual_seed(0)
+        first = Trainer(load_config(HERE / "configs" / "smoke.yaml", base), device)
+        batches = infinite(make_loader(first.cfg, device))
+        for _ in range(2):
+            first.train_step(next(batches))
+        start = save_checkpoint(first, root / "start", keep=0)
+
+        frozen_cfg = load_config(HERE / "configs" / "smoke.yaml", base)
+        frozen_cfg["train"]["freeze_embedder"] = True
+        frozen_cfg["simulation"]["enabled"] = True
+        frozen_cfg["simulation"]["effects"].update(print=True, phone=True)
+        frozen_cfg["schedule"]["sim_strength"] = {"start_step": 0, "ramp_steps": 0, "max_strength": 1.0}
+        frozen_cfg["schedule"]["print_strength"] = {"start_step": 0, "ramp_steps": 4}
+        trainer = Trainer(frozen_cfg, device)
+        load_models(trainer, start)
+        assert trainer.step == 0, "load_models moved the step"
+        for mine, theirs in zip(trainer.reader.parameters(), first.reader.parameters()):
+            assert torch.equal(mine, theirs), "load_models did not bring the reader's weights"
+        held = {id(q) for group in trainer.optimizer.param_groups for q in group["params"]}
+        assert held == {id(q) for q in trainer.reader.parameters()}, "the optimizer holds more than the reader"
+        assert trainer.print_strength() == 0.0
+        before_e = [q.detach().clone() for q in trainer.embedder.parameters()]
+        before_r = [q.detach().clone() for q in trainer.reader.parameters()]
+        for _ in range(3):
+            metrics = trainer.train_step(next(batches))
+        assert metrics["image_scale"] == 0.0, "an image loss is on while the embedder is frozen"
+        assert not trainer.embedder.training, "the frozen embedder is in training mode"
+        assert all(torch.equal(a, b) for a, b in zip(before_e, trainer.embedder.parameters())), "the frozen embedder moved"
+        assert any(not torch.equal(a, b) for a, b in zip(before_r, trainer.reader.parameters())), "the reader did not move"
+        assert trainer.print_strength() == 0.75, f"print ramp at step 3 of 4 is {trainer.print_strength()}"
+
+        frozen_file = save_checkpoint(trainer, root / "run", keep=0)
+        again = Trainer(frozen_cfg, device)
+        assert load_latest_checkpoint(again, root / "run") is not None and again.step == 3, "a frozen run does not resume"
+        again.train_step(next(batches))
+
+        plain = Trainer(load_config(HERE / "configs" / "smoke.yaml", base), device)
+        assert plain.print_strength() == plain.sim_strength(), "without schedule.print_strength the new steps do not follow sim_strength"
+        assert not plain.frozen and any(q.requires_grad for q in plain.embedder.parameters()), "the embedder is frozen by default"
+
+        # A frozen run's checkpoint holds an optimizer over the reader alone, a plain run's one over both models.
+        # Loading across the two (acceptance.py, make_label.py with the wrong config) has to say which setting to
+        # change, not fail inside the optimizer.
+        for holder, file, kind in ((plain, frozen_file, "frozen"), (Trainer(frozen_cfg, device), start, "plain")):
+            try:
+                load_checkpoint(holder, file)
+            except RuntimeError as error:
+                assert "train.freeze_embedder" in str(error), str(error)
+            else:
+                raise AssertionError(f"a {kind} run's checkpoint loaded into the other kind of trainer without a word")
+
+        # No image loss while frozen, even once the image-loss trigger has fired. (In the steps above it had not:
+        # three steps cannot lift the smoothed accuracy over the threshold, so image_scale was 0 either way.)
+        fired_cfg = copy.deepcopy(frozen_cfg)
+        fired_cfg["schedule"]["image_loss"]["ramp_steps"] = 0
+        fired_cfg["schedule"]["image_loss"]["follow_accuracy"] = None
+        fired = Trainer(fired_cfg, device)
+        fired.image_ramp_start = 0
+        metrics = fired.train_step(next(batches))
+        assert metrics["image_scale"] == 0.0, "an image loss is on in a frozen run whose trigger has fired"
+        assert abs(metrics["loss"] - fired_cfg["loss"]["bit_weight"] * metrics["bit_loss"]) < 1e-6, "a frozen run's loss is more than the bit loss"
+        unfrozen_cfg = copy.deepcopy(fired_cfg)
+        unfrozen_cfg["train"]["freeze_embedder"] = False
+        unfrozen = Trainer(unfrozen_cfg, device)
+        unfrozen.image_ramp_start = 0
+        assert unfrozen.image_loss_scale() == 1.0, "the same trigger gives no image loss in a plain run: the check above proves nothing"
+
+        # train.init_from is read only while the run has no checkpoint of its own.
+        from train import init_from_path
+
+        assert init_from_path({"train": {"init_from": "a.pt"}}, None) == "a.pt"
+        assert init_from_path({"train": {"init_from": "a.pt"}}, Path("runs/x/step_00000100.pt")) is None, "init_from is read although the run has a checkpoint"
+        assert init_from_path({"train": {"init_from": None}}, None) is None and init_from_path({"train": {}}, None) is None
+    print(
+        "freeze checks passed: models loaded at step 0 with a reader-only optimizer, the embedder does not move, "
+        "no image loss, the print steps ramp on their own, a frozen run resumes"
+    )
+
+
+def check_print_reader_config() -> None:
+    """configs/print_reader.yaml: the reader-only stage of the print step, on the shipped model's band."""
+    cfg = load_config(HERE / "configs" / "print_reader.yaml", ["train.init_from=x.pt"])
+    eye = load_config(
+        HERE / "configs" / "runpod_eye.yaml", ["schedule.image_loss.follow_visibility.target=1.0", "data.num_workers=4"]
+    )
+    assert cfg["train"]["freeze_embedder"] is True and cfg["train"]["total_steps"] == 30000 and cfg["train"]["batch_size"] == 8
+    assert cfg["train"]["init_from"] == "x.pt"
+    assert cfg["simulation"]["effects"]["print"] is True and cfg["simulation"]["effects"]["phone"] is True
+    assert all(cfg["simulation"]["effects"].values()), "an effect of the shipped model's simulation is off"
+    assert cfg["schedule"]["sim_strength"] == {"start_step": 0, "ramp_steps": 0, "max_strength": 1.0}
+    assert cfg["schedule"]["print_strength"] == {"start_step": 0, "ramp_steps": 5000}
+    assert cfg["camera_px_per_tile"] == eye["camera_px_per_tile"] and cfg["band"] == eye["band"], "the band must match the checkpoint's"
+    assert cfg["train"]["reader_input"] == "flattened", "the print and phone steps exist in the flattened mode only"
+    assert not (cfg.get("reading_check") or {}).get("enabled"), "the reading watch steers the embedder, which is frozen"
+    assert cfg["schedule"]["image_loss"]["follow_visibility"]["min_bit_acc"] is None, "the reading guard steers the embedder"
+    trainer = Trainer(cfg, torch.device("cpu"))
+    assert trainer.frozen and trainer.print_strength() == 0.0 and trainer.sim_strength() == 1.0
+
+    # The same run on a pod: nothing about the training differs, only where it runs and its guards.
+    pod_file = HERE / "configs" / "runpod_print_reader.yaml"
+    pod = load_config(pod_file, ["train.init_from=x.pt", "data.num_workers=8"])
+    for key in ("simulation", "schedule", "band", "camera_px_per_tile", "loss", "flatten", "surface", "spread"):
+        assert pod[key] == cfg[key], f"runpod_print_reader.yaml changes {key}"
+    for key in ("freeze_embedder", "total_steps", "batch_size", "lr", "seed", "reader_input"):
+        assert pod["train"][key] == cfg["train"][key], f"runpod_print_reader.yaml changes train.{key}"
+    assert pod["train"]["expect_gpu"] is None, "the pod's GPU is not the laptop's"
+    assert load_config(pod_file, [])["data"]["num_workers"] is None, "the worker count comes from the pod's own benchmark"
+    assert pod["budget"]["max_hours"] == 4, "a guard on a run expected to take about an hour"
+    assert not (pod.get("reading_check") or {}).get("enabled") and not pod["early_stop"]["enabled"]
+    print(
+        "print_reader configs passed: reader only, the shipped band, existing effects at full strength, the new ones "
+        "ramp in; the pod config trains the same run"
+    )
+
+
 def describe_simulation(cfg: dict) -> str:
     sim = cfg["simulation"]
     if not sim["enabled"]:
@@ -1628,9 +1978,15 @@ def run_smoke(
         check_generated_labels()
         check_multi_shot()
         check_scan(trainer)
+        check_print_tone(cfg)
+        check_print_grain(cfg)
+        check_phone_step(cfg)
+        check_print_wiring(trainer)
         check_locator_view()
         check_reading_check(str(device))
+        check_freeze(str(device))
         check_eye_config()
+        check_print_reader_config()
 
         batches = infinite(loader)
         history: list[dict[str, float]] = []

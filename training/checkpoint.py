@@ -103,7 +103,18 @@ def load_checkpoint(trainer, path: str | Path) -> None:
     _restore(trainer, state, path)
 
 
-def _restore(trainer, state: dict, path: str | Path) -> None:
+def load_models(trainer, path: str | Path) -> None:
+    """Take the models' weights from a checkpoint and nothing else (``train.init_from``).
+
+    The step, the optimizer and the schedule state of ``trainer`` are left as
+    they are, so a run can start at step 0 from another run's models with an
+    optimizer of its own. The band must match, as for a resume.
+    """
+    state = torch.load(path, map_location=trainer.device, weights_only=True)
+    _load_models(trainer, state, path)
+
+
+def _load_models(trainer, state: dict, path: str | Path) -> None:
     band = trainer.models.band.as_dict()
     saved_band = state["band"]
     for key in ("grating_step", "message_grid", "texture_kernel", "texture_downsample"):
@@ -118,7 +129,20 @@ def _restore(trainer, state: dict, path: str | Path) -> None:
         raise RuntimeError(f"{path} holds models {sorted(state['models'])}, the config builds {sorted(names)}")
     for name, module in trainer.models.named().items():
         module.load_state_dict(state["models"][name])
-    trainer.optimizer.load_state_dict(state["optimizer"])
+
+
+def _restore(trainer, state: dict, path: str | Path) -> None:
+    _load_models(trainer, state, path)
+    try:
+        trainer.optimizer.load_state_dict(state["optimizer"])
+    except ValueError as error:
+        # A run with train.freeze_embedder keeps an optimizer over the reader alone; a plain run, over both models.
+        frozen = bool(getattr(trainer, "frozen", False))
+        raise RuntimeError(
+            f"{path} holds the optimizer of a run with train.freeze_embedder: {str(not frozen).lower()}, and this "
+            f"config has train.freeze_embedder: {str(frozen).lower()}. Load it with the run's own config, or add "
+            f"train.freeze_embedder={str(not frozen).lower()} to the command. ({error})"
+        ) from error
     trainer.step = int(state["step"])
     trainer.acc_ema = float(state["acc_ema"])
     trainer.image_ramp_start = state["image_ramp_start"]

@@ -87,6 +87,12 @@ train:
   total_steps: 140000
   lr: 1.0e-4
   grad_clip: 1.0
+  # true: only the reader learns. The embedder gets no gradient, is left out of the optimizer and no image loss applies.
+  freeze_embedder: false
+  # A checkpoint file: a run with no checkpoint of its own yet starts at step 0 from that file's models, with a fresh optimizer.
+  # The schedules start over as well. With an unfrozen embedder that includes the image-loss trigger: the image and
+  # visibility losses stay off until bit accuracy passes schedule.image_loss.acc_threshold again (train.py warns).
+  init_from: null
 
 surface:
   repeat: 3                    # the marked tile is repeated repeat x repeat before the camera
@@ -153,6 +159,9 @@ schedule:
     start_step: 0              # strength is 0 before this step
     ramp_steps: 20000          # linear ramp 0 -> max_strength
     max_strength: 1.0
+  # null: the print and phone steps (simulation.effects.print / .phone) follow sim_strength. Or
+  # {start_step: 0, ramp_steps: 5000}: sim_strength times a linear ramp of their own, 0 -> 1.
+  print_strength: null
 
 simulation:                    # every range below is its value at strength 1 and scales with strength
   enabled: true
@@ -167,6 +176,8 @@ simulation:                    # every range below is its value at strength 1 an
     resolution: true           # down to camera_px_per_tile and back; skipped while that is null
     noise: true
     jpeg: true
+    print: false               # the print itself: tone, colour and paper grain (printsim.py); flattened mode only
+    phone: false               # the phone's own sharpening and colour smoothing (printsim.py); flattened mode only
   perspective:
     max_tilt_deg: 30.0
     distance_tiles: [3.0, 6.0] # camera distance in tile widths; closer means stronger perspective
@@ -192,7 +203,27 @@ simulation:                    # every range below is its value at strength 1 an
   jpeg:
     min_quality: 40            # quality uniform in [this, 100]
     chroma_subsampling: true
-  direct:                      # reader_input: direct only. Applied at any strength unless ramp_with_strength.
+  # The two steps below are off unless effects.print / effects.phone are set. Design:
+  # docs/superpowers/specs/2026-11-30-print-step-design.md.
+  print:                       # effects.print. Ranges are their values at strength 1.
+    tone:
+      highlight_slope: 0.05    # slope of the tone curve at the light end, uniform in [this, 1]
+      power: 6.0               # how sharply the curve bends near white, uniform in [2, this]; higher flattens light tints more
+      paper_white: 0.68        # paper white, uniform in [this, 1]
+      black: 0.20              # darkest print, uniform in [0, this]
+      desaturation: 0.9        # share of each channel replaced by brightness, uniform in [0, this]
+      mix: 0.4                 # +- extra mixing between channels (a hue turn); greys stay grey
+    grain:
+      sigma: 0.4               # standard deviation at full ink, uniform in [0, this]; most of it is finer than a camera resolves
+      chroma: 0.15             # the coloured part, as a fraction of the brightness part
+      ink: 4.0                 # grain at full ink is (1 + ink) times the grain on bare paper
+      fine_px: [0.4, 0.6]      # Gaussian width of the cut-off at the fine end, log-uniform, in surface px
+      slope: [-4.0, -2.0]      # the grain's power goes as 1 / f^slope, uniform; 0 is white noise, negative is finer than white
+  phone:                       # effects.phone. Per frame, at camera resolution, between noise and JPEG.
+    sharpen: 0.6               # unsharp-mask amount on brightness, uniform in [0, this]
+    sharpen_radius_px: 1.0     # Gaussian width of the unsharp mask, in camera px at scan distance
+    chroma_blur_px: 3.0        # Gaussian width of the blur of the colour-difference channels, uniform in [0, this], in camera px at scan distance
+  direct:                     # reader_input: direct only. Applied at any strength unless ramp_with_strength.
     rotation_deg: 360.0        # rotation uniform in [0, this]
     # Set to a number, e.g. 30, to replace the free rotation: the tile is then
     # upright, on either side or upside down, each within plus or minus this.

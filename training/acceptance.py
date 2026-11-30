@@ -564,6 +564,12 @@ def main() -> int:
         f"{float(cfg['schedule']['sim_strength']['max_strength']):g}, flattened reader input, "
         f"{args.views} simulated shot{'s' if args.views != 1 else ''} per tile; trained at alpha {trained_alpha:g}"
     )
+    effects = cfg["simulation"]["effects"]
+    print(
+        "print step " + ("ON" if effects.get("print", False) else "off") + ", phone step "
+        + ("ON" if effects.get("phone", False) else "off")
+        + " (simulation.effects.print / .phone; add =false overrides to measure without them)"
+    )
 
     if generated:
         tiles = generated_tiles(seeds)
