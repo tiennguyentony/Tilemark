@@ -1868,7 +1868,22 @@ def check_print_reader_config() -> None:
     assert cfg["schedule"]["image_loss"]["follow_visibility"]["min_bit_acc"] is None, "the reading guard steers the embedder"
     trainer = Trainer(cfg, torch.device("cpu"))
     assert trainer.frozen and trainer.print_strength() == 0.0 and trainer.sim_strength() == 1.0
-    print("print_reader config passed: reader only, the shipped band, existing effects at full strength, the new ones ramp in")
+
+    # The same run on a pod: nothing about the training differs, only where it runs and its guards.
+    pod_file = HERE / "configs" / "runpod_print_reader.yaml"
+    pod = load_config(pod_file, ["train.init_from=x.pt", "data.num_workers=8"])
+    for key in ("simulation", "schedule", "band", "camera_px_per_tile", "loss", "flatten", "surface", "spread"):
+        assert pod[key] == cfg[key], f"runpod_print_reader.yaml changes {key}"
+    for key in ("freeze_embedder", "total_steps", "batch_size", "lr", "seed", "reader_input"):
+        assert pod["train"][key] == cfg["train"][key], f"runpod_print_reader.yaml changes train.{key}"
+    assert pod["train"]["expect_gpu"] is None, "the pod's GPU is not the laptop's"
+    assert load_config(pod_file, [])["data"]["num_workers"] is None, "the worker count comes from the pod's own benchmark"
+    assert pod["budget"]["max_hours"] == 4, "a guard on a run expected to take about an hour"
+    assert not (pod.get("reading_check") or {}).get("enabled") and not pod["early_stop"]["enabled"]
+    print(
+        "print_reader configs passed: reader only, the shipped band, existing effects at full strength, the new ones "
+        "ramp in; the pod config trains the same run"
+    )
 
 
 def describe_simulation(cfg: dict) -> str:
