@@ -13,6 +13,16 @@ Two copies of the site run side by side until Tony confirms the Vercel site work
 
 Pages on each site: the landing page at the root, the label maker at `create/` and the scan page at `scan/` (both added later in this spec), the race at `race/` and the benchmark at `measure/`. The GitHub Pages build gets no `VITE_LABEL_SERVER_URL`, so its label maker has no Label_Server and offers the pre-made labels for IDs 1001 to 1003. The Label_Server URL is known after the user's first Cloud Run deploy.
 
+### The scan link keeps its Fragment
+
+The QR code on a made label opens `<site root>scan/#id=<id>&name=<name>`. The scan page reads the label's ID and name from that Fragment (`location.hash`), so:
+
+- the scan page route must keep `location.hash`; the page never rewrites its own URL;
+- any redirect or base-path normalisation in front of `scan/` must keep the hash;
+- the Vercel `trailingSlash` redirect and the GitHub Pages directory redirect (`/ShadowCode/scan` to `/ShadowCode/scan/`) keep it, because browsers carry the Fragment across a redirect whose `Location` has none.
+
+The route lives in one value, `SCANNER_PATH = 'scan/'` in `web/src/ui/create/config.ts`. `web/src/ui/create/__tests__/scannerUrl.test.ts` checks the built URL under both hosts and checks that the scan page, its imports and `vercel.json` hold nothing that drops the hash.
+
 ### Why the COOP and COEP headers
 
 `vercel.json` sends `Cross-Origin-Opener-Policy: same-origin` and `Cross-Origin-Embedder-Policy: require-corp` on every response. With both headers the page is cross-origin isolated (`crossOriginIsolated` is `true`), which lets the browser use `SharedArrayBuffer`. ONNX Runtime Web needs that to run the reader on several WASM threads (`numThreads = min(4, hardwareConcurrency)`). GitHub Pages cannot send these headers, so the reader there runs on one thread. Because of COEP, every page loads its files from its own origin; the only cross-origin requests go to the Label_Server, which answers with CORS headers.
