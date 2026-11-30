@@ -52,3 +52,25 @@
   - In the DOM the text comes before the label (reading order: headline first); on phone the label is moved to the top with `order: -1` to match `Main.dc.html`.
   - Page widths that are not tokens (196 and 278 px label, 420 / 520 / 440 px columns, 160 px buttons) are written as `calc(var(--tm-space-1) * n)` on the 4 px grid. The 900 px breakpoint stays literal because media queries cannot read CSS variables.
   - `web/public/premade/1001/label.png` (a pre-made label for ID 1001, from `training/export/demo-fixtures`) exists, but the run instructions say to show no image until `label-1001.png` exists, so it is not used. Question for Tony below.
+### Task 4: Scan page, 4.1 to 4.4 (done)
+
+- 4.1 `web/scan/index.html` rewritten from the `A-Scan-*` designs: full-screen `<video>` with `object-fit: cover`, overlay canvas, wordmark chip top left, bottom panel (`--tm-bg`) that turns into the result sheet (`--tm-surface`, hairline top, 16 px top radius). The Vite input `scan` already existed (create-label task 18.9).
+- 4.2 `web/src/ui/scanState.ts`: pure reducer for cameraOff, requesting, blocked, loadingReader, looking, notSure, confirmed, stopped, plus readerFailed; `panelModel` turns a state into the panel copy. `ReaderHint` is unchanged; hints are mapped to copy here.
+- 4.3 `web/src/ui/scan.ts` rewritten: same camera constraints and frame capture as before, the race page's `TILE_READER_SOURCE` unchanged, the same Scanner (2 in a row) with the Fragment's session catalog. A candidate is a frame with located tiles (`ReadDetail.tileCorners`) that the Scanner has not confirmed; it draws the dashed outline. A confirmed read draws the accent outline with the `ID nnnn` tag.
+- 4.4 Result sheet: `Confirmed · ID 1001`, the product name at 32/40 (`textContent` only, because a Fragment name comes from the URL), `Read in x.xx s` from the start of Looking, and Scan another (new Scanner and a fresh reader window, back to Looking).
+- Replaced `web/src/ui/scanStatus.ts` (create-label) with `scanState.ts`. Updated the create-label tests that named it: `scan.test.ts` rewritten against `scanState.ts` with the same rules kept (Fragment name on a confirmed read, no product name or ID before one, no race imports, no URL rewriting, no product name in the source), and `create/__tests__/isolation.test.ts` now lists `ui/scanState.ts`.
+- Tests: new `scanState.test.ts` (each transition, the 300 ms loading hold, progress bar and MB line, lost after 3 frames, read time, Scan another, and a fast-check property that the product name appears only on the confirmed view and no copy ends with "." or has "!").
+- Browser check: headless Chrome over the DevTools protocol (script in my temp folder, not in the repo). With a fake camera the page auto-starts (permission granted), loads the reader on wasm and shows Looking. With `training/export/demo-fixtures/synthetic/1001/01_frame.png` as the fake video (read only, converted to MJPEG in the temp folder), it confirms `ID 1001`, draws the accent outline on the tile in the right place, and Scan another goes back to reading.
+- Result: build passes; `npm test` 74 files, 966 passed, 2 skipped.
+- Fixed during the task: `await video.play()` could hold the page in "Starting the camera"; `play()` is no longer awaited (the read loop waits for a video size anyway).
+- Choices the spec did not settle:
+  - The reader download is fetched once with `progress.ts` (`contract.json` first, for the file name and its byte count when there is no `Content-Length`), then `TILE_READER_SOURCE` loads the same URL from the HTTP cache. This keeps the reader modules unchanged. If a host sends `no-store`, the model downloads twice.
+  - The reader starts loading when the page opens, not when the camera starts, so it downloads during the permission prompt.
+  - If the site already has camera permission (`navigator.permissions`), the camera starts without the button. Requirement 3.2 only asks for the button while permission is not granted.
+  - The outline is drawn on the first whole tile only, as in `A-Scan-Confirmed` (the reader uses two).
+  - Not sure yet returns to Looking after 3 frames in a row without a tile, so the panel does not flicker.
+  - "requesting" (no design) shows "Starting the camera" with the Camera off copy and no button.
+  - A reader failure shows "Reader off" / "The reader did not load. Reload to try again" (copy from A-Handoff "Error message") with the technical line and Reload. After 10 frame errors in a row the page gives up the same way.
+  - "No camera" and "Camera busy" use the Reload button too.
+  - The debug line `bundle <id> · reader <provider>` shows under the hint while reading (model-bundle steering asks for the bundle ID in a debug view).
+  - From 900 px wide the panel is 440 px wide at the bottom left instead of full width. There is no desktop scan design.

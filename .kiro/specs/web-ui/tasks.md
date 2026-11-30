@@ -25,14 +25,14 @@
   - Use `web/public/label-1001.png` for the label once Tony supplies it; show no image until then
   - _Requirements: 2.1, 2.2, 2.3, 2.4_
 
-- [ ] 4. Scan page
-  - [ ] 4.1 Add `web/scan/index.html` and the Vite input; full-screen video with `object-fit: cover`, wordmark chip, bottom panel
+- [x] 4. Scan page
+  - [x] 4.1 Add `web/scan/index.html` and the Vite input; full-screen video with `object-fit: cover`, wordmark chip, bottom panel
     - _Requirements: 3.1_
-  - [ ] 4.2 State reducer for cameraOff, requesting, blocked, loadingReader, looking, notSure, confirmed and stopped, with unit tests
+  - [x] 4.2 State reducer for cameraOff, requesting, blocked, loadingReader, looking, notSure, confirmed and stopped, with unit tests
     - _Requirements: 3.2, 3.3, 3.4, 3.5, 3.6, 3.7, 3.8, 3.9, 3.10_
-  - [ ] 4.3 Wire the existing camera and reader modules; loading progress from `progress.ts`; candidate and confirmed outlines with `tileOverlay`
+  - [x] 4.3 Wire the existing camera and reader modules; loading progress from `progress.ts`; candidate and confirmed outlines with `tileOverlay`
     - _Requirements: 3.5, 3.6, 3.7, 3.8_
-  - [ ] 4.4 Result sheet and "Scan another"; the read time from Looking to confirmed
+  - [x] 4.4 Result sheet and "Scan another"; the read time from Looking to confirmed
     - _Requirements: 3.8, 3.9_
 
 - [ ] 5. Make a label page

@@ -10,70 +10,103 @@
     <link rel="stylesheet" href="../src/ui/tokens.css" />
     <link rel="stylesheet" href="../src/ui/base.css" />
     <style>
-      /* Scan_Page (create-label task 18.9). Only the variables of tokens.css; dark only.
-         The camera view is the one bright element; no aim box or alignment guide. */
+      /* Scan (web-ui task 4): A-Scan-Permission, -Denied, -Loading, -Looking, -NotSure, -Confirmed.
+         Only tokens.css variables. The camera view fills the screen and is the one bright
+         element. No aim box or alignment guide: marks appear only after the reader finds a tile. */
       html, body { height: 100%; }
-      body {
-        margin: 0;
-        background: var(--tm-bg-deep);
-        color: var(--tm-text);
-        font: var(--tm-weight) var(--tm-text-body) var(--tm-font-sans);
-      }
-      h1 { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); margin: 0; }
-      video {
+      body { background: var(--tm-bg-deep); overflow: hidden; }
+
+      video, .overlay {
         position: fixed;
         inset: 0;
         width: 100%;
         height: 100%;
-        object-fit: cover;
-        background: var(--tm-bg-deep);
       }
+      video { object-fit: cover; background: var(--tm-bg-deep); }
+      .overlay { pointer-events: none; }
+
+      .chip-slot {
+        position: fixed;
+        left: calc(var(--tm-page-edge) + env(safe-area-inset-left));
+        top: calc(var(--tm-space-4) + env(safe-area-inset-top));
+      }
+
       .panel {
         position: fixed;
         left: 0;
         right: 0;
         bottom: 0;
-        box-sizing: border-box;
-        padding: var(--tm-space-5) var(--tm-page-edge) var(--tm-space-4);
+        max-height: 100%;
+        overflow-y: auto;
+        padding: var(--tm-space-5) calc(var(--tm-page-edge) + env(safe-area-inset-right))
+          calc(var(--tm-space-6) + env(safe-area-inset-bottom)) calc(var(--tm-page-edge) + env(safe-area-inset-left));
+        background: var(--tm-bg);
+        display: flex;
+        flex-direction: column;
+      }
+      .panel.is-sheet {
         background: var(--tm-surface);
         border-top: 1px solid var(--tm-hairline);
         border-radius: var(--tm-radius-lg) var(--tm-radius-lg) 0 0;
-        display: flex;
-        flex-direction: column;
-        gap: var(--tm-space-2);
       }
-      #status { display: flex; flex-direction: column; gap: var(--tm-space-2); }
-      #status:empty, #hint:empty, #error:empty { display: none; }
-      .line-id {
+      .panel > :empty:not(.tm-progress) { display: none; }
+
+      .read-line {
         font: var(--tm-weight) var(--tm-text-small) var(--tm-font-mono);
         font-variant-numeric: tabular-nums;
         color: var(--tm-accent);
       }
-      .line-product { font: var(--tm-weight-strong) var(--tm-text-display) var(--tm-font-sans); }
-      .line-status { font: var(--tm-weight) var(--tm-text-body) var(--tm-font-sans); color: var(--tm-text-2); }
-      #hint { font: var(--tm-weight) var(--tm-text-hint) var(--tm-font-sans); color: var(--tm-text); }
-      #error { font: var(--tm-weight) var(--tm-text-small) var(--tm-font-sans); color: var(--tm-error); white-space: pre-line; }
-      #debug {
+      .product {
         margin-top: var(--tm-space-2);
-        font: var(--tm-weight) var(--tm-text-meta) var(--tm-font-mono);
-        font-variant-numeric: tabular-nums;
-        color: var(--tm-text-3);
-        word-break: break-word;
+        font: var(--tm-weight-strong) var(--tm-text-display) var(--tm-font-sans);
+        overflow-wrap: anywhere;
       }
+      .read-time {
+        margin-top: var(--tm-space-2);
+        font: var(--tm-weight) var(--tm-text-body) var(--tm-font-mono);
+        font-variant-numeric: tabular-nums;
+        color: var(--tm-text-2);
+      }
+      .hint { margin-top: var(--tm-space-2); font: var(--tm-weight-strong) var(--tm-text-hint) var(--tm-font-sans); }
+      .detail { margin-top: var(--tm-space-2); color: var(--tm-text-2); }
+      .panel .tm-progress { margin-top: var(--tm-space-4); }
+      .panel .tm-meta { margin-top: var(--tm-space-4); }
+      .panel .tm-button { margin-top: var(--tm-space-5); }
+
+      @media (min-width: 900px) {
+        /* On a laptop the panel keeps a readable width at the bottom left. */
+        .panel {
+          right: auto;
+          width: calc(var(--tm-space-1) * 110);
+          left: var(--tm-page-edge-wide);
+          border-radius: var(--tm-radius-lg) var(--tm-radius-lg) 0 0;
+        }
+        .chip-slot { left: var(--tm-page-edge-wide); }
+      }
+
       @media (prefers-reduced-motion: no-preference) {
-        .line-id, .line-product { animation: read-in var(--tm-dur-read) var(--tm-ease); }
-        @keyframes read-in { from { opacity: 0; } to { opacity: 1; } }
+        .overlay[data-state="confirmed"] { animation: tm-fade-in var(--tm-dur-fast) var(--tm-ease); }
+        .panel.is-sheet { animation: tm-fade-in var(--tm-dur-read) var(--tm-ease); }
+        @keyframes tm-fade-in { from { opacity: 0; } to { opacity: 1; } }
       }
     </style>
   </head>
   <body>
-    <h1>Scan</h1>
+    <h1 class="tm-visually-hidden">Scan</h1>
     <video id="video" autoplay playsinline muted aria-label="Live camera view"></video>
-    <section class="panel" aria-label="Result" aria-live="polite">
-      <div id="status"></div>
-      <div id="hint"></div>
-      <div id="error" role="alert"></div>
-      <div id="debug"></div>
+    <canvas id="overlay" class="overlay" data-state="none" aria-hidden="true"></canvas>
+    <div id="wordmark" class="chip-slot"></div>
+    <section id="panel" class="panel" aria-label="Scan status">
+      <div id="status" class="tm-status" role="status"></div>
+      <div id="read-line" class="read-line"></div>
+      <h2 id="product" class="product"></h2>
+      <div id="read-time" class="read-time"></div>
+      <p id="hint" class="hint"></p>
+      <p id="detail" class="detail"></p>
+      <div id="progress" class="tm-progress" role="progressbar" aria-label="Loading the reader" aria-valuemin="0" aria-valuemax="100" hidden><span></span></div>
+      <p id="technical" class="tm-meta"></p>
+      <p id="meta" class="tm-meta"></p>
+      <button id="action" class="tm-button tm-button--primary tm-button--block" type="button" hidden></button>
     </section>
     <script type="module" src="../src/ui/scan.ts"></script>
   </body>
