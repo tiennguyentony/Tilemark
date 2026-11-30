@@ -16,5 +16,8 @@ server/models/** -text
 # The Samples under /server/samples/ are copies of bundle files (manifest.json
 # has CRLF line ends) and stay byte-identical to them.
 server/samples/** -text
+# The Sample_Previews under /web/public/samples/ are copies of the same bundle
+# PNG files and stay byte-identical to them.
+web/public/samples/** -text
 # Defensive: bundle files are never tracked, but never convert them either.
 training/export/** -text
