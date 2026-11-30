@@ -2051,3 +2051,93 @@ step's ranges are fitted at the photos' scale, not at scan distance.
 Training speed with both steps on, reader only, on the laptop's RTX 4070:
 3.2 steps a second (300-step run, 4 data workers, 29% of the time spent
 waiting for data).
+
+## Print step: Stage 1 (reader only)
+
+2026-11-30. **Failed.** The reader did not learn to read through the simulated
+print, and the reader it produced is worse than the one it started from, on
+the simulation and on the three real photos. Not shipped; the checkpoint is
+kept for the record in `training/kept/print_reader/20261130-79a95b7/`.
+
+The run: `configs/runpod_print_reader.yaml` at commit `79a95b7`, from the
+eye-model run's 140,000 step checkpoint, embedder frozen. RunPod, RTX PRO 4000
+Blackwell (24 GB), 12 vCPUs, 12 loader workers. 30,000 steps in 0.92 h at 9.11
+steps a second, $0.46 at about $0.50 an hour. The pod was stopped by hand
+after the copy (`runpodctl stop pod`).
+
+Training bit accuracy (the print and phone steps ramp from 0 to full over the
+first 5,000 steps):
+
+| Step | 1,000 | 2,000 | 3,000 | 4,000 | 5,000 | 10,000 | 20,000 | 30,000 |
+|---|---|---|---|---|---|---|---|---|
+| Bit accuracy | 0.850 | 0.867 | 0.689 | 0.617 | 0.592 | 0.510 | 0.621 | 0.605 |
+
+Final evaluation at full strength: bit accuracy 0.588, within 4 wrong bits
+0.016. The plan's line was 0.85; under 0.70 counts as "cannot learn this
+simulation".
+
+On the three photos (all squares averaged, wrong bits of 63, limit 4;
+`print/wraps/reads/pool_decode.txt` and `reads/stage1/pool_decode.txt`):
+
+| Photo | Reader before | Stage 1 reader | Pass line |
+|---|---|---|---|
+| Tomb & Truffle, 285 px, as shot | 13 | 23 | 21 of 42 squares alone (got 0) |
+| Tomb & Truffle, 200 px, softened 1 px | 2 | 17 | |
+| Hearth & Hex, 285 px, as shot | 19 | 27 | 8 or fewer |
+| Hearth & Hex, 200 px, softened 1 px | 16 | 24 | |
+| Slurpernatural marked, 285 px, as shot | 27 | 22 | none |
+| Slurpernatural unmarked, closest catalog ID | 28 | 29 | 20 or more: holds |
+
+Why, as far as measured (`training/runs/print_step/ablate.py`, eval-mode bit
+accuracy over 320 tiles, the six older effects at full strength throughout):
+
+| New effects switched on | Reader before | Stage 1 reader |
+|---|---|---|
+| none | 0.955 | 0.885 |
+| print tone only | 0.818 | 0.744 |
+| print grain only | 0.750 | 0.702 |
+| print grain only, a quarter the size | 0.923 | 0.835 |
+| phone step only | 0.891 | 0.821 |
+| phone colour smoothing only, 0 to 3.1 px | 0.931 | 0.863 |
+| all, as trained | 0.611 | 0.575 |
+
+- **The training made the reader worse everywhere**, also with none of the
+  new effects on, and also on the very mix it trained on (0.611 to 0.575). It
+  did not get stuck; it lost ground. With nearly every sample unreadable the
+  loss sits near chance (0.61 to 0.69, chance is 0.693) and the reader drifts.
+- **The grain is the largest single cost**, then the tone map. Colour
+  smoothing is the smallest: the idea that it was applied at too coarse a
+  scale explains little (0.611 to 0.636 when it is cut to 3.1 px).
+- **The simulation is harsher than the best of the real prints, and its
+  disturbance is of the wrong kind.** The old reader was run on simulated
+  captures of the three labels and on the photos, read the same way
+  (`print/wraps/tools/sim_read.py`, `reads/sim_read_old_reader.txt`):
+
+| Label | Photo, as shot | Simulation, median (5th to 95th) | Photo, softened 1 px | Simulation, softened |
+|---|---|---|---|---|
+| Tomb & Truffle, all squares | 13 | 22 (0 to 29) | 2 | 20 (0 to 32) |
+| Hearth & Hex, all squares | 21 | 24 (0 to 30) | 18 | 24 (0 to 30) |
+| Slurpernatural, all squares | 26 | 27 (6 to 31) | 25 | 26 (6 to 33) |
+
+  Softening by 1 px takes the real Tomb & Truffle from 13 wrong bits to 2 and
+  the simulated one from 22 to 20. What hurts the reader on real paper is
+  fine and a small blur removes it; what hurts it in the simulation is not.
+  The 1/f grain was fitted to a residual that also holds placement error and
+  colour-map misfit, and most likely put in mottle that is not on the paper.
+
+What this means for the yardstick check above: matching the measured figures
+(40 of 42) was not enough. The reader's own wrong bits on simulated against
+real captures is the yardstick that counts, and the simulation does not yet
+pass it.
+
+Three things about the pod, for the next run:
+
+- This image (Ubuntu 24.04, Python 3.12) refuses `pip install` outside a
+  virtual environment; `setup_runpod.sh` was run with
+  `PIP_BREAK_SYSTEM_PACKAGES=1`.
+- `RUNPOD_POD_ID` and the key are in the environment of the container's first
+  process only. An ssh session does not have them; `pod_run.sh` cannot stop
+  the pod unless they are loaded first (`/proc/1/environ`).
+- The export on the pod failed its own tolerance by a hair (ONNX against
+  PyTorch 1.013e-04, limit 1e-04, outputs up to 71). The same checkpoint
+  exports on the laptop's CPU.
