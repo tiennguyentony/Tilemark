@@ -1322,7 +1322,8 @@ def check_scan(trainer: Trainer) -> None:
 
     cfg = copy.deepcopy(trainer.cfg)
     cfg["simulation"]["enabled"] = True
-    cfg["simulation"]["effects"] = {name: True for name in cfg["simulation"]["effects"]}
+    # The six effects this check is about. The print and phone steps have their own (check_print_wiring).
+    cfg["simulation"]["effects"] = {name: name not in ("print", "phone") for name in cfg["simulation"]["effects"]}
     assert cfg.get("camera_px_per_tile") is not None, "check_scan needs camera_px_per_tile for the resolution step"
     generator = torch.Generator().manual_seed(0)
     coarse = torch.rand(2, 3, 12, 12, generator=generator)
@@ -1521,6 +1522,80 @@ def check_phone_step(cfg: dict) -> None:
     phone_process(leaf, full, p).sum().backward()
     assert torch.isfinite(leaf.grad).all()
     print("phone step checks passed: identity at strength 0, sharper brightness, softer colour, grey stays grey")
+
+
+def check_print_wiring(trainer: Trainer) -> None:
+    """The print and phone steps inside simulate and simulate_scan (flattened mode).
+
+    Off, and in a config saved before they existed, nothing changes and no extra random number is drawn. On: a
+    one-frame scan is still simulate; the print's grain is the same in every frame of a scan while the phone step
+    is drawn per frame; print_strength scales the two steps on their own; gradients reach the surface. Direct mode
+    and the locator's view refuse the two effects.
+    """
+    from simulate import _simulate_direct, simulate_scan, simulate_view
+
+    cfg = copy.deepcopy(trainer.cfg)
+    cfg["simulation"]["enabled"] = True
+    cfg["simulation"]["effects"] = {name: True for name in cfg["simulation"]["effects"]}
+    assert cfg.get("camera_px_per_tile") is not None, "check_print_wiring needs camera_px_per_tile for the resolution step"
+    generator = torch.Generator().manual_seed(0)
+    coarse = torch.rand(2, 3, 12, 12, generator=generator)
+    surface = F.interpolate(coarse, size=(3 * TILE_PX, 3 * TILE_PX), mode="bicubic", align_corners=False).clamp(0.0, 1.0)
+
+    off = copy.deepcopy(cfg)
+    off["simulation"]["effects"]["print"] = off["simulation"]["effects"]["phone"] = False
+    old = copy.deepcopy(off)                      # a config saved before this change: no such keys at all
+    for key in ("print", "phone"):
+        del old["simulation"]["effects"][key], old["simulation"][key]
+    torch.manual_seed(1)
+    a = simulate(surface, off, 1.0)
+    after_a = torch.rand(1)
+    torch.manual_seed(1)
+    b = simulate(surface, old, 1.0)
+    after_b = torch.rand(1)
+    assert torch.equal(a.frame, b.frame) and torch.equal(after_a, after_b), "an old config is not the same as the new steps off"
+    torch.manual_seed(1)
+    (old_first,) = simulate_scan(surface, old, 1.0, frames=1)
+    assert torch.equal(old_first.frame, a.frame), "simulate_scan with an old config is not simulate with the new steps off"
+
+    torch.manual_seed(1)
+    on = simulate(surface, cfg, 1.0)
+    assert (on.frame - a.frame).abs().mean() > 0.01, "the new steps change nothing"
+    torch.manual_seed(1)
+    (first,) = simulate_scan(surface, cfg, 1.0, frames=1)
+    assert torch.equal(first.frame, on.frame), "a one-frame scan is not simulate with the new steps on"
+    torch.manual_seed(1)
+    none = simulate(surface, cfg, 1.0, print_strength=0.0)
+    assert torch.equal(none.frame, a.frame), "print_strength 0 is not the new steps off"
+
+    quiet = copy.deepcopy(cfg)                    # only print on: its grain is the scan's, so the frames are equal
+    quiet["simulation"]["effects"].update(noise=False, jpeg=False, phone=False)
+    torch.manual_seed(2)
+    scan = simulate_scan(surface, quiet, 1.0, frames=3)
+    assert torch.equal(scan[1].frame, scan[0].frame) and torch.equal(scan[2].frame, scan[0].frame), (
+        "the grain differs between frames of a scan"
+    )
+    quiet["simulation"]["effects"]["phone"] = True   # the phone step draws per frame
+    torch.manual_seed(2)
+    scan = simulate_scan(surface, quiet, 1.0, frames=3)
+    assert not torch.equal(scan[1].frame, scan[0].frame), "the phone step is the same in every frame"
+
+    leaf = surface.clone().requires_grad_(True)
+    simulate(leaf, cfg, 1.0).frame.sum().backward()
+    assert torch.isfinite(leaf.grad).all() and leaf.grad.abs().sum() > 0, "no gradient through the simulation"
+
+    tile = surface[:, :, :TILE_PX, :TILE_PX]
+    for call in (lambda: _simulate_direct(tile, cfg, 1.0), lambda: simulate_view(tile, cfg, 1.0, (360, 640), (60.0, 120.0))):
+        try:
+            call()
+        except NotImplementedError as error:
+            assert "flattened" in str(error), str(error)
+        else:
+            raise AssertionError("direct mode or the locator's view took the new steps without a word")
+    print(
+        "print wiring checks passed: off and old configs unchanged, one frame is simulate, grain shared by a scan, "
+        "phone step per frame, print_strength on its own, direct mode and the locator's view refuse"
+    )
 
 
 def check_locator_view() -> None:
@@ -1756,6 +1831,7 @@ def run_smoke(
         check_print_tone(cfg)
         check_print_grain(cfg)
         check_phone_step(cfg)
+        check_print_wiring(trainer)
         check_locator_view()
         check_reading_check(str(device))
         check_eye_config()

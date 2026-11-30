@@ -18,6 +18,16 @@ Steps 4 and 7 are skipped while ``camera_px_per_tile`` is unset; everything
 else still runs. Each step can be switched off in ``simulation.effects``.
 Everything is differentiable with respect to the surface.
 
+Two more steps, from printsim.py, are off unless switched on
+(``effects.print``, ``effects.phone``) and exist in the flattened mode only:
+
+0. the print                  tone, colour and paper grain, on the surface, before step 1
+5b. the phone's processing    sharpening and colour smoothing, between steps 5 and 6
+
+``print_strength`` scales these two on their own (default: ``strength``).
+With both off, and with a config saved before they existed, the output and
+the random draws are what they were without them.
+
 The frame is a window onto the surface drawn at TILE_PX pixels per tile. It
 is not the camera stream: the resolution of the camera is what steps 4 to 7
 model. With ``camera_px_per_tile: [low, high]`` every sample draws its own
@@ -27,7 +37,8 @@ height]`` gives any other shape, and nothing here or in geometry.py depends
 on which side is longer.
 
 ``simulate_scan`` gives several frames of one hand-held scan: they share
-steps 1 to 3 and the camera resolution, and draw their own noise and JPEG.
+steps 0 to 3 and the camera resolution, and draw their own noise, phone
+processing and JPEG.
 
 Direct mode (the reader gets the camera frame unflattened) is its own path,
 ``_simulate_direct``. There the frame is in camera pixels: the tile is drawn
@@ -49,6 +60,7 @@ import torch.nn.functional as F
 from camera import camera_range, frame_size
 from constants import TILE_PX
 from geometry import apply_homography, warp, warp_periodic
+from printsim import PhoneDraws, phone_draws, phone_process, print_surface
 
 
 class SimResult(NamedTuple):
@@ -406,11 +418,39 @@ def _camera_ratios(batch: int, cfg: dict, strength: float, fit: torch.Tensor) ->
     return ratio.tolist()
 
 
-def _sensor(frame: torch.Tensor, sigma: torch.Tensor | None, quality: torch.Tensor | None, chroma: bool) -> torch.Tensor:
-    """Noise, clipping to [0,1] and the approximate JPEG, at whatever resolution ``frame`` has."""
+def _new_step_strength(cfg: dict, name: str, strength: float, print_strength: float | None) -> float:
+    """Strength of the print step (``name`` "print") or the phone step ("phone"); 0 when it does not apply.
+
+    The key may be missing: a config saved before these steps existed has neither.
+    """
+    if not (cfg["simulation"]["effects"].get(name, False) and strength > 0):
+        return 0.0
+    return float(strength if print_strength is None else print_strength)
+
+
+def _refuse_new_steps(cfg: dict) -> None:
+    effects = cfg["simulation"]["effects"]
+    if effects.get("print", False) or effects.get("phone", False):
+        raise NotImplementedError(
+            "simulation.effects.print and simulation.effects.phone are written for the flattened mode only"
+        )
+
+
+def _sensor(
+    frame: torch.Tensor,
+    sigma: torch.Tensor | None,
+    quality: torch.Tensor | None,
+    chroma: bool,
+    phone: PhoneDraws | None = None,
+    phone_cfg: dict | None = None,
+) -> torch.Tensor:
+    """Noise, clipping to [0,1], the phone's own processing if ``phone`` is given, and the approximate JPEG,
+    at whatever resolution ``frame`` has."""
     if sigma is not None:
         frame = frame + torch.randn_like(frame) * sigma.view(-1, 1, 1, 1)
     frame = frame.clamp(0.0, 1.0)
+    if phone is not None:
+        frame = phone_process(frame, phone, phone_cfg).clamp(0.0, 1.0)
     if quality is not None:
         frame = jpeg_approx(frame, quality, chroma).clamp(0.0, 1.0)
     return frame
@@ -435,6 +475,7 @@ def _simulate_direct(surface: torch.Tensor, cfg: dict, strength: float) -> SimRe
     replaces the free rotation by one of the four right-angle orientations
     plus or minus that many degrees.
     """
+    _refuse_new_steps(cfg)
     sim = cfg["simulation"]
     effects, d = sim["effects"], sim["direct"]
     b, _, surface_px, _ = surface.shape
@@ -500,17 +541,23 @@ def _uniform(batch: int, scale: float, strength: float, like: torch.Tensor) -> t
     return torch.rand(batch, device=like.device, dtype=like.dtype) * scale * strength
 
 
-def _scene(surface: torch.Tensor, cfg: dict, strength: float) -> tuple[torch.Tensor, torch.Tensor, torch.Tensor]:
-    """Flattened mode, the part of the simulation one scan shares: perspective, blur and colour.
+def _scene(
+    surface: torch.Tensor, cfg: dict, strength: float, print_strength: float | None = None
+) -> tuple[torch.Tensor, torch.Tensor, torch.Tensor]:
+    """Flattened mode, the part of the simulation one scan shares: the print, perspective, blur and colour.
 
     Returns (frame, homography, fit), ``fit`` as from ``sample_homography``
     (ones without perspective). At strength 0 only the perspective step can
-    apply, and it does not.
+    apply, and it does not. The print step comes first, on the whole surface,
+    and makes its draws before the pose's.
     """
     sim = cfg["simulation"]
     effects = sim["effects"]
     b, _, surface_px, _ = surface.shape
     on = strength > 0
+    printed = _new_step_strength(cfg, "print", strength, print_strength)
+    if printed > 0:
+        surface = print_surface(surface, sim["print"], printed)
 
     if effects["perspective"] and on:
         h64, fit = sample_homography(b, surface_px, cfg, strength)
@@ -537,14 +584,18 @@ def _scene(surface: torch.Tensor, cfg: dict, strength: float) -> tuple[torch.Ten
 
 
 def _sensor_draws(
-    batch: int, cfg: dict, strength: float, like: torch.Tensor
-) -> tuple[torch.Tensor | None, torch.Tensor | None]:
-    """One exposure's draws: (noise sigma, JPEG quality), each (B,) or None when its step is off."""
+    batch: int, cfg: dict, strength: float, like: torch.Tensor, print_strength: float | None = None
+) -> tuple[torch.Tensor | None, torch.Tensor | None, PhoneDraws | None]:
+    """One exposure's draws: (noise sigma, JPEG quality, phone processing), each (B,) or None when its step is off.
+
+    The phone's draws come last, and only when its step is on."""
     sim = cfg["simulation"]
     effects = sim["effects"]
     sigma = _uniform(batch, sim["noise"]["sigma"], strength, like) if effects["noise"] else None
     quality = 100.0 - _uniform(batch, 100.0 - sim["jpeg"]["min_quality"], strength, like) if effects["jpeg"] else None
-    return sigma, quality
+    phoned = _new_step_strength(cfg, "phone", strength, print_strength)
+    phone = phone_draws(batch, sim["phone"], phoned, like.device, like.dtype) if phoned > 0 else None
+    return sigma, quality, phone
 
 
 def _camera(
@@ -553,10 +604,13 @@ def _camera(
     quality: torch.Tensor | None,
     ratios: list[float] | None,
     chroma: bool,
+    phone: PhoneDraws | None = None,
+    phone_cfg: dict | None = None,
 ) -> torch.Tensor:
-    """Loss of resolution down, the sensor (noise, JPEG), and back up: steps 4 to 7. Draws the noise itself."""
+    """Loss of resolution down, the sensor (noise, the phone's processing, JPEG), and back up: steps 4 to 7.
+    Draws the noise itself."""
     if ratios is None:
-        return _sensor(frame, sigma, quality, chroma)
+        return _sensor(frame, sigma, quality, chroma, phone, phone_cfg)
 
     # Each sample has its own camera resolution, so each goes down, through
     # the sensor and back up on its own.
@@ -573,6 +627,8 @@ def _camera(
             None if sigma is None else sigma[i : i + 1],
             None if quality is None else quality[i : i + 1],
             chroma,
+            None if phone is None else PhoneDraws(*(part[i : i + 1] for part in phone)),
+            phone_cfg,
         )
         if lossy:
             one = F.interpolate(one, size=(full_h, full_w), mode="bilinear", align_corners=False).clamp(0.0, 1.0)
@@ -580,21 +636,25 @@ def _camera(
     return torch.cat(out, dim=0)
 
 
-def simulate(surface: torch.Tensor, cfg: dict, strength: float, direct: bool = False) -> SimResult:
+def simulate(
+    surface: torch.Tensor, cfg: dict, strength: float, direct: bool = False, print_strength: float | None = None
+) -> SimResult:
     """Surface -> (camera frame, surface-to-frame homography).
 
     ``strength`` is the single knob, 0 to 1. ``direct`` is the mode in which
     the reader gets the frame unflattened; see ``_simulate_direct``. There the
     surface is taken as periodic, so one tile is enough, and the frame is
-    TILE_PX square.
+    TILE_PX square. ``print_strength`` scales the print and phone steps on
+    their own (flattened mode); left out, they follow ``strength``.
 
     With the simulation disabled the frame is the surface and the homography
     is the identity. The same holds, without any resampling, in flattened
     mode when no perspective applies.
 
-    Random draws, in this order: pose, blur, colour, noise sigma, JPEG
-    quality, camera resolution, then the noise itself. ``simulate_scan``
-    keeps that order, so a one-frame scan is this function.
+    Random draws, in this order: the print (if on), pose, blur, colour, noise
+    sigma, JPEG quality, the phone's processing (if on), camera resolution,
+    then the noise itself. ``simulate_scan`` keeps that order, so a one-frame
+    scan is this function.
     """
     sim = cfg["simulation"]
     b = surface.shape[0]
@@ -602,22 +662,26 @@ def simulate(surface: torch.Tensor, cfg: dict, strength: float, direct: bool = F
         return SimResult(surface, torch.eye(3, device=surface.device, dtype=surface.dtype).repeat(b, 1, 1))
     if direct:
         return _simulate_direct(surface, cfg, strength)
-    frame, homography, fit = _scene(surface, cfg, strength)
+    frame, homography, fit = _scene(surface, cfg, strength, print_strength)
     if not strength > 0:
         return SimResult(frame, homography)
-    sigma, quality = _sensor_draws(b, cfg, strength, surface)
+    sigma, quality, phone = _sensor_draws(b, cfg, strength, surface, print_strength)
     ratios = _camera_ratios(b, cfg, strength, fit) if sim["effects"]["resolution"] else None
-    return SimResult(_camera(frame, sigma, quality, ratios, sim["jpeg"]["chroma_subsampling"]), homography)
+    chroma = sim["jpeg"]["chroma_subsampling"]
+    return SimResult(_camera(frame, sigma, quality, ratios, chroma, phone, sim.get("phone")), homography)
 
 
-def simulate_scan(surface: torch.Tensor, cfg: dict, strength: float, frames: int) -> list[SimResult]:
+def simulate_scan(
+    surface: torch.Tensor, cfg: dict, strength: float, frames: int, print_strength: float | None = None
+) -> list[SimResult]:
     """Several frames of one hand-held scan of the surface: flattened mode only.
 
-    The frames of a scan share what a scan shares: the pose (the homography,
-    the same tensor in every frame), the blur, the colour shift and the
-    camera resolution, all drawn once per sample. Each frame draws its own
-    sensor noise (sigma and the noise) and JPEG quality. ``frames=1`` gives
-    exactly what ``simulate`` gives under the same seed.
+    The frames of a scan share what a scan shares: the print (its tone and its
+    grain), the pose (the homography, the same tensor in every frame), the
+    blur, the colour shift and the camera resolution, all drawn once per
+    sample. Each frame draws its own sensor noise (sigma and the noise), JPEG
+    quality and phone processing. ``frames=1`` gives exactly what ``simulate``
+    gives under the same seed.
     """
     if frames < 1:
         raise ValueError(f"a scan needs at least one frame, got {frames}")
@@ -626,13 +690,16 @@ def simulate_scan(surface: torch.Tensor, cfg: dict, strength: float, frames: int
     if not sim["enabled"]:
         identity = torch.eye(3, device=surface.device, dtype=surface.dtype).repeat(b, 1, 1)
         return [SimResult(surface, identity)] * frames
-    frame, homography, fit = _scene(surface, cfg, strength)
+    frame, homography, fit = _scene(surface, cfg, strength, print_strength)
     if not strength > 0:
         return [SimResult(frame, homography)] * frames
-    exposures = [_sensor_draws(b, cfg, strength, surface) for _ in range(frames)]
+    exposures = [_sensor_draws(b, cfg, strength, surface, print_strength) for _ in range(frames)]
     ratios = _camera_ratios(b, cfg, strength, fit) if sim["effects"]["resolution"] else None
     chroma = sim["jpeg"]["chroma_subsampling"]
-    return [SimResult(_camera(frame, sigma, quality, ratios, chroma), homography) for sigma, quality in exposures]
+    return [
+        SimResult(_camera(frame, sigma, quality, ratios, chroma, phone, sim.get("phone")), homography)
+        for sigma, quality, phone in exposures
+    ]
 
 
 # -- the locator's view -----------------------------------------------------
@@ -747,6 +814,7 @@ def simulate_view(
     drawn tile size), colour, noise and JPEG at the resolution of the frame.
     No loss-of-resolution step: the caller picks the resolution.
     """
+    _refuse_new_steps(cfg)
     sim = cfg["simulation"]
     effects = sim["effects"]
     b = tile.shape[0]
