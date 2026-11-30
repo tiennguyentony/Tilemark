@@ -133,7 +133,16 @@ def _load_models(trainer, state: dict, path: str | Path) -> None:
 
 def _restore(trainer, state: dict, path: str | Path) -> None:
     _load_models(trainer, state, path)
-    trainer.optimizer.load_state_dict(state["optimizer"])
+    try:
+        trainer.optimizer.load_state_dict(state["optimizer"])
+    except ValueError as error:
+        # A run with train.freeze_embedder keeps an optimizer over the reader alone; a plain run, over both models.
+        frozen = bool(getattr(trainer, "frozen", False))
+        raise RuntimeError(
+            f"{path} holds the optimizer of a run with train.freeze_embedder: {str(not frozen).lower()}, and this "
+            f"config has train.freeze_embedder: {str(frozen).lower()}. Load it with the run's own config, or add "
+            f"train.freeze_embedder={str(not frozen).lower()} to the command. ({error})"
+        ) from error
     trainer.step = int(state["step"])
     trainer.acc_ema = float(state["acc_ema"])
     trainer.image_ramp_start = state["image_ramp_start"]

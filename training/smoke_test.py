@@ -1840,7 +1840,7 @@ def check_freeze(device_name: str) -> None:
         assert any(not torch.equal(a, b) for a, b in zip(before_r, trainer.reader.parameters())), "the reader did not move"
         assert trainer.print_strength() == 0.75, f"print ramp at step 3 of 4 is {trainer.print_strength()}"
 
-        save_checkpoint(trainer, root / "run", keep=0)
+        frozen_file = save_checkpoint(trainer, root / "run", keep=0)
         again = Trainer(frozen_cfg, device)
         assert load_latest_checkpoint(again, root / "run") is not None and again.step == 3, "a frozen run does not resume"
         again.train_step(next(batches))
@@ -1848,6 +1848,40 @@ def check_freeze(device_name: str) -> None:
         plain = Trainer(load_config(HERE / "configs" / "smoke.yaml", base), device)
         assert plain.print_strength() == plain.sim_strength(), "without schedule.print_strength the new steps do not follow sim_strength"
         assert not plain.frozen and any(q.requires_grad for q in plain.embedder.parameters()), "the embedder is frozen by default"
+
+        # A frozen run's checkpoint holds an optimizer over the reader alone, a plain run's one over both models.
+        # Loading across the two (acceptance.py, make_label.py with the wrong config) has to say which setting to
+        # change, not fail inside the optimizer.
+        for holder, file, kind in ((plain, frozen_file, "frozen"), (Trainer(frozen_cfg, device), start, "plain")):
+            try:
+                load_checkpoint(holder, file)
+            except RuntimeError as error:
+                assert "train.freeze_embedder" in str(error), str(error)
+            else:
+                raise AssertionError(f"a {kind} run's checkpoint loaded into the other kind of trainer without a word")
+
+        # No image loss while frozen, even once the image-loss trigger has fired. (In the steps above it had not:
+        # three steps cannot lift the smoothed accuracy over the threshold, so image_scale was 0 either way.)
+        fired_cfg = copy.deepcopy(frozen_cfg)
+        fired_cfg["schedule"]["image_loss"]["ramp_steps"] = 0
+        fired_cfg["schedule"]["image_loss"]["follow_accuracy"] = None
+        fired = Trainer(fired_cfg, device)
+        fired.image_ramp_start = 0
+        metrics = fired.train_step(next(batches))
+        assert metrics["image_scale"] == 0.0, "an image loss is on in a frozen run whose trigger has fired"
+        assert abs(metrics["loss"] - fired_cfg["loss"]["bit_weight"] * metrics["bit_loss"]) < 1e-6, "a frozen run's loss is more than the bit loss"
+        unfrozen_cfg = copy.deepcopy(fired_cfg)
+        unfrozen_cfg["train"]["freeze_embedder"] = False
+        unfrozen = Trainer(unfrozen_cfg, device)
+        unfrozen.image_ramp_start = 0
+        assert unfrozen.image_loss_scale() == 1.0, "the same trigger gives no image loss in a plain run: the check above proves nothing"
+
+        # train.init_from is read only while the run has no checkpoint of its own.
+        from train import init_from_path
+
+        assert init_from_path({"train": {"init_from": "a.pt"}}, None) == "a.pt"
+        assert init_from_path({"train": {"init_from": "a.pt"}}, Path("runs/x/step_00000100.pt")) is None, "init_from is read although the run has a checkpoint"
+        assert init_from_path({"train": {"init_from": None}}, None) is None and init_from_path({"train": {}}, None) is None
     print(
         "freeze checks passed: models loaded at step 0 with a reader-only optimizer, the embedder does not move, "
         "no image loss, the print steps ramp on their own, a frozen run resumes"

@@ -123,6 +123,10 @@ def print_surface(x: torch.Tensor, p: dict, strength: float) -> torch.Tensor:
     if not strength > 0:
         return x
     toned = apply_tone(x, tone_draws(x.shape[0], p, strength, x.device, x.dtype))
+    # Known limit (review of 2026-11-30, docs/runs.md): this clamp acts at surface resolution, before the camera
+    # averages the fine grain away. In the darkest ink about half the pixels clip at full strength, which lifts
+    # the mean and halves what gets through of a small change there. grain.sigma was fitted with the clamp in
+    # place, so moving it means running the reading check again. To settle before the embedder trains through it.
     return print_grain(toned, p["grain"], strength).clamp(0.0, 1.0)
 
 

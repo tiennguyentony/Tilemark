@@ -597,6 +597,17 @@ def final_report(trainer: "Trainer", batches, directory: str | Path, count: int,
         print(f"the same with regions of the reader's patch blanked as in training: bit_acc {acc:.3f}", flush=True)
 
 
+def init_from_path(cfg: dict, newest) -> str | None:
+    """The checkpoint whose models a run starts from (train.init_from), or None.
+
+    Only a run with no checkpoint of its own reads it: ``newest`` is the checkpoint the run resumed from, None
+    when there was none. So a run that is stopped and started again carries on from its own checkpoints.
+    """
+    if newest is not None:
+        return None
+    return cfg["train"].get("init_from") or None
+
+
 def keep_awake() -> None:
     """Keep the machine from idle-sleeping while this process lives (Windows only).
 
@@ -865,12 +876,17 @@ def main() -> int:
             print(f"resumed from {newest} at step {trainer.step}")
         else:
             print(f"starting from step 0 (no checkpoint in {ckpt_cfg['dir']})")
-    init_from = cfg["train"].get("init_from")
-    if newest is None and init_from:
+    init_from = init_from_path(cfg, newest)
+    if init_from:
         # train.init_from: another run's models, this run's own step 0, optimizer and schedules.
-        # Not read once this run has a checkpoint of its own.
         load_models(trainer, init_from)
         print(f"starting at step 0 from the models of {init_from}, with a fresh optimizer")
+        if not trainer.frozen:
+            print(
+                "WARNING: train.init_from with an unfrozen embedder: the image-loss trigger starts over too, so the "
+                f"image and visibility losses stay off until the smoothed bit accuracy passes "
+                f"{cfg['schedule']['image_loss']['acc_threshold']:g}. Until then nothing limits the mark."
+            )
     if trainer.frozen:
         print("the embedder is frozen (train.freeze_embedder): only the reader learns, and no image loss applies")
     print(f"checkpoints: {ckpt_cfg['dir']}   logs: {log_cfg['dir']}")

@@ -90,6 +90,8 @@ train:
   # true: only the reader learns. The embedder gets no gradient, is left out of the optimizer and no image loss applies.
   freeze_embedder: false
   # A checkpoint file: a run with no checkpoint of its own yet starts at step 0 from that file's models, with a fresh optimizer.
+  # The schedules start over as well. With an unfrozen embedder that includes the image-loss trigger: the image and
+  # visibility losses stay off until bit accuracy passes schedule.image_loss.acc_threshold again (train.py warns).
   init_from: null
 
 surface:

@@ -583,8 +583,11 @@ simulated print and phone, the embedder frozen, from the eye-model run's
 140,000 step checkpoint. Why and how:
 `/docs/superpowers/specs/2026-11-30-print-step-design.md`. Run name
 `print_reader`, `configs/runpod_print_reader.yaml`, 30,000 steps. On the
-laptop's RTX 4070 the same run makes 3.2 steps a second (about 2.5 hours);
-its speed on a pod has not been measured. Not yet done on a real pod.
+laptop's RTX 4070 the same run makes 3.2 steps a second (about 2.5 hours).
+Done twice on a pod, 2026-11-30 (RTX PRO 4000 Blackwell, 9 and 12 vCPUs):
+9.1 and 10.1 steps a second, 50 to 55 minutes, $0.46 and $0.47. The second
+run's name was `print_reader_v2`: a name whose folder already holds
+checkpoints resumes from them. Results: `/docs/runs.md`, "Print step".
 
 The code is on the branch `training/print-step`. Deploy the pod as for any
 run (checklist steps 3 to 5; a 20 GB volume is enough).
@@ -638,6 +641,23 @@ worker count N:
 cd /workspace/ShadowCode/training && CONFIG=configs/runpod_print_reader.yaml bash setup_runpod.sh
 ```
 
+On an image whose Python refuses `pip install` outside a virtual environment
+(Ubuntu 24.04, "externally-managed-environment"), allow it for this one
+command; the container is thrown away with the pod:
+
+```bash
+cd /workspace/ShadowCode/training && PIP_BREAK_SYSTEM_PACKAGES=1 CONFIG=configs/runpod_print_reader.yaml bash setup_runpod.sh
+```
+
+Over ssh, `RUNPOD_POD_ID` is not set (it is in the environment of the
+container's first process only), and without it `pod_run.sh` cannot stop
+the pod. Load it in the shell that starts the run:
+
+```bash
+set -a; eval "$(tr ' ' '
+' < /proc/1/environ | grep '^RUNPOD_' | sed "s/=\(.*\)$/=''/")"; set +a
+```
+
 **D. The run, on the pod, in tmux:**
 
 ```bash
@@ -655,14 +675,26 @@ The first lines have to show:
 - at step 100 a bit accuracy above 0.85: the print steps have barely started
   (they ramp over the first 5,000 steps), so the reader still reads.
 
-The run stops the pod when it ends. Over the last 1,000 steps the bit
-accuracy should be 0.85 or more with the print steps at full strength; under
-0.70 the reader has not learned this simulation.
+The run stops the pod when it ends. With the print steps at full strength
+(from step 5,000) the bit accuracy dips, to about 0.65 to 0.70, and has to
+climb again: the run that worked reached 0.79 by step 12,000 and ended at
+0.76 to 0.81. A run that sits near 0.60 from step 5,000 to the end has not
+learned this simulation (the first run did that). The shipped reader itself
+scores about 0.74 on it.
 
 **E. Keep the result** (section 10), on the laptop, from `training`:
 
 ```powershell
 python keep_result.py --run print_reader --pod root@<pod ip> --port <port> --key $HOME\.ssh\<key>
+```
+
+A frozen run's checkpoint loads only with a config that has
+`train.freeze_embedder: true`, such as the run's own. To put it through the
+acceptance test without the print steps (on the laptop, from a copy of the
+checkpoint; the overrides come before `--alphas`):
+
+```powershell
+python acceptance.py --config configs/print_reader.yaml --checkpoint <copy of the checkpoint> --out runs/print_reader_acceptance train.init_from=x data.num_workers=4 simulation.effects.print=false simulation.effects.phone=false --alphas 0.3
 ```
 
 `kept/print_reader/<bundle id>/bundle/reader.onnx` is the new reader. The

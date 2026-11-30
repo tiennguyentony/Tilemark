@@ -2297,3 +2297,29 @@ What it shows:
   against 0.945 over 320 tiles, and in `acceptance.py` with the print steps
   off 0.859 of tiles decode from 3 frames against 0.895 (1 frame: 0.750
   against 0.766). Both stay above the 0.80 line.
+
+## Print step: before Stage 2
+
+From the review of the whole branch, 2026-11-30. Two things are left as they
+are on purpose, because changing them changes what a model learns and so
+belongs with Stage 2, where the embedder trains through the simulation:
+
+- **The clamp after the grain** (`printsim.print_surface`) acts at surface
+  resolution, before the camera averages the fine grain away. In the darkest
+  ink about half the pixels clip at full strength: the mean rises by about 20
+  levels and a small change in the artwork comes through at about 0.45.
+  `grain.sigma` was fitted, and the second Stage 1 reader trained, with the
+  clamp in place. Moving it needs the reading check run again.
+- **`train.init_from` with an unfrozen embedder** starts the image-loss
+  trigger over, so the image and visibility losses stay off until bit
+  accuracy passes `schedule.image_loss.acc_threshold` (0.94). Under the print
+  steps the reader sits near 0.78, so the trigger would not fire and nothing
+  would limit the mark. `train.py` now warns. Stage 2 needs a way to start
+  with the trigger already set.
+
+Smaller points from the same review, not done: the grain's ink factor is read
+from the picture after the tone map, not before it; `print_strength` is not
+in the logs; the comparison against the old `simulate.py` was a one-off and
+no checksum is pinned; `check_print_grain` has an upper bound that cannot be
+reached and a docstring that still says "coarser"; the design's text still
+says the light-end slope "can fall to 0.2" where the config has 0.05.
