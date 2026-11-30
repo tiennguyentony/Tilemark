@@ -189,3 +189,6 @@ To use the real label service, copy `web/.env.example` to `web/.env.local` and s
 - Copied `web/public/premade/1001/label.png` unchanged to `web/public/label-1001.png` (460,463 bytes, same SHA-256). No code change: `main.ts` already shows the figure once the file loads.
 - Test: `landing.test.ts` checks the two files are byte-identical and the PNG is 114 : 149.
 - Browser check at 375 × 812 and 1280 × 800: the label shows with crop marks and the caption `ID 1001 · hidden in every 50 mm tile`, as in `Main` and `A-Landing-Desktop`.
+### Task 12: Commit message rule (done)
+
+- `.kiro/steering/boundaries.md`: one line after the prefix rule allows `web-ui: <task>` for commits of a web-ui spec task, also when they touch the spec, the run log or `/docs` with the `/web` code. No existing commit was reworded.

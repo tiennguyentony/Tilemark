@@ -28,4 +28,5 @@ inclusion: always
 - Never commit secrets, `.env` files, model checkpoints, or datasets.
 - Never add `.kiro` to `.gitignore`.
 - Commit messages for `/web` work start with `web:`; for `/server` work they start with `server:`; for spec and documentation work (`/.kiro/specs`, `/.kiro/steering`, `/docs`, `README.md`) they start with `docs:`.
+- Exception: commits for a task of the web-ui spec (`/.kiro/specs/web-ui`) may start with `web-ui: <task>`, for example `web-ui: task 8 label client adapter`, also when they change the spec, the run log or `/docs` with the `/web` code.
 - Never commit or push directly to master. Work on a branch; only Tony merges.
