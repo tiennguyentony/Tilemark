@@ -1662,3 +1662,12 @@ Nothing recorded.
 **Went wrong or had to redo:**
 - `make.ts` used the removed copy key `LABEL_ERROR_COPY.failed`; `tsc` caught it and it became `serverError`.
 - The first headless `/make/` run gave no output because the dev server was not up yet; the rerun worked.
+**Feature:** chat (scan link on `/make/`, push and pull request of `web-ui-direction-a`)
+**Output:**
+- web-ui task 15: `web/make/index.html` and `web/src/ui/make.ts` show a "Scan this label" link on phone and a QR code from 900 px, both to `scan/#id=…&name=…` (`/create/`'s `scannerUrl` and `qrSvg`); `makePage.test.ts` extended. Checked in headless Chrome against the deployed Label_Server; `/scan/` with that link confirmed a `/make/` label (ID 3246603762, 1.33 s).
+- Pushed branch `web-ui-direction-a` and opened a pull request into `master`. Not merged: `boundaries.md` leaves merging to Tony, and a merge deploys Vercel production and GitHub Pages.
+**Caught, corrected, or changed my mind about:**
+- Plain `/scan/` cannot confirm a `/make/` label (random ID outside the catalog); the link and QR fix it. The desktop "No printer?" copy of Requirement 4.7 is kept but no longer the working path.
+- The GitHub Pages workflow sets no `VITE_LABEL_SERVER_URL`, so label making works only on Vercel unless the workflow gets it.
+**Went wrong or had to redo:**
+- Full `npm test` had worker start and test timeouts while other processes on the machine held the CPU at 100 %; it passed with `--maxWorkers=3` (78 files, 1030 tests). No config change made for this.
