@@ -81,13 +81,16 @@ def print_grain(x: torch.Tensor, g: dict, strength: float) -> torch.Tensor:
 
     The grain is drawn here, once for the whole surface, so it does not repeat
     from tile to tile and every frame of a scan sees the same grain. It is
-    noise (one brightness plane plus a smaller coloured part) whose power falls
-    with frequency as 1 / f^slope, cut off at the fine end by a Gaussian of
-    width ``fine``: unevenness at every size from a few pixels up to mottle
-    several millimetres across, as the photos of the real print show (there the
-    grain in a band of detail is about 0.75 of the grain in the band twice as
-    fine; white noise would give 0.5). More ink, more grain: ink is 1 minus
-    the lowest of the three channels.
+    noise (one brightness plane plus a smaller coloured part) whose amplitude
+    goes with frequency as f^(-slope / 2), cut off at the fine end by a
+    Gaussian of width ``fine``. The config's slope is negative: the grain is
+    fine, finer than the mark, with little of it at the mark's own sizes. The
+    reader showed that on the real print: softening a photo by 1 px took it
+    from 13 wrong bits to 2, which grain with weight at the mark's sizes
+    (white noise, or anything coarser) does not allow. Most of this grain is
+    finer than a camera at scan distance resolves and averages away there, so
+    ``sigma`` looks large. More ink, more grain: ink is 1 minus the lowest of
+    the three channels.
 
     Draw order: the brightness noise, the coloured noise, fine, slope, amount.
     """

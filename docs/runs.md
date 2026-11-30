@@ -2141,3 +2141,90 @@ Three things about the pod, for the next run:
 - The export on the pod failed its own tolerance by a hair (ONNX against
   PyTorch 1.013e-04, limit 1e-04, outputs up to 71). The same checkpoint
   exports on the laptop's CPU.
+
+## Print step: recalibration
+
+2026-11-30, after Stage 1 failed. Two questions, one variable at a time.
+
+**A. Why is the simulated print harder to read than the real one, and in a
+different way?** The shipped reader read simulated captures of the labels and
+the real photos the same way (`print/wraps/tools/sim_read.py`, outputs in
+`print/wraps/reads/readcheck/`). All squares averaged, median wrong bits of
+63, Tomb & Truffle / Hearth & Hex:
+
+| New effects switched on | Wrong bits |
+|---|---|
+| none | 0 / 0 |
+| tone map only | 1 / 1 |
+| grain only (the 1/f grain) | 0 / 1 |
+| phone step only | 0 / 0 |
+| tone map and grain | 18 / 21 |
+| tone map and phone step | 2 / 1 |
+| grain and phone step | 1 / 4 |
+| strong, wide sharpening only | 0 / 0 |
+| all, as Stage 1 trained | 22 / 24 |
+| the real photos | 13 / 21 (softened by 1 px: 2 / 18) |
+
+No single effect is harsh. The tone map with the grain is: the tone map
+shrinks the mark, and grain at the mark's own sizes then covers it. The real
+Tomb & Truffle shows what the real grain is like: a 1 px blur removes the
+damage (13 to 2), and averaging squares does not help before the blur (14 for
+single squares, 13 averaged) but does after it (9, then 2). Crops of the
+photos at full size show a fine texture, 0.2 to 0.5 mm, 7 to 20 levels, and no
+dot screen. The simulated grain was tried in several shapes, tone map and
+phone step on:
+
+| Grain | Tomb & Truffle as shot | softened 1 px |
+|---|---|---|
+| 1/f, as Stage 1 trained | 22 | 20 |
+| white with a fine cut, sigma 0.16 | 16 | 12 |
+| amplitude rising as f, sigma 0.30 | 16 | 7 |
+| amplitude rising as f squared, sigma 0.30 | 8 | 2 |
+| amplitude rising as f squared, sigma 0.50 | 16 | 2 |
+| the real photo | 13 | 2 |
+
+Only grain finer than the mark behaves like the paper. The fix
+(`simulation.print.grain`): `slope` -4 to -2 (it was 0.6 to 1.4), `fine_px`
+0.4 to 0.6, `sigma` up to 0.4. Most of this grain is finer than a camera at
+scan distance resolves, which is why `sigma` is large. `phone.chroma_blur_px`
+went from 8 to 3 and is now stated in camera pixels at scan distance; it had
+been fitted in the close-up photos' own pixels and applied two to three times
+too wide.
+
+The reading check with these settings (30 draws a label,
+`reads/readcheck/final_old_reader.txt`). All 12 photo figures lie between the
+simulation's 5th and 95th percentile:
+
+| Label | Photo as shot | Simulation, median (5th to 95th) | Photo softened | Simulation softened |
+|---|---|---|---|---|
+| Tomb & Truffle, all squares | 13 | 21 (0 to 27) | 2 | 4 (0 to 22) |
+| Hearth & Hex, all squares | 21 | 20 (1 to 27) | 18 | 6 (0 to 26) |
+| Slurpernatural, all squares | 26 | 25 (7 to 30) | 25 | 15 (3 to 26) |
+
+The earlier yardstick check (mark left, grain in bands, colour) no longer
+decides anything; its grain figures measured the leftover of a fit, not grain.
+
+**B. Did the training setup itself damage the reader?** No. 1,500 steps of
+reader-only training with the new effects off: final evaluation 0.945 bit
+accuracy, 0.781 within 4 wrong bits (before: 0.955, 0.80). The damage in
+Stage 1 came from a mix in which almost every sample was unreadable.
+
+**Pilot with the recalibrated simulation**, on the laptop: 3,000 steps, the
+new effects at full strength from step 1,000, everything else as Stage 1.
+
+| Eval-mode bit accuracy, 320 tiles | Reader before | Pilot reader |
+|---|---|---|
+| none of the new effects | 0.945 | 0.940 |
+| all | 0.737 (0.134 within 4 wrong bits) | 0.754 (0.194) |
+
+| Photo, all squares averaged, wrong bits of 63 | Reader before | Pilot reader |
+|---|---|---|
+| Tomb & Truffle, 285 px, as shot | 13 | 8 |
+| Tomb & Truffle, softened 1 px | 2 | 5 |
+| Hearth & Hex, 285 px, as shot | 19 | 19 |
+| Slurpernatural marked, as shot | 27 | 28 |
+| Unmarked print, closest catalog ID | 28 | 27 |
+
+The reader no longer loses ground, and after 2,000 steps at full strength it
+reads the real Tomb & Truffle better as shot. It now reads worse after a blur
+than without one: it is learning the grain, so the blur stops helping.

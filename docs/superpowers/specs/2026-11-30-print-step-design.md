@@ -26,7 +26,7 @@ measured with `print/wraps/tools/print_transfer.py`, `pool_logits.py` and
 | Artwork brightness detail left | 0.9 to 1.2 (above 1 is phone sharpening) | blur only, never above 1 |
 | Artwork colour detail left | 0.42 to 0.54 at 1 to 2 px, 0.61 to 0.73 at 2 to 4 px, 0.80 to 0.89 at 4 to 8 px | JPEG 4:2:0 and blur |
 | Grain, per channel, 1 to 2 px band | 2.5 to 2.7 Hearth & Hex, 3.8 to 4.3 Tomb & Truffle, 5.2 to 8.1 Slurpernatural | white noise up to 10 levels per camera pixel |
-| Grain, shape | fixed on the paper, coarser than white: most at 0.25 to 0.9 mm | new in every frame, same at all sizes |
+| Grain, shape | fixed on the paper. First read as coarser than white; the reader later showed it is fine, finer than the mark (see "Corrected after Stage 1") | new in every frame, same at all sizes |
 | Mark found against grain, per pixel and band | 0.08 to 0.27 | not measured |
 
 Reading the same photos (`print/wraps/reads/pool_decode.txt`): Tomb & Truffle
@@ -130,14 +130,13 @@ mode and the locator's view refuse the new effects. Every range scales with
 
 - drawn once per sample over the whole surface (it must not repeat from tile
   to tile), and shared by every frame of `simulate_scan`
-- coarser than white: most of its power between 0.15 and 0.9 mm (1.2 to 7 px
-  at 7.68 px per mm)
+- fine: finer than the mark, with little of it at the mark's own sizes (see
+  "Corrected after Stage 1"; this bullet first said "coarser than white")
 - mostly brightness, with a smaller colour part (measured colour-difference
   grain is 0.3 to 1.1 levels where brightness grain is 2.5 to 8)
 - stronger where there is more ink: the red label has 2 to 3 times the grain
   of the cream ones
-- its size is set by the yardstick: after the whole simulation, grain in the
-  1 to 2 px band covers 0 to 10 levels per channel across draws
+- its size is set by the reading check (see "Corrected after Stage 1")
 
 ### Phone step
 
@@ -244,6 +243,27 @@ In `training/smoke_test.py`, as `check_*` functions like the existing ones:
 - the grain does not repeat with the tile period
 - the tone map is monotone and its local gain stays inside the stated range
 - gradients reach the surface through both new steps
+
+## Corrected after Stage 1 (2026-11-30)
+
+The first Stage 1 run failed (`docs/runs.md`, "Print step: Stage 1"). Two
+things in this design were wrong, and are changed here:
+
+- **The yardstick.** Matching what can be measured in the pictures (mark
+  left, grain, colour) was not enough: 40 of 42 figures matched and the
+  simulated print was still far harder to read than the real one, and hard
+  in a different way. The check that counts is the **reading check**
+  (`print/wraps/tools/sim_read.py`): the shipped reader reads simulated
+  captures and the real photos the same way, as shot and softened by 1 px,
+  and each photo's wrong bits must lie between the 5th and 95th percentile
+  of the simulated ones. It runs before any training.
+- **The grain.** It was shaped from a leftover that also held placement
+  error and colour-map misfit, and came out coarse. On real paper a 1 px
+  blur takes Tomb & Truffle from 13 wrong bits to 2; only grain finer than
+  the mark allows that. The grain's amplitude now rises with frequency.
+
+Also: the phone step's widths are in camera pixels at scan distance (285
+per tile); the tools scale them when a picture is at another size.
 
 ## Limits and risks
 

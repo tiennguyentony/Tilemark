@@ -1464,19 +1464,23 @@ def check_print_grain(cfg: dict) -> None:
     spectrum = torch.fft.rfft2(grain.mean(dim=1)).abs() ** 2
     fy = torch.fft.fftfreq(grain.shape[-2]).view(-1, 1)
     fx = torch.fft.rfftfreq(grain.shape[-1]).view(1, -1)
-    # The size of the grain in three bands of detail (a Gaussian of width s minus one twice as wide: 1 to 2, 2 to 4
-    # and 4 to 8 px), as print/wraps/tools/print_transfer.py measures a photo. On the three photos of the real
-    # print the 2-to-4 band held 0.77 to 0.82 of the 1-to-2 band's grain and the 4-to-8 band 0.50 to 0.59. White
-    # noise would give 0.5 and 0.25.
+    # The grain is fine: finer than the mark, with little of it at the mark's own sizes. That is what the reader
+    # showed on the real print (docs/runs.md, "Print step: recalibration"): softening a photo by 1 px took it from
+    # 13 wrong bits to 2, which grain with weight at the mark's sizes (white, or coarser) does not allow. Measured
+    # here as the grain in three bands of detail (a Gaussian of width s minus one twice as wide: 1 to 2, 2 to 4 and
+    # 4 to 8 px); white noise would give 0.5 and 0.25 of the finest band's grain in the next two.
     reach = -2.0 * math.pi**2 * (fx**2 + fy**2)
 
     def in_band(width: float) -> float:
         return (spectrum * (torch.exp(reach * width**2) - torch.exp(reach * (2 * width) ** 2)) ** 2).sum().sqrt().item()
 
     middle, coarse = in_band(2.0) / in_band(1.0), in_band(4.0) / in_band(1.0)
-    assert 0.65 < middle < 0.95 and 0.4 < coarse < 0.75, (
-        f"grain in the 2-to-4 and 4-to-8 px bands is {middle:.2f} and {coarse:.2f} of the 1-to-2 band's, wanted about 0.8 and 0.55"
+    assert middle < 0.35 and coarse < 0.12, (
+        f"grain in the 2-to-4 and 4-to-8 px bands is {middle:.2f} and {coarse:.2f} of the 1-to-2 band's, wanted under 0.35 and 0.12"
     )
+    period = 1.0 / torch.sqrt(fx**2 + fy**2).clamp_min(1e-9)
+    fine_share = (spectrum[:, period < 5.0].sum() / spectrum[:, period < 1e8].sum()).item()
+    assert fine_share > 0.7, f"only {fine_share:.2f} of the grain's power is finer than 5 px"
     colour = ((grain - grain.mean(dim=1, keepdim=True)).std() / grain.mean(dim=1).std()).item()
     assert 0.02 < colour < 0.5, f"coloured part of the grain is {colour:.2f} of the brightness part"
     dark, light = torch.full((8, 3, 256, 256), 0.2), torch.full((8, 3, 256, 256), 0.9)
@@ -1495,7 +1499,7 @@ def check_print_grain(cfg: dict) -> None:
     leaf = torch.rand(1, 3, 64, 64, requires_grad=True)
     print_surface(leaf, p, 1.0).sum().backward()
     assert torch.isfinite(leaf.grad).all() and leaf.grad.abs().sum() > 0, "no gradient through the print step"
-    print("print grain checks passed: identity at strength 0, no tile repeat, coarse, mostly brightness, more under ink, any shape")
+    print("print grain checks passed: identity at strength 0, no tile repeat, fine, mostly brightness, more under ink, any shape")
 
 
 def check_phone_step(cfg: dict) -> None:
