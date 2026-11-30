@@ -181,3 +181,6 @@ To use the real label service, copy `web/.env.example` to `web/.env.local` and s
 - Tests: `labelService.test.ts` checks that `chooseService` matches `parseServerUrl` and that `make.ts` and `.env.example` use only `VITE_LABEL_SERVER_URL`.
 - Result: build passes; `npm test` 78 files, 1027 passed.
 - Left as they are: earlier entries in this log and in `docs/kiro-log.md` that name `VITE_LABEL_SERVICE_URL` (the log rule says not to edit earlier entries), and `design/tilemark-design/HANDOFF.md` Decision 1, which still names it. `/design` is the designer's handoff and not in Kiro's ownership list in `boundaries.md`.
+### Task 10: Product names (skipped)
+
+- The names given were `<NAME 1>`, `<NAME 2>`, `<NAME 3>`, still placeholders, so `web/src/config.ts` is unchanged: `Product 1001` to `Product 1003` with the TODO. The task stays open in `tasks.md`.
