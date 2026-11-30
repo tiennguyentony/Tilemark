@@ -1412,3 +1412,19 @@ Nothing recorded.
 
 **Went wrong or had to redo:**
 - A re-run of `perf.fixtures.test.ts` tonight gave noisy numbers (two reader runs median 566.5 ms, 4 threads), well above earlier runs; not used in the README. The first attempt to see its output printed nothing because vitest's console output was not captured through the pipe; re-ran with output redirected to a temp file.
+
+**Feature:** spec (create-label task 24, checkpoint Delivery_Group 4)
+**Output:**
+- No code changed; this entry is the only change.
+- `/web` `npm test` run twice: 65 files, 869 tests passed both times (21.7 s and 24.9 s). No timeouts.
+- `/web` `npm run test:fixtures`: 8 files, 78 tests passed (53.5 s).
+- `/web` `npm run build`: exit 0; `dist/index.html`, `dist/create/index.html`, `dist/scan/index.html`, `dist/measure/index.html`, `dist/race/index.html` exist.
+- `/server` `.venv/Scripts/python -m pytest -q`: 1252 passed, 1 warning (Starlette `TestClient` with `httpx` deprecation) in 142.8 s. The system `python` has no pytest; the server venv was used, as in earlier checkpoints.
+- Page check with `vite preview` on the build: `/`, `/measure/`, `/race/`, `/scan/` and `/create/` return 200 and every linked JS and CSS file (3, 5, 9, 10 and 9) returns 200; `models/20261129-0c5d0ac/contract.json` and `reader.onnx` return 200. Not checked in a browser with a camera.
+- `git diff master -- web/race web/src/ui/race.ts web/src/race`: `readerSource.ts` (`BUNDLE_ID` and its comment) and `__tests__/tileReader.test.ts` (pinned ID), both task 2; plus `__tests__/licenses.test.ts` from task 21.1 (qrcode moved to `dependencies`, R12). No race code and no race page changed. `web/race/index.html` and `web/src/ui/race.ts` have no diff.
+- `git diff master -- .github/workflows/deploy-web.yml` and `-- web/src/codec`: empty.
+**Caught, corrected, or changed my mind about:**
+- The `licenses.test.ts` change is a race test file outside Decision 22's list. Recorded as a known extra change pending Tony's confirmation; it changes a test expectation only.
+**Went wrong or had to redo:**
+- The first `pytest` call used the system Python and failed with "No module named pytest"; re-ran with `server/.venv`. Not a test failure.
+- The first page-check command printed PowerShell progress bars over the output; re-ran with `$ProgressPreference='SilentlyContinue'`.
