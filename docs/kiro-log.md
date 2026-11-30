@@ -1161,3 +1161,12 @@ Nothing recorded.
 - No source file changed.
 **Went wrong or had to redo:**
 - Nothing recorded.
+**Feature:** spec (create-label task 18.3)
+**Output:**
+- `web/src/__tests__/fragment.properties.test.ts`: added Property 18, one fast-check property at 1000 runs with a fixed seed. Inputs: fast-check strings (default, `binary`, and single UTF-16 code units including lone surrogates), joins of Fragment pieces (`#`, `&`, `=`, `id=`, `name=`, `01`, `+1`, `4294967296`), well-formed and malformed percent escapes (`%`, `%4`, `%G1`, `%E4%B8`, `%C0%80`, `%ED%A0%80`, `%FF`, `%80`), Fragment-shaped `key=value` lists, and a valid id with an arbitrary name. Asserts `parseFragment` never throws and returns `null` or exactly `{ id, name }` with `id` an integer in [1, 4294967295] and `name` 1 to 60 code points with no lone surrogate.
+- `npm test`: 50 files, 507 tests; 506 passed, 1 failed (the new Property 18 test). PBT status recorded as failed.
+**Caught, corrected, or changed my mind about:**
+- Found a gap in `web/src/fragment.ts`: counterexample `#id=1&name=\ud800` (seed 384). `parseFragment` does not throw but returns `{ id: 1, name: "\ud800" }`, because `decodeURIComponent` passes an unencoded lone surrogate through. Escaped lone surrogates (`%ED%A0%80`) already give `null`. A browser's `location.hash` percent-encodes non-ASCII, so this input should not come from a real URL, but the parser accepts it when called directly.
+- Chosen without asking (overnight run): the well-formed-name check stays in the test and `fragment.ts` is not changed in this task; the fix (reject a decoded name with a lone surrogate) is left for a follow-up decision. The failing test is committed as written.
+**Went wrong or had to redo:**
+- Property 18 fails on the counterexample above. An attempt to check it with `npx tsx` stopped at an install prompt and timed out; nothing was installed.
