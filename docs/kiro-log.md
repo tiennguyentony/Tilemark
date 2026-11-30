@@ -1054,3 +1054,16 @@ Nothing recorded.
 - No server code changed. No wiring fix was needed.
 **Went wrong or had to redo:**
 - Nothing recorded.
+**Feature:** spec (create-label task 15.1, overnight run)
+**Output:**
+- `server/Dockerfile`: `python:3.12-slim`, `WORKDIR /srv`, install `requirements.txt`, copy `app/model_check.py` and `models/`, then `RUN python -m app.model_check models/20261129-0c5d0ac`, then copy `samples/` and `app/`, non-root user `tilemark` (uid 10001), `CMD ["sh", "-c", "exec uvicorn app.main:app --host 0.0.0.0 --port ${PORT:-8080} --workers 1 --no-access-log"]`. No `ENV` lines and no secrets; the only setting the app reads is `ALLOWED_ORIGINS` (passed at deploy).
+- `server/.dockerignore` and `server/.gcloudignore`: `tests/`, `.venv/`, `__pycache__/`, `.pytest_cache/` (`.dockerignore` also `**/__pycache__/`, because Docker patterns match from the context root only).
+- Review in place of a build: Cloud Run's `PORT` is expanded by the shell-form CMD with 8080 as fallback, `exec` makes uvicorn PID 1 so it receives SIGTERM. The model check runs in its own layer before any other app code; `model_check.py` is stdlib-only and imports nothing else from `app/`, and `app` resolves as a namespace package from `/srv`; an LFS pointer exits 1 with the "run `git lfs install` and `git lfs pull`" message, which fails the build. Start-up reads (`app/main.py` `load_state`, `app/config.py` defaults `SERVER_DIR/models/20261129-0c5d0ac` and `SERVER_DIR/samples` with `SERVER_DIR = /srv`): `contract.json`, `embedder.onnx`, `embedder_fixtures/whole_label/label.json` and `label.png`, `samples/`; all are copied and none is ignored. `gcloud run deploy --source .` from `/server` uses `server/.gcloudignore` instead of the `.gitignore` files (the root `.gitignore` ignores `*.onnx`), and the Deploy_Commands run `python -m pytest -q` before the upload, so leaving `tests/` out of the image loses no check.
+- Local check: `python -m app.model_check models/20261129-0c5d0ac` exits 0 ("matches models.embedder bytes and sha256").
+- docker build not verified locally — waiting for Tony (Docker is not installed on this machine). Kiro did not push, deploy or run `gcloud`.
+**Caught, corrected, or changed my mind about:**
+- Chosen without asking (overnight run): no `ENV PORT=8080` as in the design outline; `${PORT:-8080}` in the CMD gives the same default and keeps `ALLOWED_ORIGINS` the only env var named by the task.
+- Chosen without asking (overnight run): the reader files stay in the image (`fixtures/` 6,554,708 bytes, `reader.onnx` 8,324,600 bytes, next to the 158,392,907-byte `embedder.onnx`). The app does not read them, but the bundle folder stays whole as copied from `/training/export`, and no ignore rule can drop a file that a later change needs. Excluding them would save about 15 MB.
+- `.gcloudignore` has no `**/__pycache__/` line: gcloudignore uses gitignore rules, where `__pycache__/` already matches at any depth.
+**Went wrong or had to redo:**
+- Nothing recorded.
