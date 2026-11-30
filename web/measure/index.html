@@ -3,49 +3,109 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="color-scheme" content="dark" />
+    <meta name="theme-color" content="#101214" />
     <meta name="tilemark-site-root" content="../" />
-    <title>Measure</title>
+    <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
+    <title>Tilemark · Camera check</title>
+    <link rel="stylesheet" href="../src/ui/tokens.css" />
+    <link rel="stylesheet" href="../src/ui/base.css" />
     <style>
-      body { font: 16px/1.4 system-ui, sans-serif; margin: 0; padding: 12px; }
-      .row { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin: 8px 0; }
-      button, select { font: inherit; padding: 6px 10px; }
-      video, canvas { display: block; width: 100%; max-width: 1280px; height: auto; background: #000; }
+      /* Camera check (web-ui task 6). Tokens only, wordmark row with the page name, 44 px
+         controls, plain labels. The camera view is the bright element. */
+      .page {
+        max-width: var(--tm-page-max);
+        margin: 0 auto;
+        padding: 0 var(--tm-page-edge) var(--tm-space-7);
+      }
+      .row { display: flex; flex-wrap: wrap; gap: var(--tm-space-2); align-items: flex-end; margin-top: var(--tm-space-4); }
+      .row .tm-field { flex: 1 1 calc(var(--tm-space-1) * 60); }
+      .row .tm-button { flex: 0 0 auto; }
+      select.tm-input { appearance: auto; }
+      .facts {
+        margin: var(--tm-space-5) 0 0;
+        display: grid;
+        grid-template-columns: max-content minmax(0, 1fr);
+        gap: var(--tm-space-1) var(--tm-space-4);
+        font: var(--tm-weight) var(--tm-text-small) var(--tm-font-sans);
+      }
+      .facts dt { color: var(--tm-text-2); }
+      .facts dd { margin: 0; font-family: var(--tm-font-mono); font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
+      .camera-error { margin-top: var(--tm-space-4); display: flex; flex-direction: column; gap: var(--tm-space-2); }
+      .camera-error:empty { display: none; }
+      .camera-error .detail { color: var(--tm-text-2); }
+      #hint { margin-top: var(--tm-space-4); color: var(--tm-text-2); }
+      #hint:empty { display: none; }
+      video, canvas {
+        display: block;
+        margin-top: var(--tm-space-4);
+        width: 100%;
+        height: auto;
+        border-radius: var(--tm-radius);
+        background: var(--tm-bg-deep);
+      }
       canvas { touch-action: none; cursor: crosshair; }
-      code { font-family: ui-monospace, Consolas, monospace; }
-      #error { color: #c00; }
-      ol { margin: 4px 0; }
+      h2 { margin-top: var(--tm-space-6); font: var(--tm-weight-strong) var(--tm-text-hint) var(--tm-font-sans); }
+      .list {
+        margin: var(--tm-space-2) 0 0;
+        padding-left: var(--tm-space-5);
+        font: var(--tm-weight) var(--tm-text-body) var(--tm-font-mono);
+        font-variant-numeric: tabular-nums;
+      }
+      .list:empty { display: none; }
+      .avg { margin-top: var(--tm-space-2); color: var(--tm-text-2); }
+      .avg strong { font: var(--tm-weight-strong) var(--tm-text-body) var(--tm-font-mono); color: var(--tm-text); font-variant-numeric: tabular-nums; }
       /* Reader benchmark: phone-readable, one value per line, no horizontal scroll. */
-      #bench { margin-top: 24px; }
-      #bench h2 { font-size: 20px; font-weight: 500; margin: 0 0 8px; }
-      #bench button { min-height: 44px; }
-      #bench-out { font: 20px/1.5 ui-monospace, Consolas, monospace; font-variant-numeric: tabular-nums;
-        white-space: pre-wrap; overflow-wrap: anywhere; margin: 8px 0; }
+      #bench-out {
+        margin: var(--tm-space-4) 0 0;
+        font: var(--tm-weight) var(--tm-text-hint) var(--tm-font-mono);
+        font-variant-numeric: tabular-nums;
+        white-space: pre-wrap;
+        overflow-wrap: anywhere;
+      }
+      #bench-out:empty { display: none; }
+      @media (min-width: 900px) {
+        .page { padding: 0 var(--tm-page-edge-wide) var(--tm-space-9); }
+      }
     </style>
   </head>
   <body>
-    <div class="row">
-      <label>Camera <select id="camera"></select></label>
-      <button id="freeze" type="button" disabled>Freeze</button>
-      <button id="save" type="button" disabled>Save frame</button>
-      <button id="clear" type="button">Clear measurements</button>
+    <div class="page">
+      <div id="wordmark"></div>
+      <main>
+        <h1 class="tm-visually-hidden">Camera check</h1>
+        <div class="row">
+          <div class="tm-field">
+            <label class="tm-label" for="camera">Camera</label>
+            <select class="tm-input" id="camera"></select>
+          </div>
+          <button class="tm-button tm-button--secondary" id="freeze" type="button" disabled>Freeze</button>
+          <button class="tm-button tm-button--secondary" id="save" type="button" disabled>Save frame</button>
+          <button class="tm-button tm-button--text" id="clear" type="button">Clear measurements</button>
+        </div>
+        <dl class="facts">
+          <dt>Stream</dt><dd id="res">–</dd>
+          <dt>Camera name</dt><dd id="label">–</dd>
+          <dt>WebGPU</dt><dd id="gpu">checking</dd>
+        </dl>
+        <div class="camera-error" id="error" role="alert"></div>
+        <p id="hint"></p>
+        <video id="video" autoplay playsinline muted aria-label="Live camera view"></video>
+        <canvas id="frame" hidden aria-label="Frozen frame. Tap two points 1 cm apart on the ruler"></canvas>
+        <h2>Measurements</h2>
+        <p class="avg">Camera pixels per 1 cm, newest last</p>
+        <ol class="list" id="list"></ol>
+        <p class="avg">Average of the last 5 <strong id="avg">–</strong></p>
+        <section id="bench" aria-labelledby="bench-title">
+          <h2 id="bench-title">Reader benchmark</h2>
+          <div class="row">
+            <button class="tm-button tm-button--secondary" id="bench-auto" type="button">Run 20 × (webgpu, else wasm)</button>
+            <button class="tm-button tm-button--secondary" id="bench-wasm" type="button">Run 20 × (wasm)</button>
+          </div>
+          <pre id="bench-out" aria-live="polite"></pre>
+        </section>
+      </main>
     </div>
-    <div>Stream: <code id="res">-</code> | Label: <code id="label">-</code></div>
-    <div>WebGPU: <code id="gpu">checking...</code></div>
-    <div id="error"></div>
-    <p id="hint"></p>
-    <video id="video" autoplay playsinline muted></video>
-    <canvas id="frame" hidden></canvas>
-    <div>Measurements (camera px per 1 cm):</div>
-    <ol id="list"></ol>
-    <div>Pixels per cm (average of last 5): <strong><code id="avg">-</code></strong></div>
-    <section id="bench" aria-labelledby="bench-title">
-      <h2 id="bench-title">Reader benchmark</h2>
-      <div class="row">
-        <button id="bench-auto" type="button">Run 20 × (webgpu, else wasm)</button>
-        <button id="bench-wasm" type="button">Run 20 × (wasm)</button>
-      </div>
-      <pre id="bench-out" aria-live="polite"></pre>
-    </section>
     <script type="module" src="../src/ui/measure.ts"></script>
   </body>
 </html>

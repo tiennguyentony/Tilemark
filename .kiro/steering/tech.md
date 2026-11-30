@@ -25,6 +25,7 @@
 
 - No paid or restrictively licensed dependencies
 - All dependencies must be MIT-compatible
+- Exception: the IBM Plex fonts (SIL Open Font License 1.1), approved by Tony. They are self-hosted WOFF2 files in `web/public/fonts/`, not an npm dependency, and ship with their licence text in `web/public/licenses/IBM-Plex-OFL.txt`
 
 ## Performance targets
 

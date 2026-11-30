@@ -13,6 +13,7 @@ export default defineConfig({
         race: resolve(import.meta.dirname, 'race/index.html'),
         scan: resolve(import.meta.dirname, 'scan/index.html'),
         create: resolve(import.meta.dirname, 'create/index.html'),
+        make: resolve(import.meta.dirname, 'make/index.html'),
       },
     },
   },

@@ -1,0 +1,273 @@
+/* Shared rules for Home, Scan, Make a label and Camera check (web-ui spec, task 1).
+   Link after tokens.css. Every value comes from tokens.css. The only literal lengths are
+   line widths (1 px hairlines, 2 px outlines and tile strokes) that the handoff states as such;
+   other sizes are calc() of tokens. Motion sits inside prefers-reduced-motion: no-preference. */
+
+*, *::before, *::after { box-sizing: border-box; }
+
+html { color-scheme: dark; }
+
+body {
+  margin: 0;
+  background: var(--tm-bg);
+  color: var(--tm-text);
+  font: var(--tm-weight) var(--tm-text-body) var(--tm-font-sans);
+  -webkit-text-size-adjust: 100%;
+}
+
+h1, h2, h3, p, figure { margin: 0; }
+h1, h2, h3 { font-weight: var(--tm-weight-strong); }
+
+a { color: var(--tm-text); }
+
+img { display: block; max-width: 100%; }
+
+[hidden] { display: none !important; }
+
+/* Focus ring: the one non-read use of the accent. */
+:focus { outline: none; }
+:focus-visible { outline: 2px solid var(--tm-accent); outline-offset: 2px; }
+
+.tm-visually-hidden {
+  position: absolute !important;
+  width: 1px;
+  height: 1px;
+  margin: -1px;
+  padding: 0;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  white-space: nowrap;
+  border: 0;
+}
+
+/* Mono for every figure, ID, time and debug line. */
+.tm-mono {
+  font-family: var(--tm-font-mono);
+  font-variant-numeric: tabular-nums;
+}
+
+/* ---------------------------------------------------------------- Wordmark */
+
+.tm-wordmark-row {
+  height: calc(var(--tm-space-8) + var(--tm-space-2)); /* 56 on phone */
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--tm-space-4);
+}
+
+.tm-wordmark {
+  min-height: var(--tm-touch);
+  min-width: var(--tm-touch);
+  display: inline-flex;
+  align-items: center;
+  gap: var(--tm-space-2);
+  color: var(--tm-text);
+  text-decoration: none;
+  font: var(--tm-weight-strong) var(--tm-text-body) var(--tm-font-sans);
+}
+
+.tm-wordmark svg { flex: none; width: var(--tm-space-4); height: var(--tm-space-4); }
+
+/* The wordmark as a chip on the camera view. */
+.tm-wordmark.tm-chip {
+  padding: 0 var(--tm-space-3);
+  border-radius: var(--tm-radius);
+  background: var(--tm-bg);
+}
+
+.tm-page-name {
+  font: var(--tm-weight) var(--tm-text-small) var(--tm-font-sans);
+  color: var(--tm-text-3);
+}
+
+@media (min-width: 900px) {
+  .tm-wordmark-row { height: var(--tm-space-9); }
+}
+
+/* ----------------------------------------------------------------- Buttons */
+
+.tm-button {
+  appearance: none;
+  min-height: var(--tm-control);
+  min-width: var(--tm-touch);
+  padding: 0 var(--tm-space-5);
+  border: 1px solid transparent;
+  border-radius: var(--tm-radius);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  font: var(--tm-weight-strong) var(--tm-text-body) var(--tm-font-sans);
+  text-decoration: none;
+  text-align: center;
+  cursor: pointer;
+  user-select: none;
+  -webkit-tap-highlight-color: transparent;
+}
+
+.tm-button--primary { background: var(--tm-text); color: var(--tm-bg); }
+.tm-button--primary:active:not(:disabled) { background: var(--tm-text-pressed); }
+
+.tm-button--secondary {
+  background: var(--tm-raised);
+  border-color: var(--tm-hairline);
+  color: var(--tm-text);
+}
+.tm-button--secondary:active:not(:disabled) { background: var(--tm-raised-pressed); }
+
+.tm-button--text {
+  padding: 0;
+  background: none;
+  color: var(--tm-text);
+}
+
+.tm-button:disabled,
+.tm-button[aria-disabled="true"] {
+  cursor: default;
+}
+.tm-button--primary:disabled,
+.tm-button--secondary:disabled { background: var(--tm-surface); border-color: transparent; color: var(--tm-text-3); }
+.tm-button--text:disabled { color: var(--tm-text-3); }
+
+.tm-button--block { width: 100%; }
+
+/* -------------------------------------------------------------- Text field */
+
+.tm-field { display: flex; flex-direction: column; gap: var(--tm-space-2); }
+
+.tm-label {
+  font: var(--tm-weight) var(--tm-text-small) var(--tm-font-sans);
+  color: var(--tm-text-2);
+}
+
+.tm-input {
+  width: 100%;
+  min-height: var(--tm-control);
+  padding: 0 var(--tm-space-4);
+  border: 1px solid var(--tm-hairline);
+  border-radius: var(--tm-radius);
+  background: var(--tm-raised);
+  color: var(--tm-text);
+  font: var(--tm-weight) var(--tm-text-body) var(--tm-font-sans);
+}
+.tm-input::placeholder { color: var(--tm-text-3); opacity: 1; }
+.tm-input[aria-invalid="true"] { border-color: var(--tm-error); }
+
+/* ---------------------------------------------------------- Errors and meta */
+
+.tm-error {
+  font: var(--tm-weight) var(--tm-text-body) var(--tm-font-sans);
+  color: var(--tm-error);
+}
+.tm-field .tm-error { font: var(--tm-weight) var(--tm-text-small) var(--tm-font-sans); }
+
+/* The muted technical line under an error, and debug lines. */
+.tm-meta {
+  font: var(--tm-weight) var(--tm-text-meta) var(--tm-font-mono);
+  font-variant-numeric: tabular-nums;
+  color: var(--tm-text-3);
+  overflow-wrap: anywhere;
+}
+
+.tm-error:empty, .tm-meta:empty { display: none; }
+
+/* ------------------------------------------------------------- Status line */
+
+.tm-status {
+  display: flex;
+  align-items: center;
+  gap: var(--tm-space-2);
+  font: var(--tm-weight) var(--tm-text-small) var(--tm-font-mono);
+  font-variant-numeric: tabular-nums;
+  color: var(--tm-text-2);
+}
+
+.tm-status::before {
+  content: "";
+  flex: none;
+  width: calc(var(--tm-space-3) / 2);
+  height: calc(var(--tm-space-3) / 2);
+  border-radius: var(--tm-radius-full);
+  background: currentColor;
+}
+
+/* Idle: hollow muted dot (Camera off). */
+.tm-status--idle { color: var(--tm-text-3); }
+.tm-status--idle::before, .tm-status--busy::before { background: none; border: 1px solid currentColor; }
+/* Busy: hollow dot (Loading the reader). */
+.tm-status--busy { color: var(--tm-text-2); }
+/* Not sure yet: half-strength dot. */
+.tm-status--unsure::before { opacity: 0.5; }
+.tm-status--error { color: var(--tm-error); }
+/* The read: accent text, no dot. */
+.tm-status--read { color: var(--tm-accent); }
+.tm-status--read::before { display: none; }
+
+/* ------------------------------------------------------------ Progress bar */
+
+.tm-progress {
+  height: var(--tm-space-1);
+  border-radius: var(--tm-radius-full);
+  background: var(--tm-raised);
+  overflow: hidden;
+}
+.tm-progress > span {
+  display: block;
+  height: 100%;
+  width: 0;
+  background: var(--tm-text-2);
+}
+
+/* ----------------------------------------------------- Crop-marked preview */
+
+/* cropMarks.ts: the frame is the preview plus 16 px on every side; each mark is 12 px long and
+   starts 4 px outside its corner. */
+.tm-crop {
+  --tm-crop-gap: var(--tm-space-4);
+  --tm-crop-mark: var(--tm-text-2);
+  position: relative;
+  display: inline-block;
+  padding: var(--tm-crop-gap);
+}
+.tm-crop--muted { --tm-crop-mark: var(--tm-text-3); }
+.tm-crop__mark {
+  position: absolute;
+  background: var(--tm-crop-mark);
+}
+.tm-crop__mark--h { width: var(--tm-space-3); height: 1px; }
+.tm-crop__mark--v { width: 1px; height: var(--tm-space-3); }
+.tm-crop__mark--tl.tm-crop__mark--h { left: 0; top: var(--tm-crop-gap); }
+.tm-crop__mark--tl.tm-crop__mark--v { left: var(--tm-crop-gap); top: 0; }
+.tm-crop__mark--tr.tm-crop__mark--h { right: 0; top: var(--tm-crop-gap); }
+.tm-crop__mark--tr.tm-crop__mark--v { right: var(--tm-crop-gap); top: 0; }
+.tm-crop__mark--bl.tm-crop__mark--h { left: 0; bottom: var(--tm-crop-gap); }
+.tm-crop__mark--bl.tm-crop__mark--v { left: var(--tm-crop-gap); bottom: 0; }
+.tm-crop__mark--br.tm-crop__mark--h { right: 0; bottom: var(--tm-crop-gap); }
+.tm-crop__mark--br.tm-crop__mark--v { right: var(--tm-crop-gap); bottom: 0; }
+.tm-crop__body {
+  position: relative;
+  overflow: hidden;
+  background: var(--tm-paper);
+}
+.tm-crop__body > img { width: 100%; height: 100%; object-fit: contain; }
+
+/* ------------------------------------------------------------------ Motion */
+
+@media (prefers-reduced-motion: no-preference) {
+  .tm-button {
+    transition:
+      background-color var(--tm-dur-fast) var(--tm-ease),
+      color var(--tm-dur-fast) var(--tm-ease),
+      transform var(--tm-dur-fast) var(--tm-ease);
+  }
+  .tm-button:active:not(:disabled) { transform: scale(0.98); }
+  .tm-input { transition: border-color var(--tm-dur-fast) var(--tm-ease); }
+  .tm-progress > span { transition: width var(--tm-dur-fast) var(--tm-ease); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    transition: none !important;
+    animation: none !important;
+  }
+}

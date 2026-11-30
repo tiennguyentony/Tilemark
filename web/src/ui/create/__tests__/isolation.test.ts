@@ -67,14 +67,14 @@ const SCANNING_ENTRIES = SOURCES.filter((f) => {
     r.startsWith('reader/') ||
     r.startsWith('codec/') ||
     r.startsWith('race/') ||
-    ['fragment.ts', 'sessionProducts.ts', 'ui/scan.ts', 'ui/scanStatus.ts', 'ui/race.ts'].includes(r)
+    ['fragment.ts', 'sessionProducts.ts', 'ui/scan.ts', 'ui/scanState.ts', 'ui/race.ts'].includes(r)
   )
 })
 
 describe('labelClient isolation (21.2)', () => {
   it('finds the scanning and race modules', () => {
     const names = SCANNING_ENTRIES.map(rel)
-    for (const r of ['fragment.ts', 'sessionProducts.ts', 'ui/scan.ts', 'ui/scanStatus.ts', 'ui/race.ts', 'race/readerSource.ts', 'reader/browser.ts', 'codec/message.ts']) {
+    for (const r of ['fragment.ts', 'sessionProducts.ts', 'ui/scan.ts', 'ui/scanState.ts', 'ui/race.ts', 'race/readerSource.ts', 'reader/browser.ts', 'codec/message.ts']) {
       expect(names).toContain(r)
     }
     expect(existsSync(LABEL_CLIENT)).toBe(true)

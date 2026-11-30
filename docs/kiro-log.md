@@ -1624,3 +1624,50 @@ Nothing recorded.
 - Tony asked for the Vercel preview origin of branch `web/create-label` in `ALLOWED_ORIGINS`. This differs from approved decision R14 (production origins only) and from the README "CORS and logs" section. The server matches origins exactly, so only the stable branch URL `<project>-git-web-create-label-<scope>.vercel.app` can work, not per-commit URLs. The spec and README were not changed.
 **Went wrong or had to redo:**
 - Nothing recorded.
+
+**Feature:** spec (web-ui, tasks 1 to 7, unattended overnight run on branch `web-ui-direction-a`)
+**Output:**
+- Design foundation: `web/src/ui/tokens.css` (handoff copy with `@font-face`), `web/src/ui/base.css`, IBM Plex WOFF2 files in `web/public/fonts/`, `web/public/licenses/IBM-Plex-OFL.txt`, OFL line in `.kiro/steering/tech.md`.
+- Shared modules in `web/src/ui/`: `wordmark.ts`, `cropMarks.ts`, `cameraErrors.ts`, `tileOverlay.ts`, `progress.ts`; `web/public/favicon.svg` is the glyph.
+- Landing `web/index.html` and `web/src/main.ts`; Vite starter files removed.
+- Scan `web/scan/index.html`, `web/src/ui/scan.ts`, `web/src/ui/scanState.ts` (replaces `scanStatus.ts`).
+- Make a label `web/make/index.html`, `web/src/ui/make.ts`, `makeState.ts`, `labelService.ts`, dev-only `labelServiceMock.ts`, placeholder `web/public/artwork/artwork-1..3.png`, `VITE_LABEL_SERVICE_URL` in `web/.env.example`.
+- Camera check `web/measure/index.html` and `web/src/ui/measure.ts` restyled.
+- 12 new test files; `npm test` 78 files, 1023 passed (baseline 66 files, 882). Build passes. Race page files unchanged and checked in headless Chrome.
+- Run log with a morning summary and questions: `.kiro/specs/web-ui/RUN-LOG.md`.
+**Caught, corrected, or changed my mind about:**
+- Changed create-label tests: `scan.test.ts` rewritten against `scanState.ts` (same rules), `create/__tests__/isolation.test.ts` names `ui/scanState.ts`, `hosting.test.ts` includes `make/index.html`, and the tokens URL test allows `/fonts/*.woff2` (the build rewrites them to relative URLs).
+- `/make/` uses the proposed Cloud Run contract from design.md, not the `/server` Label_Server contract that `/create/` uses; asked Tony which one applies.
+- The hidden "Mock label service" note was in the built HTML; moved its creation into the dev-only branch.
+**Went wrong or had to redo:**
+- PowerShell `Set-Content` wrote a BOM and mangled `·` / `×` in two HTML files; reverted with `git checkout` before any commit and redid the edits.
+- `await video.play()` held Scan in "Starting the camera" in headless Chrome; no longer awaited.
+- Test URLs with a `run.app` host and `https://x` failed the create-label isolation test; changed to `.example` hosts.
+- A headless Chrome run without a fake camera opened the laptop's real webcam; the screenshot was deleted from the temp folder and the script now denies the camera unless a fake device is used.
+- One full test run had 3 timeouts in untouched codec and reader tests under load from leftover headless Chrome processes; stopped them and the rerun passed.
+**Feature:** spec (web-ui follow-up tasks 8 to 14 on branch `web-ui-direction-a`)
+**Output:**
+- `web/src/ui/labelService.ts`: `/make/` client for the `/server` Label_Server (`POST /label`, `bits` = `encodeMessage(id)`, `sample_id` or `artwork`, synchronous `image/png`); JSON errors 400 / 404 / 413 / 415 / 500 mapped to plain messages. `web/src/ui/make.ts`: loading state "Usually 3 to 4 s" without a bar. `web/src/ui/labelServiceMock.ts`: dev mock kept, no progress.
+- `/make/` reads `VITE_LABEL_SERVER_URL` with `/create/`'s `parseServerUrl`; `VITE_LABEL_SERVICE_URL` removed from `web/`. `web/.env.example` and `.kiro/specs/web-ui/design.md` updated.
+- `web/public/label-1001.png` copied unchanged from `web/public/premade/1001/label.png`.
+- `.kiro/steering/boundaries.md`: `web-ui: <task>` commit messages allowed.
+- `frame.test.ts` and `message.properties.test.ts`: `vi.setConfig({ testTimeout: 30_000 })`, no logic change.
+- `.kiro/specs/web-ui/tasks.md`: tasks 8 to 14 added; 8, 9, 11, 12, 13 done, 10 skipped, 14 open.
+- Checks: `/make/` in headless Chrome against the deployed server made a label for ID 3246603762 in 3,971 ms; `readWholeTiles` decoded both tiles to that ID (125 ms). CORS for `http://localhost:5173` allowed on `GET /health`, `POST /label` and `OPTIONS`; the Vercel preview origin is still not allowed. Build passes; `npm test` 78 files, 1028 passed, twice in a row.
+**Caught, corrected, or changed my mind about:**
+- Task 10 skipped: the names given were `<NAME 1>` to `<NAME 3>`.
+- A `/make/` label gets a random ID that a phone's Scan page does not know without the `#id=…&name=…` fragment; reported, not changed (no design for a scan link on `/make/`).
+- The mock no longer reports progress, so `npm run dev` shows the same loading state as the real server.
+- `design/tilemark-design/HANDOFF.md` still names `VITE_LABEL_SERVICE_URL`; left unchanged because `/design` is not in Kiro's ownership list.
+**Went wrong or had to redo:**
+- `make.ts` used the removed copy key `LABEL_ERROR_COPY.failed`; `tsc` caught it and it became `serverError`.
+- The first headless `/make/` run gave no output because the dev server was not up yet; the rerun worked.
+**Feature:** chat (scan link on `/make/`, push and pull request of `web-ui-direction-a`)
+**Output:**
+- web-ui task 15: `web/make/index.html` and `web/src/ui/make.ts` show a "Scan this label" link on phone and a QR code from 900 px, both to `scan/#id=…&name=…` (`/create/`'s `scannerUrl` and `qrSvg`); `makePage.test.ts` extended. Checked in headless Chrome against the deployed Label_Server; `/scan/` with that link confirmed a `/make/` label (ID 3246603762, 1.33 s).
+- Pushed branch `web-ui-direction-a` and opened a pull request into `master`. Not merged: `boundaries.md` leaves merging to Tony, and a merge deploys Vercel production and GitHub Pages.
+**Caught, corrected, or changed my mind about:**
+- Plain `/scan/` cannot confirm a `/make/` label (random ID outside the catalog); the link and QR fix it. The desktop "No printer?" copy of Requirement 4.7 is kept but no longer the working path.
+- The GitHub Pages workflow sets no `VITE_LABEL_SERVER_URL`, so label making works only on Vercel unless the workflow gets it.
+**Went wrong or had to redo:**
+- Full `npm test` had worker start and test timeouts while other processes on the machine held the CPU at 100 %; it passed with `--maxWorkers=3` (78 files, 1030 tests). No config change made for this.

@@ -11,6 +11,8 @@ export interface Product {
   readonly name: string
 }
 
+// TODO(Tony): real product names for IDs 1001 to 1003 (web-ui spec, design.md "Landing content").
+// The Scan page shows these names on a confirmed read.
 export const PRODUCTS: readonly Product[] = Object.freeze([
   Object.freeze({ id: 1001, name: 'Product 1001' }),
   Object.freeze({ id: 1002, name: 'Product 1002' }),

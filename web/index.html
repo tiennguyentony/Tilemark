@@ -3,11 +3,115 @@
   <head>
     <meta charset="UTF-8" />
     <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
-    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>web</title>
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+    <meta name="color-scheme" content="dark" />
+    <meta name="theme-color" content="#101214" />
+    <meta name="description" content="Tilemark hides a product ID in the label artwork. A phone camera reads it from any side of the package" />
+    <title>Tilemark</title>
+    <link rel="stylesheet" href="./src/ui/tokens.css" />
+    <link rel="stylesheet" href="./src/ui/base.css" />
+    <style>
+      /* Landing (web-ui task 3): Main.dc.html on phone, A-Landing-Desktop.dc.html from 900 px.
+         Only tokens.css variables. The label is the one bright element. */
+      .page {
+        min-height: 100vh;
+        min-height: 100dvh;
+        padding: 0 var(--tm-page-edge) var(--tm-space-5);
+        display: flex;
+        flex-direction: column;
+      }
+      .content { flex: 1 1 auto; display: flex; flex-direction: column; }
+      .label {
+        order: -1;
+        margin-top: var(--tm-space-5);
+        display: flex;
+        flex-direction: column;
+        gap: var(--tm-space-2);
+      }
+      /* 196 x 256 on phone: 114 x 149 mm. */
+      .label .tm-crop__body {
+        width: calc(var(--tm-space-1) * 49);
+        aspect-ratio: 114 / 149;
+      }
+      .caption {
+        padding-left: var(--tm-space-4);
+        font: var(--tm-weight) var(--tm-text-meta) var(--tm-font-mono);
+        font-variant-numeric: tabular-nums;
+        color: var(--tm-text-3);
+      }
+      .text { margin-top: auto; padding-top: var(--tm-space-5); }
+      h1 { font: var(--tm-weight-strong) var(--tm-text-title) var(--tm-font-sans); }
+      .lede { margin-top: var(--tm-space-3); color: var(--tm-text-2); }
+      .actions {
+        margin-top: var(--tm-space-5);
+        display: flex;
+        flex-direction: column;
+        gap: var(--tm-space-2);
+      }
+      .no-printer {
+        margin-top: var(--tm-space-4);
+        font: var(--tm-weight) var(--tm-text-small) var(--tm-font-sans);
+        color: var(--tm-text-2);
+      }
+      .wide-only { display: none; }
+
+      @media (min-width: 900px) {
+        .page {
+          max-width: var(--tm-page-max);
+          margin: 0 auto;
+          padding: 0 var(--tm-page-edge-wide) var(--tm-space-9);
+        }
+        .content {
+          flex: none;
+          margin-top: var(--tm-space-9);
+          flex-direction: row;
+          flex-wrap: wrap;
+          align-items: center;
+          gap: var(--tm-space-9);
+        }
+        .text {
+          margin-top: 0;
+          padding-top: 0;
+          flex: 1 1 calc(var(--tm-space-1) * 105);
+          max-width: calc(var(--tm-space-1) * 130);
+          min-width: 0;
+        }
+        .label { order: 0; margin-top: 0; flex: 0 0 auto; }
+        /* 278 x 363 on desktop. */
+        .label .tm-crop__body { width: calc(var(--tm-space-1) * 69.5); }
+        h1 { font: var(--tm-weight-strong) var(--tm-text-display) var(--tm-font-sans); }
+        .lede, .no-printer { max-width: calc(var(--tm-space-1) * 110); }
+        .lede { margin-top: var(--tm-space-4); }
+        .actions { margin-top: var(--tm-space-6); flex-direction: row; flex-wrap: wrap; }
+        .actions .tm-button { min-width: calc(var(--tm-space-1) * 40); }
+        .no-printer { margin-top: var(--tm-space-5); }
+        .narrow-only { display: none; }
+        .wide-only { display: inline; }
+      }
+    </style>
   </head>
   <body>
-    <div id="app"></div>
+    <div class="page">
+      <div id="wordmark"></div>
+      <main class="content">
+        <section class="text">
+          <h1>No barcode on the box.<br />It reads anyway</h1>
+          <p class="lede">Tilemark hides a product ID in the label artwork and repeats it across the whole package. A phone camera reads it from any side, even from part of the box.</p>
+          <div class="actions">
+            <a class="tm-button tm-button--primary" href="./scan/">Scan</a>
+            <a class="tm-button tm-button--secondary" href="./make/">Make a label</a>
+          </div>
+          <p class="no-printer">
+            <span class="narrow-only">No printer? Make a label on a laptop, then scan the laptop screen with your phone</span>
+            <span class="wide-only">No printer? Make a label here, then open Tilemark on your phone and scan this screen</span>
+          </p>
+        </section>
+        <figure class="label" id="label" hidden>
+          <div id="label-frame"></div>
+          <figcaption class="caption">ID 1001 · hidden in every 50 mm tile</figcaption>
+        </figure>
+      </main>
+    </div>
     <script type="module" src="/src/main.ts"></script>
   </body>
 </html>

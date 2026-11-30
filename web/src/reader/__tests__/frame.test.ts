@@ -1,8 +1,11 @@
 // Requirement 2: frame checks and the shrink step.
 import fc from 'fast-check'
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it, vi } from 'vitest'
 import { areaResize, checkFrame, shrinkToShortSide } from '../frame'
 import type { RgbaFrame } from '../types'
+// web-ui task 13: these tests take under 0.5 s alone but passed the 5 s default under full-suite
+// load (78 files in parallel). A longer per-test timeout only; the test logic is unchanged.
+vi.setConfig({ testTimeout: 30_000 })
 
 const FC_SEED = 0x711e4ead
 
