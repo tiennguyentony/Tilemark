@@ -1170,3 +1170,11 @@ Nothing recorded.
 - Chosen without asking (overnight run): the well-formed-name check stays in the test and `fragment.ts` is not changed in this task; the fix (reject a decoded name with a lone surrogate) is left for a follow-up decision. The failing test is committed as written.
 **Went wrong or had to redo:**
 - Property 18 fails on the counterexample above. An attempt to check it with `npx tsx` stopped at an install prompt and timed out; nothing was installed.
+**Feature:** spec (create-label task 18.3, fix)
+**Output:**
+- `web/src/fragment.ts`: added a local `isWellFormed` check (no imports); `parseFragment` returns `null` when the decoded name holds a lone surrogate. Doc comment updated.
+- `npm test`: 50 files, 507 tests, all passed (Property 17 and 18 included). `npm run build` passed. PBT status for 18.3 recorded as passed.
+**Caught, corrected, or changed my mind about:**
+- Fixes the counterexample `#id=1&name=\ud800` (seed 384) from the earlier 18.3 entry: `decodeURIComponent` passes an unencoded lone surrogate through, so the parser returned it as a name. The test was not changed.
+**Went wrong or had to redo:**
+- Nothing recorded.

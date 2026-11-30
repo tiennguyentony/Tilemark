@@ -31,6 +31,21 @@ function codePointLength(text: string): number {
   return count
 }
 
+/** True when `text` holds no lone surrogate (every high surrogate is followed by a low one). */
+function isWellFormed(text: string): boolean {
+  for (let i = 0; i < text.length; i++) {
+    const unit = text.charCodeAt(i)
+    if (unit >= 0xd800 && unit <= 0xdbff) {
+      const next = i + 1 < text.length ? text.charCodeAt(i + 1) : 0
+      if (next < 0xdc00 || next > 0xdfff) return false
+      i++
+    } else if (unit >= 0xdc00 && unit <= 0xdfff) {
+      return false
+    }
+  }
+  return true
+}
+
 function isValidName(name: string): boolean {
   const length = codePointLength(name)
   return length >= 1 && length <= FRAGMENT_MAX_NAME_LENGTH
@@ -61,7 +76,7 @@ export function formatFragment(id: number, name: string): string {
  *
  * One leading `#` is stripped; pairs are split on `&` and each pair at its first `=` (a pair
  * without `=` has an empty value). Exactly one `id` and exactly one `name` are required; other
- * keys are ignored. The name is not trimmed, so every name `formatFragment` accepts parses back
+ * keys are ignored. A decoded name holding a lone surrogate is rejected. The name is not trimmed, so every name `formatFragment` accepts parses back
  * unchanged (Requirement 18.2).
  */
 export function parseFragment(hash: string): { id: number; name: string } | null {
@@ -91,7 +106,8 @@ export function parseFragment(hash: string): { id: number; name: string } | null
     } catch {
       return null
     }
-    if (!isValidName(name)) return null
+    // A raw (unencoded) lone surrogate passes through decodeURIComponent unchanged.
+    if (!isWellFormed(name) || !isValidName(name)) return null
 
     return { id, name }
   } catch {
