@@ -11,6 +11,7 @@ export default defineConfig({
         main: resolve(import.meta.dirname, 'index.html'),
         measure: resolve(import.meta.dirname, 'measure/index.html'),
         race: resolve(import.meta.dirname, 'race/index.html'),
+        scan: resolve(import.meta.dirname, 'scan/index.html'),
       },
     },
   },
