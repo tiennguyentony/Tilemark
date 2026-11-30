@@ -1581,3 +1581,17 @@ Nothing recorded.
 - A first draft gave a reason for the "experimental" label that no spec file states. I replaced it with the plain fact that the control carries the label.
 **Went wrong or had to redo:**
 - Nothing recorded.
+**Feature:** spec (create-label, task 28: checkpoint Delivery_Group 5)
+**Output:**
+- `npm test` in `/web`: 66 files, 882 tests passed (second run; see below).
+- `npm run test:fixtures` in `/web`: 8 files, 78 tests passed.
+- `npm run build` in `/web` (tsc and vite build) passed.
+- `python -m pytest -q` in `/server` (`.venv`): 1675 passed, 1 warning (Starlette `httpx` TestClient deprecation).
+- `git diff master -- .github/workflows/deploy-web.yml` is empty.
+- Race diff against master (`web/src/race`, `web/race`, `web/src/ui/race.ts`) touches 3 files only: `web/src/race/readerSource.ts` and `web/src/race/__tests__/tileReader.test.ts` (task 2 bundle ID `20261129-0c5d0ac`) and `web/src/race/__tests__/licenses.test.ts` (user-approved `qrcode` runtime dependency, `949436d`).
+- `vite preview` on port 4180 served `/`, `/measure/`, `/race/`, `/scan/` and `/create/` with status 200 each; the preview was stopped afterwards.
+- No code changed.
+**Caught, corrected, or changed my mind about:**
+- The first `npm test` run failed one test, `src/reader/__tests__/frame.test.ts` "2.2: shrinks 1440 x 2560 to 1080 x 1920 ..." with a 5000 ms timeout (881 of 882 passed). That run shared the machine with the `/server` pytest run. Run alone, all 882 passed, so I treated it as load, not a code fault.
+**Went wrong or had to redo:**
+- The `npm test` run above, rerun once.
