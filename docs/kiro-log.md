@@ -2,6 +2,46 @@
 
 Record of work done with Kiro on this project. One entry per spec task, hook run, or chat session that changes code or project config. Newest entries at the bottom.
 
+## Overnight run summary (2026-11-29, create-label)
+
+Placed at the top at Tony's request for this run. All detail is in the dated entries below. Branch `web/create-label`, 90 commits ahead of `master`, not pushed, not merged.
+
+**Tasks done** (`.kiro/specs/create-label/tasks.md`):
+- Task 2: bundle switch to `20261129-0c5d0ac`. All checks passed, so the switch was kept. `20261126-ba0ab4d` stays in `web/public/models/`.
+- Group 1 (tasks 3 to 7): pre-made labels, reader additions (`labelImage.ts`, Run_Stats), pre-made label test (all 6 tiles decode to 1001, 1002, 1003), Reader benchmark on `/measure/`.
+- Group 2 (tasks 8 and 9): `vercel.json`, `ci-web.yml` next to the unchanged `deploy-web.yml`, hosting test, README hosting.
+- Group 3 (tasks 10 to 16): Label_Server in `/server`. Fixture tests pass: tiles 01 to 03 and the whole label are within 1 level, with 0.068 % to 0.136 % of values differing; outside the artwork equal; 6 Embedder runs.
+- Group 4 (tasks 17 to 24): `/create/`, `/scan/`, Self_Check (2 of 2), retries, Result_View, Fragment_Codec, session catalog, fallback, timeouts, README.
+- Checkpoints 7, 9, 16 and 24 passed. Last counts: `npm test` 869, `npm run test:fixtures` 78, `pytest` 1252, `npm run build` passes.
+
+**Tasks skipped and why:**
+- Group 5 (tasks 25 to 28, uploads): skipped as instructed.
+- Task 29 and checkpoint 30: wait for measured Cold_Start_Time and label time.
+- Task 31 (switch off GitHub Pages): waits for Tony's go.
+
+**Decisions made for Tony** (question and choice are in each task's entry):
+1. Fonts: `web/src/ui/tokens.css` is copied from `design/tilemark-design/tokens.css` with the four `@font-face` rules removed and system fonts set. Reasons: no font files in the repo, the `@font-face` URLs are root-absolute (break GitHub Pages and the hosting test), and the OFL exception is not yet in `.kiro/steering/tech.md`.
+2. Route: the create page is `/create/` (approved spec) and not `/make/` (ui-design handoff).
+3. Overlap with the web-ui spec: `web/scan/` and `/create/` are minimal pages; web-ui plans fuller Scan and Make pages. The web-ui design's label client (`labelService.ts`, `VITE_LABEL_SERVICE_URL`, polling every 500 ms) does not match the built server (`labelClient.ts`, `VITE_LABEL_SERVER_URL`, one `POST /label`).
+4. Scan page judged small (about 200 lines, no race file change) and built; the "Read" line fallback was not used. The confirmed read shows as accent text `ID <n>`; no tile outline is drawn.
+5. `web/src/race/__tests__/licenses.test.ts` changed so `qrcode` may be a runtime dependency (R12). No race code or race page changed. Needs Tony's confirmation.
+6. PowerShell deploy commands pass `ALLOWED_ORIGINS` through `--env-vars-file`; the gcloud escaping docs say `^` must be written `^^^^` on Windows. The PowerShell block in `design.md` still shows `^;^` and is out of date.
+7. `server/models/20261129-0c5d0ac/` holds the whole bundle (Requirement 1.1), including about 9 MB of fixture PNGs; `embedder.onnx` goes through Git LFS.
+8. No Print button on the result view; `qrcode` licence text not shipped (none is shipped for `onnxruntime-web` either).
+
+**Bugs found and fixed:** an empty multipart body gave 500 (now 400); `parseFragment` accepted a lone surrogate in the name (now null).
+
+**Known flaky tests:** under full-suite load, `createFlow.properties.test.ts` hit the 5 s timeout (given 60 s); master's `scanner.config.test.ts` Property 6 and `reader/__tests__/frame.test.ts` timed out once each and pass on rerun (left unchanged).
+
+**What Tony must do next:**
+1. Review the branch, then push it (the push uploads the 158 MB `embedder.onnx` through LFS) and merge.
+2. Create the Vercel project, report the production URL (replaces `<SITE_ORIGIN>`), set `VITE_LABEL_SERVER_URL` after the server deploy.
+3. Deploy the Label_Server with the README Deploy_Commands. Docker build is not verified locally (Docker is not installed here).
+4. Measure the Cold_Start_Time and one warm `POST /label`; task 29 sets the timeouts from them.
+5. Check by hand on a phone: `/measure/` benchmark, `/scan/`, `/create/`. The check lists are in the entries for tasks 6.4, 18.9, 20.3 and 21.1.
+6. Answer decisions 1 to 6 above, say whether to do group 5, and say when GitHub Pages may be switched off (task 31).
+7. Untracked `print/photo/` and `print/wraps/A4/` were left untouched.
+
 Entry fields:
 
 - Date
@@ -1428,3 +1468,12 @@ Nothing recorded.
 **Went wrong or had to redo:**
 - The first `pytest` call used the system Python and failed with "No module named pytest"; re-ran with `server/.venv`. Not a test failure.
 - The first page-check command printed PowerShell progress bars over the output; re-ran with `$ProgressPreference='SilentlyContinue'`.
+
+**Feature:** spec (create-label overnight run, orchestrator)
+**Output:**
+- Overnight run summary inserted at the top of this file at Tony's request; earlier entries unchanged.
+- .kiro/specs/create-label/tasks.md and 	asks.meta.json committed with the task states after checkpoint 24.
+**Caught, corrected, or changed my mind about:**
+- A sub-agent added a duplicate uncommitted `## 2026-11-30` heading during task 19.4 (system clock read 2026-11-29, -08:00); restored before commit. Git commit times show +0700, one day ahead of the log headings.
+**Went wrong or had to redo:**
+- Task 18.3's property test first failed (lone surrogate); fixed in `be3b96c`.
