@@ -1199,3 +1199,12 @@ Nothing recorded.
 - `web/src/config.ts`, `web/src/scanner/scanner.ts` and the race files are unchanged.
 **Went wrong or had to redo:**
 - Nothing recorded.
+**Feature:** spec (create-label task 18.6)
+**Output:**
+- `web/src/__tests__/sessionProducts.properties.test.ts`: new, Property 19 (Requirements 19.1 to 19.5), fast-check, 300 runs each, fixed seeds. Three properties: (1) for generated bases (products with duplicate IDs allowed, catalogs often holding 0, Confirmation_Count 2 or 3) and hashes (valid `formatFragment` output with IDs from the base or anywhere in [1, 2^32 − 1], `id=0`/`00`/`01`/`-1`/`+1`/`4294967296`/empty, fixed invalid strings, arbitrary strings), the session catalog equals the base catalog minus 0 plus the parsed ID, never holds 0, `nameOf` gives the base name for base products and the Fragment name otherwise, `confirmationCount` equals the base's, and the base (products, catalog contents, catalog object, count) is not mutated; (2) `createScanner(configuration)` reports a parsed Fragment ID only on the N-th consecutive Decode_Result and again only after N more following a null; (3) with the app base, the Fragment ID is confirmed on the second consecutive Decode_Result, a different read in between resets the run, and `SCANNER_CONFIGURATION` and `PRODUCTS` are unchanged.
+- `npm test`: 53 files, 561 tests, all passed.
+**Caught, corrected, or changed my mind about:**
+- No bug found in `web/src/sessionProducts.ts`; it is unchanged. Overnight run, no questions asked.
+- Chosen without asking: the Scanner property uses the base's Confirmation_Count (2 or 3), as design Property 19 states; the "second consecutive Decode_Result" wording of the task is checked separately with the app base (count 2).
+**Went wrong or had to redo:**
+- Nothing recorded.
