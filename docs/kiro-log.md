@@ -1538,3 +1538,12 @@ Nothing recorded.
 - Before this task the oversize-artwork 413 came only after the whole body (up to `MAX_BODY_BYTES`) was read and parsed. Requirement 3.1 asks for reading to stop at the limit, so parsing now streams.
 **Went wrong or had to redo:**
 - The PowerShell tool showed no output for the manual-check script, so the script wrote its results to a temp file that was read back and then deleted.
+**Feature:** spec (create-label, task 26.2: endpoint tests for uploads)
+**Output:**
+- `server/tests/test_upload_endpoint.py`: 5 tests, reusing `client`, `stand_in`, `StandInEmbedder`, `request_log_lines` and the constants from `server/tests/test_endpoints.py`. A 300 × 200 PNG upload runs the real Embedder and returns 200 `image/png`, 876 × 1144, with log source `upload` and its byte count (2.10). A text body named `artwork.png` and declared `image/png` gives 415 naming PNG and JPEG; a PNG named `notes.txt` and declared `text/plain` gives 200 (3.2, 3.3, deferred from 25.4). `sample_id` plus a valid PNG `artwork` gives 400 with field `sample_id,artwork` and no Embedder call (2.4). An oversize chunked body (no Content-Length, artwork of 10 MiB + 32 KiB + 8 bytes, whole body under `MAX_BODY_BYTES`, 16 KiB chunks from a generator) gives 413 with field `artwork` and the limit in the message, and the generator is not drained (3.1).
+- `python -m pytest -q` in `/server`: 1675 passed.
+**Caught, corrected, or changed my mind about:**
+- Starlette's TestClient joins a generator body through `httpx.Request.read()` before the app sees it, so it cannot show early stopping. The oversize test calls the ASGI app directly with a counting `receive`. The body is kept under `MAX_BODY_BYTES` so only the artwork cap can produce the 413.
+- No bug found in `server/app`; it is unchanged.
+**Went wrong or had to redo:**
+- Nothing recorded.
