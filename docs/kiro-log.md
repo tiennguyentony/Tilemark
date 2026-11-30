@@ -1347,3 +1347,21 @@ Nothing recorded.
 - The "none of the six" message lives in the page markup, not in a pure function, so the test checks the `samples-empty` paragraph in `web/create/index.html` rather than adding a DOM environment. No bug found in `createScreenState.ts`.
 **Went wrong or had to redo:**
 - Nothing recorded.
+**Feature:** spec (create-label task 21.1)
+**Output:**
+- `web/package.json`, `web/package-lock.json`: `qrcode` moved from devDependencies to dependencies (R12). Lockfile updated with `npm install --package-lock-only`, then `npm ci` ran clean; the lockfile diff only drops `dev: true` from `qrcode` and its dependencies. `@types/qrcode` stays a dev dependency.
+- `web/src/ui/create/qr.ts`: `scannerUrl(id, name, root = siteRoot())` = `new URL(SCANNER_PATH, root).href + formatFragment(id, name)`; `downloadName(productId, bundleId)` = `tilemark-<productId>-<bundleId>.png`; `qrSvg(text)` draws an SVG from `qrMatrix(text)` of `web/src/print/qrSheet.ts`, sized and coloured by page CSS, payload in `data-text`.
+- `web/src/ui/create/resultView.ts`: Result_View. Original Sample and Marked_Label side by side, Product_Name and `ID <n>` (mono), "They look the same. Only the marked one reads", QR code with "Scan this code with a phone to open the scanner", Download (primary, `<a download>` on an object URL of the unchanged Blob), Full screen (secondary, `requestFullscreen()` on the label frame). Pre_Made_Labels show the label alone, captioned `pre-made · ID <n>`, with the committed `label.png` Blob and the `label.json` `bundle_id`. The previous object URL is revoked when another result is shown.
+- `web/src/ui/create/createScreen.ts`: `renderResultPlaceholder` removed; the result state renders through `createResultView`. `ScreenView` gains `resultSampleId`, `ScreenAssets` gains `scannerUrl`.
+- `web/src/ui/create/main.ts`: records the Sample of the run that produced the label and passes `scannerUrl(id, name, root)`.
+- `web/create/index.html`: Result_View CSS from tokens only; `:fullscreen` sets `object-fit: contain` and `image-rendering: pixelated`.
+- `npm test`: 62 files, 681 of 682 tests passed on the last full run; the one failure was a 5000 ms timeout in `src/reader/__tests__/frame.test.ts`, which passes alone. `npm run build` passed.
+**Caught, corrected, or changed my mind about:**
+- `qrSheet.ts` imports `qrcode` and a type-only `../config`, and the `qrcode` package's `browser` field maps `lib/index.js` to `lib/browser.js`, so the browser bundle pulls no Node-only code (checked: the built `create-*.js` has no `yargs`, `pngjs`, `node:fs`, `require(` or `toFile`). `qrMatrix` is used as is; the `qrcode` browser API was not needed.
+- R12 conflicts with master's `web/src/race/__tests__/licenses.test.ts`, which asserted `qrcode` is dev-only. Changed only that assertion (runtime dependencies are now `jsqr`, `onnxruntime-web`, `qrcode`) and its comment. This file sits under `web/src/race/**`, which the "Race page untouched" rule names; no race code or race page changed. Tony should confirm this edit.
+- The QR code is drawn dark (`--tm-bg-deep`) on paper (`--tm-paper`), not inverted, so every phone camera reads it. It is a second light area next to the label; kept small (128 px) so the label stays the bright element.
+- `CreateScreenState`'s result has no Sample_ID, so main.ts keeps it beside the state instead of changing the state type that the 19.x and 20.4 tests check.
+- The Full screen button is left out where elements have no `requestFullscreen` (iPhone Safari). The design's "Print" button is not added; the task lists Download, Full screen and the QR code.
+- Not done: the `qrcode` MIT licence text is not shipped under `web/public/licenses/` (master ships none for the MIT `onnxruntime-web` either). Open for Tony.
+**Went wrong or had to redo:**
+- First `npm test` run: the licences test failed (above), and full-suite runs had 1 to 7 CPU-bound tests (codec, reader, scanner, print properties) time out at 5000 ms under parallel load; `frame.test.ts` and `licenses.test.ts` passed when rerun alone, and the third full run had only the one `frame.test.ts` timeout.

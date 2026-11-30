@@ -11,14 +11,17 @@
  * - Status: "Making your label (attempt k of 3)", "waking up" with "Skip the wait", too plain,
  *   the 4xx message, unreachable or no Server_URL (16.8, 16.9, 20.2, 20.3, 20.5, 20.8, 20.12).
  * - Pre_Made_Labels, each labelled "pre-made" next to its image (20.4).
- * - Result: a minimal placeholder (`renderResultPlaceholder`); task 21.1's resultView.ts
- *   replaces it with the full Result_View (QR code, download, full screen).
+ * - Result: the Result_View of resultView.ts (task 21.1: Sample and label side by side,
+ *   download, full screen, QR code).
  */
 import type { CreateScreenState, StatusMessage } from './createScreenState'
 import { PRODUCT_NAME_ERROR } from './productName'
+import { createResultView } from './resultView'
 
 export interface ScreenView {
   readonly state: CreateScreenState
+  /** The Sample_ID the shown created label was made from; null for a Pre_Made_Label or no result. */
+  readonly resultSampleId: string | null
   /** From statusMessage(state, pending, hasServerUrl). */
   readonly status: StatusMessage | null
   /** offeredSampleIds(...) */
@@ -50,6 +53,8 @@ export interface ScreenAssets {
   samplePreviewUrl(id: string): string
   /** The Pre_Made_IDs and their `label.png` URLs. */
   readonly preMade: readonly { readonly id: number; readonly pngUrl: string }[]
+  /** The Scanner_URL for the Result_View's QR code (qr.ts `scannerUrl`). */
+  scannerUrl(id: number, name: string): string
 }
 
 export interface CreateScreen {
@@ -118,8 +123,7 @@ export function createScreen(doc: Document, handlers: ScreenHandlers, assets: Sc
   }
 
   let samplesKey = ''
-  let resultKey: unknown = null
-  let resultUrl: string | null = null
+  const resultView = createResultView(doc, result)
 
   function renderSamples(ids: readonly string[], selected: string | null) {
     const key = ids.join(',')
@@ -152,14 +156,6 @@ export function createScreen(doc: Document, handlers: ScreenHandlers, assets: Sc
     samplesEmpty.hidden = ids.length > 0
   }
 
-  function renderResult(state: Extract<CreateScreenState, { kind: 'result' }>) {
-    if (resultKey === state) return
-    resultKey = state
-    if (resultUrl !== null) URL.revokeObjectURL(resultUrl)
-    resultUrl = URL.createObjectURL(state.png)
-    renderResultPlaceholder(doc, result, state, resultUrl)
-    byId(doc, 'result-title').focus()
-  }
 
   return {
     render(view) {
@@ -167,7 +163,14 @@ export function createScreen(doc: Document, handlers: ScreenHandlers, assets: Sc
       form.hidden = showResult
       result.hidden = !showResult
       if (view.state.kind === 'result') {
-        renderResult(view.state)
+        resultView.show({
+          state: view.state,
+          sampleUrl:
+            view.state.source === 'created' && view.resultSampleId !== null
+              ? assets.samplePreviewUrl(view.resultSampleId)
+              : null,
+          scannerUrl: assets.scannerUrl,
+        })
         return
       }
 
@@ -195,41 +198,4 @@ export function createScreen(doc: Document, handlers: ScreenHandlers, assets: Sc
       debug.textContent = view.debug
     },
   }
-}
-
-/**
- * Minimal Result_View stand-in until task 21.1: heading, the Product_Name and `ID <n>`, the
- * "pre-made" tag for a Pre_Made_Label, and the label image (the screen's bright element).
- */
-export function renderResultPlaceholder(
-  doc: Document,
-  container: HTMLElement,
-  state: Extract<CreateScreenState, { kind: 'result' }>,
-  pngUrl: string,
-): void {
-  const title = doc.createElement('h2')
-  title.id = 'result-title'
-  title.tabIndex = -1
-  title.textContent = 'Label ready'
-  const line = doc.createElement('p')
-  line.className = 'result-line'
-  const name = doc.createElement('span')
-  name.textContent = state.productName + ' '
-  const id = doc.createElement('span')
-  id.className = 'mono'
-  id.textContent = `· ${idText(state.productId)}`
-  line.append(name, id)
-  const figure = doc.createElement('figure')
-  figure.className = 'result-figure'
-  const img = doc.createElement('img')
-  img.src = pngUrl
-  img.alt = `Label for ${state.productName}, ${idText(state.productId)}`
-  figure.append(img)
-  if (state.source === 'pre-made') {
-    const tag = doc.createElement('figcaption')
-    tag.className = 'tag'
-    tag.textContent = 'pre-made'
-    figure.append(tag)
-  }
-  container.replaceChildren(title, line, figure)
 }

@@ -27,6 +27,7 @@ import { createHealthGate, type PendingStatus } from './healthGate'
 import { browserTimers, checkHealth, requestLabel, Unreachable } from './labelClient'
 import { loadPreMade, preMadeUrls, PRE_MADE_IDS } from './premade'
 import { cryptoU32 } from './productId'
+import { scannerUrl } from './qr'
 import { validateProductName } from './productName'
 import { DEFAULT_SAMPLE_ID, samplePreviewUrl } from './samples'
 
@@ -43,6 +44,8 @@ let state: CreateScreenState = server === null ? stateFromHealth('no-server-url'
 /** The Health_Endpoint's sample list; null until it answers 200. */
 let healthSamples: string[] | null = null
 let selected: string | null = DEFAULT_SAMPLE_ID
+/** The Sample the shown created label was made from (Result_View, 17.1); null otherwise. */
+let resultSampleId: string | null = null
 let nameText = ''
 /** The pending Label_Request has run for WAKING_UP_AFTER_MS. */
 let labelSlow = false
@@ -79,6 +82,7 @@ const screen = createScreen(
   {
     samplePreviewUrl: (id) => samplePreviewUrl(id, root),
     preMade: PRE_MADE_IDS.map((id) => ({ id, pngUrl: preMadeUrls(id, root).png })),
+    scannerUrl: (id, name) => scannerUrl(id, name, root),
   },
 )
 
@@ -101,6 +105,7 @@ function render() {
   const nameOk = validateProductName(nameText).ok
   screen.render({
     state,
+    resultSampleId: state.kind === 'result' && state.source === 'created' ? resultSampleId : null,
     status: statusMessage(state, pending(), server !== null),
     samples,
     selectedSample: selected,
@@ -205,6 +210,7 @@ async function create() {
       { serverUrl: server },
     )
     if (run !== generation) return
+    resultSampleId = sampleId
     state = stateFromCreate(outcome, name.name)
   } catch (e) {
     if (run !== generation) return
