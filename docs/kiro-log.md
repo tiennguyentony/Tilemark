@@ -1186,3 +1186,16 @@ Nothing recorded.
 - No bug found in `web/src/fragment.ts`; it is unchanged. Overnight run, no questions asked.
 **Went wrong or had to redo:**
 - Nothing recorded.
+**Feature:** spec (create-label task 18.5)
+**Output:**
+- `web/src/sessionProducts.ts`: new. `sessionProducts(hash, base = { products: PRODUCTS, configuration: SCANNER_CONFIGURATION })` returns a frozen `{ configuration, fragmentProduct, nameOf }`. `configuration.productCatalog` is a new frozen `Set` of the base IDs plus the parsed Fragment ID, with 0 removed; `confirmationCount` is the base's. `nameOf` returns the base product name (first match, as `productName` does) and the Fragment name only for an ID not in the base products. No storage API. Imports only `./config` and `./fragment`.
+- `web/src/__tests__/sessionProducts.test.ts`: new, 7 example tests (Fragment ID added, invalid or missing Fragment keeps the base catalog, `config.ts` name wins, Reserved_ID removed from a base catalog, frozen and base unchanged, `createScanner` confirms the Fragment ID on the second read, import and storage check). The property test is left for task 18.6.
+- `npm test`: 52 files, 558 tests, all passed (scanner, race, reader and message isolation tests included). `npm run build` (`tsc && vite build`) passed.
+**Caught, corrected, or changed my mind about:**
+- Real names in `config.ts` match the task: `PRODUCTS`, `SCANNER_CONFIGURATION`, `productName`, `Product`. `productCatalog` is a `ReadonlySet<number>` (`ScannerConfiguration` in `scanner.ts`).
+- Chosen without asking (overnight run): the design's sketch also imports the `ScannerConfiguration` type from `./scanner/scanner`, but the task says the module imports only `./config` and `./fragment`. The module takes the type as `typeof SCANNER_CONFIGURATION`, which is declared as `ScannerConfiguration`, so both hold.
+- Chosen without asking: `nameOf` reads names from `base.products`, not from `productName`, so a custom base (used by the 18.6 property test) gets its own names. With the default base the result equals `productName(id)`. `productName` is therefore not imported.
+- The `Set` is frozen with `Object.freeze` and typed `ReadonlySet`, as `config.ts` does; `Object.freeze` does not stop `Set.prototype.add`, so read-only is enforced by the type only.
+- `web/src/config.ts`, `web/src/scanner/scanner.ts` and the race files are unchanged.
+**Went wrong or had to redo:**
+- Nothing recorded.
