@@ -1030,3 +1030,13 @@ Nothing recorded.
 - The CORS origin checks use `GET /health` and the 404 path, so they need no Embedder run.
 **Went wrong or had to redo:**
 - Nothing recorded. Starlette warns that `TestClient` with `httpx` is deprecated in favour of `httpx2`; no dependency was changed.
+**Feature:** spec (create-label task 13.6, overnight run)
+**Output:**
+- `server/tests/test_prop_responses.py`: seeded robustness test (NumPy `default_rng(20261206)`, plain pytest, no Hypothesis), 160 generated `POST /label` bodies built byte by byte across 14 kinds: valid `bits` + Sample, random subsets of `bits` / `sample_id` / `artwork` / unknown fields in random order (valid, invalid and unknown values), a duplicated field, a field name of 1,000 to 200,000 bytes, a body boundary that differs from the header's, no boundary parameter, truncated bodies, wrong content types (`application/json`, `text/plain`, urlencoded, `multipart/mixed`, `image/png`, `;;`), no content type, a part without a name, a non-form-data disposition, broken part headers (no colon, empty name, non-ASCII name, NUL value), random bytes, and an empty body. Every response must be 200 `image/png` with the PNG signature or a 4xx with a JSON body holding a non-empty `error`; a 5xx fails the test. A second test checks there are at least 100 cases and every kind appears. A stand-in Embedder (artwork unchanged) replaces the real one for the module, so no model runs; the 200 path still composes and encodes the real PNG.
+- `server/app/request.py`: `parse_form` answers 400 "the multipart body is incomplete" for an empty body before building the parser.
+- `test_prop_responses.py`: 2 passed in 2.0 s. Full `/server` suite: 1247 passed in 46.0 s.
+**Caught, corrected, or changed my mind about:**
+- Bug found by the test: an empty body with a valid multipart content type gave 500 `{"error": "internal error"}`, because `MultipartParser(max_size=0)` raises `ValueError` from its constructor, outside the `try` that maps parse errors to 400. Fixed in `request.py` as above (3 of the 160 cases hit it).
+- Chosen without asking (overnight run): the test asserts no 5xx at all for these bodies, stricter than the task's "4xx/5xx with a JSON body", since every generated case is a client mistake.
+**Went wrong or had to redo:**
+- A suite run with `-p no:logging` (to shorten the output) gave 16 errors in tests that use `caplog`; rerun without the flag, all passed.

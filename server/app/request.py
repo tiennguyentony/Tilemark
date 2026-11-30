@@ -109,6 +109,9 @@ def parse_form(content_type: str | None, body: bytes) -> dict[str, bytes]:
     boundary = params.get(b"boundary")
     if mime != b"multipart/form-data" or not boundary:
         raise ApiError(400, "the request must be multipart/form-data with a boundary")
+    if not body:
+        # MultipartParser rejects max_size=0 with a ValueError from its constructor.
+        raise ApiError(400, "the multipart body is incomplete")
 
     parts: list[tuple[dict[bytes, bytes], bytearray]] = []
     header_field = bytearray()
