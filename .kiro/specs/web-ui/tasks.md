@@ -6,16 +6,16 @@
   - Link both CSS files from Home, Scan, Make a label and Camera check; add `color-scheme: dark`, `theme-color` and the page titles
   - _Requirements: 1.1, 1.2, 1.3, 1.4, 1.5, 1.6_
 
-- [ ] 2. Shared UI modules
-  - [ ] 2.1 `wordmark.ts` with the crop-mark glyph and an optional page name; replace the favicon with the glyph
+- [x] 2. Shared UI modules
+  - [x] 2.1 `wordmark.ts` with the crop-mark glyph and an optional page name; replace the favicon with the glyph
     - _Requirements: 1.7_
-  - [ ] 2.2 `cropMarks.ts` for label previews
+  - [x] 2.2 `cropMarks.ts` for label previews
     - _Requirements: 2.1, 4.3, 4.4_
-  - [ ] 2.3 `cameraErrors.ts` with plain copy plus the technical line, and unit tests
+  - [x] 2.3 `cameraErrors.ts` with plain copy plus the technical line, and unit tests
     - _Requirements: 3.3, 3.4, 5.1_
-  - [ ] 2.4 `tileOverlay.ts` (candidate and confirmed styles, cover mapping) with unit tests for the mapping
+  - [x] 2.4 `tileOverlay.ts` (candidate and confirmed styles, cover mapping) with unit tests for the mapping
     - _Requirements: 3.7, 3.8_
-  - [ ] 2.5 `progress.ts` for download progress from `Content-Length`
+  - [x] 2.5 `progress.ts` for download progress from `Content-Length`
     - _Requirements: 3.5_
 
 - [ ] 3. Landing

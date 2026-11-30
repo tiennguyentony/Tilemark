@@ -25,3 +25,18 @@
   - Literal line widths (1 px hairlines, 2 px outlines) stay literal, as the handoff states them. Other sizes not in the tokens are `calc()` of tokens, for example the 56 px phone header is `--tm-space-8 + --tm-space-2` and the 6 px status dot is `--tm-space-3 / 2`.
   - The pressed `scale(0.98)` is applied only inside `no-preference`, so reduced motion keeps only the colour change.
 - Process note: my first attempt edited HTML with PowerShell `Get-Content`/`Set-Content`, which wrote a BOM and mangled `·` and `×`. I reverted those two files with `git checkout` and redid the edits with the editor tool. No damage was committed.
+
+### Task 2: Shared UI modules, 2.1 to 2.5 (done)
+
+- 2.1 `web/src/ui/wordmark.ts`: glyph SVG (16 px, 1 px stroke, `currentColor`), wordmark link, header row with optional page name, camera chip variant. `web/public/favicon.svg` replaced with the glyph on a dark tile (it was the Vite logo). Scan and Camera check now link the favicon.
+- 2.2 `web/src/ui/cropMarks.ts`: string builder and a DOM wrapper. The geometry lives in `base.css` (`.tm-crop`): 16 px frame padding, 12 × 1 px marks, so each mark starts 4 px outside its corner. A muted variant (`--tm-text-3`) for the "Original" preview on the desktop result, as in `A-Make-Desktop`.
+- 2.3 `web/src/ui/cameraErrors.ts`: `NotAllowedError` / `SecurityError` → "Camera blocked" with the Chrome steps; `NotFoundError` / `OverconstrainedError` → "No camera"; `NotReadableError` / `AbortError` → "Camera busy"; anything else → "The camera did not start. Reload to try again"; no `getUserMedia` → "This page needs HTTPS to use the camera"; ended track → "Camera stopped. Reload to continue". Each keeps `name: message` as the technical line.
+- 2.4 `web/src/ui/tileOverlay.ts`: `coverTransform` / `mapQuad` (object-fit: cover), `tagPlacement`, `drawOutline` (candidate dashed `--tm-bg` at 70 %, confirmed accent with an `ID nnnn` tag), `createTileOverlay` (canvas follows the video box and devicePixelRatio, colours read from the CSS variables).
+- 2.5 `web/src/ui/progress.ts`: `readWithProgress`, `fetchWithProgress`, `progressFraction` (null when there is no `Content-Length`).
+- Tests added: `wordmark.test.ts`, `cropMarks.test.ts` (happy-dom), `cameraErrors.test.ts`, `tileOverlay.test.ts` (portrait and landscape cover cases plus a fast-check property: frame centre maps to box centre, box covered, one side fits), `progress.test.ts`.
+- Result: build passes; `npm test` 72 files, 945 passed, 2 skipped.
+- Choices the spec did not settle:
+  - Camera copy for "no camera" and "camera busy" is mine; the designs only show "blocked" and "permission".
+  - The favicon uses the token hex values inside the SVG asset (an asset cannot read CSS variables) and a 1.5 px stroke so the glyph is visible at 16 px.
+  - Canvas drawing constants (2 px line, dash 6/4, tag 20 px tall with 6 px padding, mono 12 px 500) are copied from A-Handoff "Tile outline"; colours and the font family come from the CSS variables.
+
