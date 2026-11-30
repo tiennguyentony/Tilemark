@@ -1232,3 +1232,13 @@ Nothing recorded.
   - No wordmark link to Home: the task lists no link, and the steering forbids unlisted navigation.
 **Went wrong or had to redo:**
 - Nothing recorded.
+
+**Feature:** spec (create-label task 18.10)
+**Output:**
+- `web/src/ui/__tests__/scan.test.ts`: new, 18 tests. `scanStatusLines`: base product shows the `config.ts` name and `ID 1001`; Fragment product (`#id=4242&name=Moon%20%26%20Salt%20Crisps`) shows the Fragment name; unknown Shown_Product 777 shows `ID 777` only; hint with missing tags (`Show all four corners (missing tag 1, 3)`); nothing confirmed shows no product name and no `ID` line for any reader state and hint, even with a parsed Fragment; `Loading reader`; `Reader error: <message>` without trailing period and bare `Reader error`; no `!` or trailing period in any line. Static checks: `scan.ts` imports exactly `../race/readerSource`, `../race/tileReader` (type only), `../scanner/scanner`, `../sessionProducts`, `./scanStatus`, none of `../race/race`, `../race/qrText`, `../race/frameRate`, `./race`, and no `location.replace`/`location.assign`/`history.*State`; `scanStatus.ts` has only `import type` lines and no DOM globals; neither holds a product name. Entry: `vite.config.ts` input `scan` resolves to `web/scan/index.html` and `base: './'`; `web/scan/index.html` holds no product name, has `color-scheme` dark and theme-color `#101214`, links `../src/ui/tokens.css` as its first stylesheet before `<style>`, has the `video`/`status`/`hint`/`error`/`debug` elements and the `scan.ts` script; `web/src/ui/tokens.css` has no root-absolute `url()`.
+- `npm test`: 54 files, 588 tests, all passed. `tsc --noEmit`: passed.
+**Caught, corrected, or changed my mind about:**
+- No test exposed a bug in `scan.ts`, `scanStatus.ts` or `scan/index.html`; no source file changed.
+- Overnight run, no questions asked. The test reads product names from `PRODUCTS` instead of typing them, so it keeps working when Tony supplies the real names.
+**Went wrong or had to redo:**
+- Nothing recorded.
