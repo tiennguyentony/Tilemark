@@ -124,5 +124,6 @@ describe('Feature: create-label, Property 16: self-check and retry decide show, 
       }),
       { numRuns: NUM_RUNS, seed: FC_SEED },
     )
-  })
+    // About 1 s alone; over the 5 s default when it shares the CPU with the full `npm test` run.
+  }, 60_000)
 })
