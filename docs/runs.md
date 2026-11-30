@@ -2228,3 +2228,72 @@ new effects at full strength from step 1,000, everything else as Stage 1.
 The reader no longer loses ground, and after 2,000 steps at full strength it
 reads the real Tomb & Truffle better as shot. It now reads worse after a blur
 than without one: it is learning the grain, so the blur stops helping.
+
+## Print step: Stage 1, second run
+
+2026-11-30, with the recalibrated simulation. **The reader improved on the
+real print.** Tomb & Truffle now reads as shot, without the 1 px softening the
+old reader needed. Hearth & Hex is better and still does not read. The pass
+lines of the design (Goal 2) are not all met; see the table.
+
+The run: `configs/runpod_print_reader.yaml` at commit `aa59c8f`, run name
+`print_reader_v2`, from the eye-model run's 140,000 step checkpoint, embedder
+frozen. RunPod, RTX PRO 4000 Blackwell, 9 vCPUs, 9 loader workers. 30,000
+steps in 0.83 h at 10.13 steps a second, $0.47 at $0.57 an hour. The copy
+checked (`CHECK PASSED`, 50 files) and the pod was stopped straight after.
+Kept in `training/kept/print_reader_v2/20261130-aa59c8f/`; the reader is
+`bundle/reader.onnx` there.
+
+Training bit accuracy (the print and phone steps at full strength from step
+5,000): 0.91 at step 2,000, 0.67 at 6,000, 0.79 at 12,000 to 14,000, 0.76 to
+0.81 over the last 6,000 steps. Final evaluation at full strength: 0.784.
+
+Eval-mode bit accuracy over 320 tiles (`runs/print_step/ablate.py`):
+
+| New effects switched on | Reader before | Second run's reader |
+|---|---|---|
+| none | 0.945 (0.794 within 4 wrong bits) | 0.942 (0.769) |
+| print tone only | 0.819 | 0.831 |
+| print grain only | 0.899 | 0.905 |
+| phone step only | 0.941 | 0.936 |
+| all | 0.737 (0.134) | 0.779 (0.209) |
+
+On the three photos (`print/wraps/reads/stage1_v2/pool_decode.txt`; all
+squares averaged, wrong bits of 63, limit 4):
+
+| Photo | Reader before | Second run's reader | Pass line (Goal 2) |
+|---|---|---|---|
+| Tomb & Truffle, 285 px, as shot | 13 | **2: reads** | |
+| Tomb & Truffle, 200 px, softened 1 px | 2 | 1 | |
+| Tomb & Truffle, squares that read alone, 285 px as shot | 0 of 42 | 2 of 42 | 21 of 42: **not met** |
+| Hearth & Hex, 285 px, as shot | 19 | 16 | 8 or fewer: **not met** |
+| Hearth & Hex, 200 px, as shot | 19 | 13 | |
+| Slurpernatural marked, 285 px, as shot | 27 | 23 | none |
+| Unmarked print, closest catalog ID | 28 | 30 | 20 or more: **met** |
+| `acceptance.py`, print steps off: decodable with 3 frames | 0.895 | 0.859 | 0.80 or more: **met** |
+
+How many squares of Tomb & Truffle a scan needs, as shot at 285 px (share of
+200 random subsets that read by today's rule of 4 wrong bits / inside a
+catalog of 1,000 products at one false read in a million):
+
+| Squares pooled | 1 | 2 | 4 | 8 | 16 |
+|---|---|---|---|---|---|
+| Reader before, as shot | 0% / 14% | 0% / 23% | 0% / 30% | 0% / 27% | 0% / 25% |
+| Reader before, softened 1 px at 200 px | 6% / 69% | 31% / 95% | 50% / 100% | 72% / 100% | 92% / 100% |
+| Second run's reader, as shot | 4% / 75% | 26% / 98% | 53% / 100% | 83% / 100% | 98% / 100% |
+| Second run's reader, softened 1 px at 200 px | 14% / 82% | 48% / 99% | 78% / 100% | 95% / 100% | 99% / 100% |
+
+What it shows:
+
+- The recalibrated simulation teaches something that carries to paper. The
+  new reader, reading as shot, does what the old one did only after softening,
+  and a little better with softening as well.
+- A single square is still not enough: 2 of 42 read alone. The gain is in how
+  few squares a scan has to pool.
+- Hearth & Hex is the design's second outcome row: the simulation is right
+  for what survives, and too little of the mark is left on light tints. That
+  is the embedder's side: Stage 2.
+- Reading of clean simulated captures costs a little: bit accuracy 0.942
+  against 0.945 over 320 tiles, and in `acceptance.py` with the print steps
+  off 0.859 of tiles decode from 3 frames against 0.895 (1 frame: 0.750
+  against 0.766). Both stay above the 0.80 line.
