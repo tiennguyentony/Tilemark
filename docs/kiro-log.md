@@ -1314,3 +1314,26 @@ Nothing recorded.
 - Overnight run, no questions asked. Display name: the `config.ts` `productName` when it defines the ID, else the `label.json` `name` (both are "Product 1001" etc. today), so the Result_View and Scan_Page show the same name. `bundle_id` always comes from `label.json` (`20261126-ba0ab4d`, accepted by Requirement 25.5). `readerBench.ts` keeps its own private PNG decode; not switched to the new module, to keep the task scoped.
 **Went wrong or had to redo:**
 - The first `npm run build` failed `tsc` in `decodePng.ts` (`RenderingContext` not assignable): the `as const` options object picked the wrong `getContext` overload. Typed it as `CanvasRenderingContext2DSettings`; the build then passed.
+**Feature:** spec (create-label task 20.3, create page entry and screen)
+**Output:**
+- `web/create/index.html`: new. `<meta name="tilemark-site-root" content="../">`, `color-scheme` dark, `theme-color` `#101214`, links `../src/ui/tokens.css` first; page styles use only `--tm-*` variables. Wordmark link to `../`, h1 "Make a label", Product name `<input>` + `<label>`, Artwork fieldset (radio inputs with Sample_Previews), hidden pre-made section, status region with "Skip the wait", reader error line, one primary button "Create" (off-white `--tm-text` fill, `--tm-bg` text, 48 px, at the bottom on phone), debug line (bundle and provider), result section. Accent only on the `:focus-visible` ring; selected Sample outlined with `--tm-text`. Motion only inside `prefers-reduced-motion: no-preference`.
+- `web/vite.config.ts`: input `create: resolve(import.meta.dirname, 'create/index.html')`.
+- `web/src/ui/create/createScreenState.ts`: pure helpers added: `offeredSampleIds` (static list before the health answer, else static list ∩ health `samples`), `chooseSample`, `withHealthSlow` (idle pending to waking), `canCreate` (off while working or result; needs an accepted name, an offered Sample, a Server_URL and a Reader_Core that has not failed), `statusMessage` and the unreachable / no-Server_URL copy.
+- `web/src/ui/create/createScreen.ts`: new. Maps a `ScreenView` to the DOM; no upload control; `idText(id)` writes `ID 1001`; each Pre_Made_Label shows its image, `ID <n>` and the tag "pre-made"; `renderResultPlaceholder` (heading, name, `ID <n>`, "pre-made" tag, label image from an object URL) stands in for task 21.1's Result_View.
+- `web/src/ui/create/main.ts`: new. On open starts `checkHealth` and `loadTileReader(modelUrl(BUNDLE_ID), { bundleId: BUNDLE_ID })` (master's default provider order) together; `runCreate` with `cryptoU32`, `requestLabel` through `browserTimers`, `decodePng` and the loaded source; attempt k of 3 from `onAttempt`; "waking up" from the health gate for both the health request and a Label_Request before Health_Confirmed; a reader load error is shown on its own line, apart from the server state.
+- `npm test`: 61 files, 659 tests passed (`hosting.test.ts` now also checks `web/create/index.html` and the create modules). `npm run build`: passed; `dist/create/index.html` exists. No browser was run.
+**Caught, corrected, or changed my mind about:**
+- Overnight run, no questions asked. Questions for Tony and the conservative choice taken:
+  - Route `/create/` (approved spec) or `web/make/` (ui-design handoff)? Kept `/create/`; renaming is a small later change.
+  - The web-ui spec plans its own Make page; this page is the minimal Create_Screen of this spec. Overlap left for Tony to decide.
+  - Result_View is task 21.1; this task renders only a placeholder (no QR, download or full screen) and no "Make another" button.
+  - No progress bar (no real progress is reported); no crop marks around previews.
+  - Create stays enabled in the unreachable state when the build has a Server_URL, so a visitor can retry after a cold start; it is disabled with no Server_URL and after a Reader_Core load failure.
+  - While the Reader_Core is still loading, pressing Create shows attempt 1 of 3 and waits for the reader.
+  - A reader run error during Create restores the state before the press and shows the error apart.
+  - Choosing a Pre_Made_Label while a create run is still going shows the pre-made result; the run's later outcome is ignored.
+  - The accepted length ("Use 1 to 60 characters") is shown below the field at all times and highlighted while the name is not accepted; no `maxlength` (it counts UTF-16 units, not code points).
+  - If the Health_Endpoint lists none of the static Samples, the screen says so and Create stays disabled.
+- No new tests here: the pure helpers are for task 20.4's `createScreenState.test.ts`.
+**Went wrong or had to redo:**
+- Nothing recorded.

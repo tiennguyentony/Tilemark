@@ -1,0 +1,194 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+    <meta name="color-scheme" content="dark" />
+    <meta name="theme-color" content="#101214" />
+    <meta name="tilemark-site-root" content="../" />
+    <title>Tilemark make a label</title>
+    <link rel="stylesheet" href="../src/ui/tokens.css" />
+    <style>
+      /* Create_Screen (create-label task 20.3). Only the variables of tokens.css; dark only.
+         The label previews are the bright elements. Accent only on the focus ring. */
+      body {
+        margin: 0;
+        background: var(--tm-bg);
+        color: var(--tm-text);
+        font: var(--tm-weight) var(--tm-text-body) var(--tm-font-sans);
+      }
+      .page {
+        box-sizing: border-box;
+        min-height: 100vh;
+        min-height: 100dvh;
+        max-width: var(--tm-page-max);
+        margin: 0 auto;
+        padding: 0 var(--tm-page-edge) var(--tm-space-5);
+        display: flex;
+        flex-direction: column;
+      }
+      [hidden] { display: none !important; }
+      .status-title:empty, .status-detail:empty, .reader-error:empty, .field-hint:empty, .debug:empty { display: none; }
+      header { height: var(--tm-space-9); display: flex; align-items: center; }
+      .wordmark {
+        min-height: var(--tm-touch);
+        display: inline-flex;
+        align-items: center;
+        gap: var(--tm-space-2);
+        color: var(--tm-text);
+        text-decoration: none;
+        font: var(--tm-weight-strong) var(--tm-text-body) var(--tm-font-sans);
+      }
+      h1 { margin: var(--tm-space-2) 0 0; font: var(--tm-weight-strong) var(--tm-text-title) var(--tm-font-sans); }
+      h2 { margin: 0; font: var(--tm-weight-strong) var(--tm-text-title) var(--tm-font-sans); }
+      .mono { font-family: var(--tm-font-mono); font-variant-numeric: tabular-nums; }
+
+      form { display: flex; flex-direction: column; flex: 1 1 auto; }
+      .field { margin-top: var(--tm-space-6); display: flex; flex-direction: column; gap: var(--tm-space-2); }
+      .field label, legend { font: var(--tm-weight) var(--tm-text-small) var(--tm-font-sans); color: var(--tm-text-2); padding: 0; }
+      input[type='text'] {
+        box-sizing: border-box;
+        height: var(--tm-control);
+        padding: 0 var(--tm-space-4);
+        border-radius: var(--tm-radius);
+        background: var(--tm-raised);
+        border: 1px solid var(--tm-hairline);
+        color: var(--tm-text);
+        font: var(--tm-weight) var(--tm-text-body) var(--tm-font-sans);
+      }
+      .field-hint { margin: 0; font: var(--tm-weight) var(--tm-text-meta) var(--tm-font-mono); font-variant-numeric: tabular-nums; color: var(--tm-text-3); }
+      .field-hint.invalid { color: var(--tm-text-2); }
+
+      fieldset { margin: var(--tm-space-5) 0 0; padding: 0; border: 0; min-width: 0; }
+      .samples {
+        margin-top: var(--tm-space-2);
+        display: grid;
+        grid-template-columns: repeat(3, minmax(0, 1fr));
+        gap: var(--tm-space-2);
+      }
+      .sample { position: relative; display: block; cursor: pointer; min-height: var(--tm-touch); }
+      .sample input { position: absolute; opacity: 0; width: 1px; height: 1px; margin: 0; }
+      .sample img {
+        display: block;
+        width: 100%;
+        aspect-ratio: 538 / 806;
+        object-fit: cover;
+        border-radius: var(--tm-radius-sm);
+        background: var(--tm-paper);
+      }
+      .sample input:checked + img { outline: 2px solid var(--tm-text); outline-offset: 2px; }
+      .sample input:focus-visible + img { outline: 2px solid var(--tm-accent); outline-offset: 2px; }
+      .empty { margin: var(--tm-space-2) 0 0; font: var(--tm-weight) var(--tm-text-small) var(--tm-font-sans); color: var(--tm-text-3); }
+
+      .spacer { flex: 1 1 auto; min-height: var(--tm-space-5); }
+      .status { display: flex; flex-direction: column; gap: var(--tm-space-1); margin-bottom: var(--tm-space-4); }
+      .status-title { font: var(--tm-weight) var(--tm-text-body) var(--tm-font-sans); color: var(--tm-text); }
+      .status-title.error { color: var(--tm-error); }
+      .status-detail { font: var(--tm-weight) var(--tm-text-small) var(--tm-font-sans); color: var(--tm-text-2); }
+      .reader-error { margin: 0 0 var(--tm-space-4); font: var(--tm-weight) var(--tm-text-small) var(--tm-font-sans); color: var(--tm-error); }
+      .debug { margin-top: var(--tm-space-3); font: var(--tm-weight) var(--tm-text-meta) var(--tm-font-mono); font-variant-numeric: tabular-nums; color: var(--tm-text-3); word-break: break-word; }
+
+      button { font: inherit; color: inherit; }
+      .primary, .secondary {
+        box-sizing: border-box;
+        min-height: var(--tm-control);
+        width: 100%;
+        border-radius: var(--tm-radius);
+        font: var(--tm-weight-strong) var(--tm-text-body) var(--tm-font-sans);
+        cursor: pointer;
+      }
+      .primary { border: 0; background: var(--tm-text); color: var(--tm-bg); }
+      .primary:active:not(:disabled) { background: var(--tm-text-pressed); }
+      .primary:disabled { background: var(--tm-surface); color: var(--tm-text-3); cursor: default; }
+      .secondary { border: 1px solid var(--tm-hairline); background: var(--tm-raised); color: var(--tm-text); }
+      .secondary:active { background: var(--tm-raised-pressed); }
+      .skip { margin-top: var(--tm-space-2); }
+
+      .premade-section { margin-top: var(--tm-space-5); }
+      .premade-list {
+        margin-top: var(--tm-space-2);
+        display: grid;
+        grid-template-columns: repeat(3, minmax(0, 1fr));
+        gap: var(--tm-space-2);
+      }
+      .premade {
+        padding: 0;
+        border: 0;
+        background: none;
+        cursor: pointer;
+        display: flex;
+        flex-direction: column;
+        gap: var(--tm-space-1);
+        text-align: left;
+        min-height: var(--tm-touch);
+      }
+      .premade img { display: block; width: 100%; aspect-ratio: 876 / 1144; object-fit: contain; border-radius: var(--tm-radius-sm); background: var(--tm-paper); }
+      .premade-caption { font: var(--tm-weight) var(--tm-text-meta) var(--tm-font-mono); font-variant-numeric: tabular-nums; color: var(--tm-text-2); }
+      .tag { font: var(--tm-weight) var(--tm-text-meta) var(--tm-font-mono); color: var(--tm-text-3); }
+
+      .result { display: flex; flex-direction: column; flex: 1 1 auto; margin-top: var(--tm-space-2); }
+      .result h2:focus { outline: none; }
+      .result-line { margin: var(--tm-space-2) 0 0; font: var(--tm-weight) var(--tm-text-body) var(--tm-font-sans); color: var(--tm-text-2); }
+      .result-figure { margin: var(--tm-space-6) 0 0; display: flex; flex-direction: column; gap: var(--tm-space-2); }
+      .result-figure img { display: block; max-width: 100%; max-height: 70vh; width: auto; height: auto; align-self: flex-start; background: var(--tm-paper); }
+
+      a:focus-visible, button:focus-visible, input:focus-visible { outline: 2px solid var(--tm-accent); outline-offset: 2px; }
+
+      @media (min-width: 720px) {
+        .page { padding: 0 var(--tm-page-edge-wide) var(--tm-space-6); }
+        .samples { grid-template-columns: repeat(6, minmax(0, 1fr)); }
+        .primary, .secondary { width: auto; min-width: calc(var(--tm-space-9) * 4); align-self: flex-start; padding: 0 var(--tm-space-5); }
+        .premade-list { max-width: calc(var(--tm-space-9) * 9); }
+      }
+      @media (prefers-reduced-motion: no-preference) {
+        .primary, .secondary { transition: background-color var(--tm-dur-fast) var(--tm-ease), color var(--tm-dur-fast) var(--tm-ease); }
+      }
+    </style>
+  </head>
+  <body>
+    <div class="page">
+      <header>
+        <a class="wordmark" href="../" aria-label="Tilemark home">
+          <svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1" aria-hidden="true"><path d="M0 5.5H3M5.5 0V3M10.5 0V3M13 5.5H16M0 10.5H3M5.5 13V16M10.5 13V16M13 10.5H16" /></svg>
+          <span>Tilemark</span>
+        </a>
+      </header>
+
+      <form id="form" novalidate>
+        <h1>Make a label</h1>
+
+        <div class="field">
+          <label for="name">Product name</label>
+          <input id="name" name="name" type="text" autocomplete="off" placeholder="Name on the package" aria-describedby="name-hint" />
+          <p id="name-hint" class="field-hint"></p>
+        </div>
+
+        <fieldset>
+          <legend>Artwork</legend>
+          <div id="samples" class="samples"></div>
+          <p id="samples-empty" class="empty" hidden>The label server offers none of these samples</p>
+        </fieldset>
+
+        <section id="premade" class="premade-section" aria-labelledby="premade-title" hidden>
+          <p id="premade-title" class="status-detail">Pre-made labels</p>
+          <div id="premade-list" class="premade-list"></div>
+          <p id="premade-error" class="reader-error" role="alert"></p>
+        </section>
+
+        <div class="spacer"></div>
+
+        <div id="status" class="status" aria-live="polite">
+          <div id="status-title" class="status-title"></div>
+          <div id="status-detail" class="status-detail"></div>
+          <button id="skip" class="secondary skip" type="button" hidden>Skip the wait</button>
+        </div>
+        <p id="reader-error" class="reader-error" role="alert"></p>
+        <button id="create" class="primary" type="submit" disabled>Create</button>
+        <div id="debug" class="debug"></div>
+      </form>
+
+      <section id="result" class="result" aria-labelledby="result-title" hidden></section>
+    </div>
+    <script type="module" src="../src/ui/create/main.ts"></script>
+  </body>
+</html>
