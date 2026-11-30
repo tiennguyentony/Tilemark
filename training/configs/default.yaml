@@ -205,21 +205,22 @@ simulation:                    # every range below is its value at strength 1 an
   # docs/superpowers/specs/2026-11-30-print-step-design.md.
   print:                       # effects.print. Ranges are their values at strength 1.
     tone:
-      highlight_slope: 0.2     # slope of the tone curve at the light end, uniform in [this, 1]
-      paper_white: 0.72        # paper white, uniform in [this, 1]
-      black: 0.12              # darkest print, uniform in [0, this]
+      highlight_slope: 0.05    # slope of the tone curve at the light end, uniform in [this, 1]
+      power: 3.5               # how sharply the curve bends near white, uniform in [2, this]; higher flattens light tints more
+      paper_white: 0.62        # paper white, uniform in [this, 1]
+      black: 0.22              # darkest print, uniform in [0, this]
       desaturation: 0.6        # share of each channel replaced by brightness, uniform in [0, this]
       mix: 0.25                # +- extra mixing between channels (a hue turn); greys stay grey
     grain:
-      sigma: 0.10              # standard deviation at full ink, uniform in [0, this]
+      sigma: 0.16              # standard deviation at full ink, uniform in [0, this]
       chroma: 0.15             # the coloured part, as a fraction of the brightness part
       ink: 4.0                 # grain at full ink is (1 + ink) times the grain on bare paper
-      fine_px: [0.4, 1.2]      # Gaussian width of the fine cut-off, log-uniform, in surface px
-      coarse_ratio: [2.5, 5.0] # the coarse cut-off is this many times wider, uniform
+      fine_px: [0.4, 1.2]      # Gaussian width of the cut-off at the fine end, log-uniform, in surface px
+      slope: [0.6, 1.4]        # the grain's power falls as 1 / f^slope, uniform; 0 would be white noise
   phone:                       # effects.phone. Per frame, at camera resolution, between noise and JPEG.
     sharpen: 0.6               # unsharp-mask amount on brightness, uniform in [0, this]
     sharpen_radius_px: 1.0     # Gaussian width of the unsharp mask, in camera px
-    chroma_blur_px: 1.5        # Gaussian width of the blur of the colour-difference channels, uniform in [0, this]
+    chroma_blur_px: 8.0        # Gaussian width of the blur of the colour-difference channels, uniform in [0, this]
   direct:                     # reader_input: direct only. Applied at any strength unless ramp_with_strength.
     rotation_deg: 360.0        # rotation uniform in [0, this]
     # Set to a number, e.g. 30, to replace the free rotation: the tile is then

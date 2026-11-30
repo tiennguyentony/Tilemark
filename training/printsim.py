@@ -20,8 +20,10 @@ import math
 from typing import NamedTuple
 
 import torch
+import torch.nn.functional as F
 
 _LUMA = (0.299, 0.587, 0.114)
+_GRAIN_FLOOR = 1.0 / 256.0  # cycles per pixel: below this the grain's spectrum is level
 
 
 # -- print: tone and colour ---------------------------------------------------
@@ -32,10 +34,11 @@ class ToneDraws(NamedTuple):
     slope: torch.Tensor  # (B,1,1,1): slope of the tone curve at the light end, in (0, 1]
     white: torch.Tensor  # (B,1,1,1): paper white
     black: torch.Tensor  # (B,1,1,1): darkest print
+    power: torch.Tensor  # (B,1,1,1): how sharply the curve bends near white, 2 or more
 
 
 def tone_draws(batch: int, p: dict, strength: float, device, dtype) -> ToneDraws:
-    """The random part of the tone map. ``p`` is ``simulation.print``. Draw order: desaturation, mixing, slope, white, black."""
+    """The random part of the tone map. ``p`` is ``simulation.print``. Draw order: desaturation, mixing, slope, white, black, power."""
     t = p["tone"]
 
     def uniform(*shape: int) -> torch.Tensor:
@@ -50,18 +53,23 @@ def tone_draws(batch: int, p: dict, strength: float, device, dtype) -> ToneDraws
     slope = 1.0 - uniform(1, 1, 1) * (1.0 - t["highlight_slope"]) * strength
     white = 1.0 - uniform(1, 1, 1) * (1.0 - t["paper_white"]) * strength
     black = uniform(1, 1, 1) * t["black"] * strength
-    return ToneDraws(mix, slope, white, black)
+    power = 2.0 + uniform(1, 1, 1) * (t["power"] - 2.0) * strength
+    return ToneDraws(mix, slope, white, black, power)
 
 
 def apply_tone(x: torch.Tensor, draws: ToneDraws) -> torch.Tensor:
     """Mix the channels, bend the light end, and fit the result between the print's black and its paper white.
 
-    The curve is 1 - (slope * u + (1 - slope) * u^2) with u = 1 - m, written so
-    that slope 1 gives m back exactly: m + (1 - slope) * (1 - m) * m. It is
-    monotone, and its slope at white is ``slope``.
+    The curve is 1 - (slope * u + (1 - slope) * u^power) with u = 1 - m, written so
+    that slope 1 gives m back exactly: m + (1 - slope) * (u - u^power). It is
+    monotone; its slope is ``slope`` at white and rises toward the dark end,
+    faster for a higher ``power``. So light tints lose their contrast while
+    mid-tones keep theirs or gain some, as toner does: on the real print the
+    cream label kept about a fifth of its contrast and the red one all of it.
     """
     mixed = torch.einsum("bij,bjhw->bihw", draws.mix, x).clamp(0.0, 1.0)
-    curve = mixed + (1.0 - draws.slope) * (1.0 - mixed) * mixed
+    dark = 1.0 - mixed
+    curve = mixed + (1.0 - draws.slope) * (dark - dark**draws.power)
     return draws.black + (draws.white - draws.black) * curve
 
 
@@ -73,12 +81,15 @@ def print_grain(x: torch.Tensor, g: dict, strength: float) -> torch.Tensor:
 
     The grain is drawn here, once for the whole surface, so it does not repeat
     from tile to tile and every frame of a scan sees the same grain. It is
-    white noise (one brightness plane plus a smaller coloured part) passed
-    through a band: a Gaussian of width ``fine`` minus a Gaussian ``ratio``
-    times wider, which leaves blobs a few pixels across. More ink, more grain:
-    ink is 1 minus the lowest of the three channels.
+    noise (one brightness plane plus a smaller coloured part) whose power falls
+    with frequency as 1 / f^slope, cut off at the fine end by a Gaussian of
+    width ``fine``: unevenness at every size from a few pixels up to mottle
+    several millimetres across, as the photos of the real print show (there the
+    grain in a band of detail is about 0.75 of the grain in the band twice as
+    fine; white noise would give 0.5). More ink, more grain: ink is 1 minus
+    the lowest of the three channels.
 
-    Draw order: the brightness noise, the coloured noise, fine, ratio, amount.
+    Draw order: the brightness noise, the coloured noise, fine, slope, amount.
     """
     if not strength > 0:
         return x
@@ -87,15 +98,18 @@ def print_grain(x: torch.Tensor, g: dict, strength: float) -> torch.Tensor:
     noise = torch.randn(b, 1, h, w, device=device, dtype=dtype) + g["chroma"] * torch.randn(b, 3, h, w, device=device, dtype=dtype)
     low, high = g["fine_px"]
     fine = low * (high / low) ** torch.rand(b, device=device, dtype=dtype)
-    low, high = g["coarse_ratio"]
-    coarse = fine * (low + (high - low) * torch.rand(b, device=device, dtype=dtype))
+    low, high = g["slope"]
+    slope = low + (high - low) * torch.rand(b, device=device, dtype=dtype)
     amount = torch.rand(b, device=device, dtype=dtype) * g["sigma"] * strength
 
     fy = torch.fft.fftfreq(h, device=device, dtype=dtype).view(1, 1, h, 1)
     fx = torch.fft.rfftfreq(w, device=device, dtype=dtype).view(1, 1, 1, w // 2 + 1)
-    reach = -2.0 * math.pi**2 * (fx**2 + fy**2)   # a Gaussian of width s has the transfer exp(reach * s^2)
-    band = torch.exp(reach * fine.view(b, 1, 1, 1) ** 2) - torch.exp(reach * coarse.view(b, 1, 1, 1) ** 2)
-    noise = torch.fft.irfft2(torch.fft.rfft2(noise) * band, s=(h, w))
+    f2 = fx**2 + fy**2
+    # Amplitude f^(-slope / 2), level below _GRAIN_FLOOR cycles per pixel, times the Gaussian cut-off
+    # (a Gaussian of width s has the transfer exp(-2 pi^2 s^2 f^2)). No mean level: the tone map sets that.
+    shape = (f2 + _GRAIN_FLOOR**2) ** (-slope.view(b, 1, 1, 1) / 4.0) * torch.exp(-2.0 * math.pi**2 * f2 * fine.view(b, 1, 1, 1) ** 2)
+    shape[:, :, 0, 0] = 0.0
+    noise = torch.fft.irfft2(torch.fft.rfft2(noise) * shape, s=(h, w))
     noise = noise / noise.std(dim=(1, 2, 3), keepdim=True).clamp_min(1e-12)
     ink = 1.0 - x.amin(dim=1, keepdim=True)
     return x + amount.view(b, 1, 1, 1) * (1.0 + g["ink"] * ink) / (1.0 + g["ink"]) * noise
@@ -124,12 +138,21 @@ def phone_draws(batch: int, p: dict, strength: float, device, dtype) -> PhoneDra
     return PhoneDraws(sharpen, chroma_sigma)
 
 
-def _gaussian_kernels(sigma: torch.Tensor, size: int) -> torch.Tensor:
-    """One (size x size) Gaussian per sample, summing to 1. Width 0 gives the single-pixel (identity) kernel."""
-    r = torch.arange(size, dtype=sigma.dtype, device=sigma.device) - size // 2
-    yy, xx = torch.meshgrid(r, r, indexing="ij")
-    kernel = torch.exp(-(xx**2 + yy**2) / (2.0 * sigma.clamp_min(1e-3).view(-1, 1, 1) ** 2))
-    return kernel / kernel.sum(dim=(1, 2), keepdim=True)
+def _gaussian_blur(x: torch.Tensor, sigma: torch.Tensor, reach: float) -> torch.Tensor:
+    """Blur each image (B,C,H,W) with a Gaussian of its own width ``sigma`` (B,), in two one-dimensional passes.
+
+    The kernel reaches 3 * ``reach`` pixels each way (``reach``: the widest sigma to expect); the border is
+    repeated. Width 0 gives the image back exactly.
+    """
+    b, c, h, w = x.shape
+    half = math.ceil(3 * reach)
+    r = torch.arange(-half, half + 1, dtype=x.dtype, device=x.device)
+    kernel = torch.exp(-(r**2) / (2.0 * sigma.clamp_min(1e-3).view(b, 1) ** 2))
+    kernel = (kernel / kernel.sum(dim=1, keepdim=True)).repeat_interleave(c, dim=0)
+    x = x.reshape(1, b * c, h, w)
+    x = F.conv2d(F.pad(x, (half, half, 0, 0), mode="replicate"), kernel.view(b * c, 1, 1, -1), groups=b * c)
+    x = F.conv2d(F.pad(x, (0, 0, half, half), mode="replicate"), kernel.view(b * c, 1, -1, 1), groups=b * c)
+    return x.view(b, c, h, w)
 
 
 def phone_process(x: torch.Tensor, draws: PhoneDraws, p: dict) -> torch.Tensor:
@@ -139,8 +162,6 @@ def phone_process(x: torch.Tensor, draws: PhoneDraws, p: dict) -> torch.Tensor:
     Cb and Cr) get a Gaussian blur. The change in each plane is added back to
     ``x`` through the inverse matrix, so zero draws return ``x`` exactly.
     """
-    from simulate import apply_blur  # simulate imports this module
-
     b = x.shape[0]
     r, g, bl = x[:, 0:1], x[:, 1:2], x[:, 2:3]
     y = _LUMA[0] * r + _LUMA[1] * g + _LUMA[2] * bl
@@ -148,9 +169,7 @@ def phone_process(x: torch.Tensor, draws: PhoneDraws, p: dict) -> torch.Tensor:
     cr = 0.5 * r - 0.418688 * g - 0.081312 * bl
 
     radius = float(p["sharpen_radius_px"])
-    mask = _gaussian_kernels(torch.full((b,), radius, device=x.device, dtype=x.dtype), 2 * math.ceil(3 * radius) + 1)
-    dy = draws.sharpen.view(b, 1, 1, 1) * (y - apply_blur(y, mask))
-    soft = _gaussian_kernels(draws.chroma_sigma, 2 * math.ceil(3 * float(p["chroma_blur_px"])) + 1)
-    dcb = apply_blur(cb, soft) - cb
-    dcr = apply_blur(cr, soft) - cr
+    dy = draws.sharpen.view(b, 1, 1, 1) * (y - _gaussian_blur(y, torch.full((b,), radius, device=x.device, dtype=x.dtype), radius))
+    colour = torch.cat([cb, cr], dim=1)
+    dcb, dcr = (_gaussian_blur(colour, draws.chroma_sigma, float(p["chroma_blur_px"])) - colour).split(1, dim=1)
     return x + torch.cat([dy + 1.402 * dcr, dy - 0.344136 * dcb - 0.714136 * dcr, dy + 1.772 * dcb], dim=1)
