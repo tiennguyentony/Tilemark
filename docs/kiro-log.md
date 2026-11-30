@@ -1526,3 +1526,15 @@ Nothing recorded.
 - No bug found in `server/app/uploads.py`; it is unchanged.
 **Went wrong or had to redo:**
 - Nothing recorded.
+**Feature:** spec (create-label, task 26.1: Upload_Support on)
+**Output:**
+- `server/app/config.py`: `UPLOAD_SUPPORT = True`.
+- `server/app/request.py`: `read_body` and `parse_form` replaced by `FormReader` and `read_form`. Each chunk of `request.stream()` goes straight into `python_multipart`'s `MultipartParser`; only the known parts are kept, each in its own `bytearray`, so the whole body is never buffered and nothing is spooled to a file. The content type is checked before any of the body is read. With Upload_Support the `artwork` part gives 413 "the artwork is larger than 10485760 bytes" in the data callback as soon as it passes `MAX_UPLOAD_BYTES`, and reading stops there. Without Upload_Support the 400 "uploads are not supported" still comes first. Duplicate fields and nameless parts are rejected when their headers end.
+- `server/app/main.py`: `ServerState.uploads` is one `UploadDecoder(slots=UPLOAD_DECODE_SLOTS)`, created in `load_state`. An `artwork` part goes through `state.uploads.prepare`, and the upload bytes are dropped before marking. The log line has source `upload` and the byte count. A 413 raised while the body is still being read logs source `upload` with `upload_bytes` 0, because the full size is unknown. `/health` reports `uploads: true`.
+- Existing tests changed to the new behaviour: `server/tests/test_config.py` (`UPLOAD_SUPPORT is True`), `server/tests/test_endpoints.py` (`/health` `uploads` is True; `test_artwork_part_is_400_uploads_not_supported` became `test_malformed_artwork_part_is_415`, which expects 415 and field `artwork`). `test_request.py` is unchanged, because it passes `upload_support` explicitly.
+- `python -m pytest -q` in `/server`: 1670 passed.
+- Manual check with the real Embedder: a 1200 × 900 JPEG upload of 17,729 bytes returned 200 `image/png` at 876 × 1144, with the log line `{"status": 200, "ms": 1804, "source": "upload", "upload_bytes": 17729}`. A chunked body without Content-Length whose artwork part passes 10 MiB got 413 after 10,493,952 of 10,551,295 bytes had been read, which is one 8 KiB chunk past the limit.
+**Caught, corrected, or changed my mind about:**
+- Before this task the oversize-artwork 413 came only after the whole body (up to `MAX_BODY_BYTES`) was read and parsed. Requirement 3.1 asks for reading to stop at the limit, so parsing now streams.
+**Went wrong or had to redo:**
+- The PowerShell tool showed no output for the manual-check script, so the script wrote its results to a temp file that was read back and then deleted.

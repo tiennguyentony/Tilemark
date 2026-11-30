@@ -87,7 +87,7 @@ def test_health_shape_and_sample_list(client):
     assert res.status_code == 200
     body = res.json()
     assert set(body) == {"status", "bundle_id", "samples", "uploads"}
-    assert body["status"] == "ok" and body["bundle_id"] == BUNDLE_ID and body["uploads"] is False
+    assert body["status"] == "ok" and body["bundle_id"] == BUNDLE_ID and body["uploads"] is True
     assert sorted(body["samples"]) == sorted(SAMPLE_IDS)
     on_disk = sorted(p.stem for p in DEFAULT_SAMPLES_DIR.glob("*.png"))
     assert sorted(body["samples"]) == on_disk
@@ -136,10 +136,11 @@ def test_error_branch_names_its_field(client, fields, status, field):
     assert embedder.calls == 0
 
 
-def test_artwork_part_is_400_uploads_not_supported(client):
+def test_malformed_artwork_part_is_415(client):
+    # Upload_Support is on (task 26.1): a broken PNG reaches app.uploads and gets 415 (3.3).
     res = post_label(client, bits=BITS, artwork=b"\x89PNG\r\n\x1a\n" + b"x" * 100)
-    assert res.status_code == 400
-    assert res.json() == {"error": "uploads are not supported", "field": "artwork"}
+    assert res.status_code == 415
+    assert res.json() == {"error": "the artwork must be a PNG or JPEG image", "field": "artwork"}
 
 
 def test_non_multipart_body_is_400_json(client):

@@ -59,7 +59,7 @@ def test_load_settings_defaults_and_overrides(tmp_path):
 def test_named_limits():
     assert config.MAX_BODY_BYTES == config.MAX_UPLOAD_BYTES + 64 * 1024
     assert config.UPLOAD_DECODE_SLOTS == 1
-    assert config.UPLOAD_SUPPORT is False
+    assert config.UPLOAD_SUPPORT is True
     sample_id = re.compile(config.SAMPLE_ID_RE)
     assert sample_id.match("sample_01") and sample_id.match("sample-1")
     assert not sample_id.match("../x") and not sample_id.match("A") and not sample_id.match("")

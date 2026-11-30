@@ -4,10 +4,13 @@ create-label design, "Server design" and "Error Handling":
 
 - The lifespan runs, in order, ``check_embedder`` (bytes and SHA-256 of ``embedder.onnx`` against
   ``contract.json``), ``load_contract``, ``load_layout`` and ``load_surround`` (the
-  Whole_Label_Fixture's ``label.json`` and ``label.png``), ``load_samples`` and ``load_embedder``.
+  Whole_Label_Fixture's ``label.json`` and ``label.png``), ``load_samples`` and ``load_embedder``,
+  then creates the process's one ``UploadDecoder``.
   Any failure is logged and re-raised; Starlette reports ``lifespan.startup.failed`` and uvicorn
   exits without opening the port, so nothing is served (1.5, 10.2).
-- ``GET /health`` gives ``{"status": "ok", "bundle_id", "samples", "uploads": false}`` (10.1, 10.3).
+- ``GET /health`` gives ``{"status": "ok", "bundle_id", "samples", "uploads": true}`` (10.1, 10.3).
+- An ``artwork`` part (Delivery_Group 5, 2.10) is decoded and fitted by ``app.uploads`` in memory;
+  the upload bytes are dropped before marking, and nothing is written to disk (9.1, 9.2).
 - ``POST /label`` gives 200 ``image/png`` with ``X-Tilemark-Bundle-Id`` and
   ``Cache-Control: no-store`` (2.2), a JSON ``{"error", "field"}`` for each ``ApiError``, and
   ``{"error": "internal error"}`` with 500 for anything else (2.8).
@@ -38,14 +41,15 @@ from starlette.responses import JSONResponse, Response
 from starlette.routing import Route
 from starlette.types import ASGIApp, Message, Receive, Scope, Send
 
-from app.config import UPLOAD_SUPPORT, Settings, load_settings
+from app.config import UPLOAD_DECODE_SLOTS, UPLOAD_SUPPORT, Settings, load_settings
 from app.contract import Contract, load_contract
 from app.embedder import Embedder, load_embedder
 from app.layout import LabelLayout, compose_label, load_layout, load_surround
 from app.model_check import check_embedder, read_contract
 from app.png import encode_label_png
-from app.request import ApiError, read_label_request
+from app.request import FIELD_ARTWORK, ApiError, read_label_request
 from app.samples import load_samples
+from app.uploads import UploadDecoder
 
 BUNDLE_ID_HEADER = "X-Tilemark-Bundle-Id"
 INTERNAL_ERROR = {"error": "internal error"}
@@ -64,6 +68,7 @@ class ServerState:
     surround: np.ndarray
     samples: dict[str, np.ndarray]
     embedder: Embedder
+    uploads: UploadDecoder  # one per process, so its semaphore caps decodes per process (3.8)
 
 
 def configure_logging() -> None:
@@ -91,7 +96,8 @@ def load_state(settings: Settings) -> ServerState:
     surround = load_surround(whole / "label.png", layout)
     samples = load_samples(settings.samples_dir)
     embedder = load_embedder(bundle_dir, contract)
-    return ServerState(contract, layout, surround, samples, embedder)
+    uploads = UploadDecoder(slots=UPLOAD_DECODE_SLOTS)
+    return ServerState(contract, layout, surround, samples, embedder, uploads)
 
 
 def log_label_request(status: int, started: float, source: str | None, upload_bytes: int) -> None:
@@ -173,15 +179,20 @@ async def make_label(request: Request) -> Response:
             samples=state.samples,
             message_bits=state.contract.message_bits,
         )
+        bits = req.bits
         if req.artwork is not None:
-            # Not reachable while UPLOAD_SUPPORT is False (read_label_request answers 400 first);
-            # uploads arrive with Delivery_Group 5.
             source, upload_bytes = "upload", len(req.artwork)
-            raise ApiError(400, "uploads are not supported", "artwork")
-        source = "sample"
-        marked = await state.embedder.mark(state.samples[req.sample_id], req.bits)
+            upload, req = req.artwork, None
+            art = await state.uploads.prepare(upload)  # 400, 413 or 415 as ApiError
+            del upload  # only the fitted Artwork is kept while marking (9.1)
+        else:
+            source = "sample"
+            art = state.samples[req.sample_id]
+        marked = await state.embedder.mark(art, bits)
         png = await anyio.to_thread.run_sync(_render_png, state, marked)
     except ApiError as err:
+        if source is None and err.field == FIELD_ARTWORK:
+            source = "upload"  # rejected while reading (413 over the limit); size not known
         log_label_request(err.status, started, source, upload_bytes)
         return api_error_response(err)
     except Exception as exc:

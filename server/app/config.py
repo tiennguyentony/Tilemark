@@ -14,13 +14,13 @@ from urllib.parse import urlsplit
 
 log = logging.getLogger("tilemark.config")
 
-# Upload limits (Delivery_Group 5; MAX_BODY_BYTES also caps every Label_Request body now).
+# Upload limits (Delivery_Group 5; MAX_BODY_BYTES also caps every Label_Request body).
 MAX_UPLOAD_BYTES = 10 * 1024 * 1024
 MAX_IMAGE_SIDE = 6000
 MIN_IMAGE_SIDE = 64
 MAX_BODY_BYTES = MAX_UPLOAD_BYTES + 64 * 1024
 UPLOAD_DECODE_SLOTS = 1  # Delivery_Group 5; approved 2026-11-29
-UPLOAD_SUPPORT = False  # True once Delivery_Group 5 ships
+UPLOAD_SUPPORT = True  # Delivery_Group 5 (task 26.1)
 
 # Sample_ID syntax, checked before any lookup (approved 2026-11-29: six Samples, underscore allowed).
 SAMPLE_ID_RE = r"^[a-z0-9_-]{1,64}$"
