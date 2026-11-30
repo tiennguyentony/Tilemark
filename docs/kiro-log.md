@@ -1612,3 +1612,15 @@ Nothing recorded.
 - Nothing recorded.
 **Went wrong or had to redo:**
 - Nothing recorded.
+**Feature:** chat (Cloud Run deploy readiness check for the Label_Server)
+**Output:**
+- No code or config changed. The Cloud Run deploy is create-label task 15 (15.1 container files, 15.2 README Deploy_Commands), both done. `server/Dockerfile`, `server/.dockerignore` and `server/.gcloudignore` already exist, committed in `cfec09a`; no file was created.
+- `git lfs ls-files` shows `server/models/20261129-0c5d0ac/embedder.onnx` checked out (158,392,907 bytes). `python -m app.model_check models/20261129-0c5d0ac` passed: size and SHA-256 match `contract.json`, so it is not an LFS pointer.
+- `server/samples/` holds `manifest.json` and six PNGs (`sample_01.png` to `sample_05.png`, `sample-1.png`).
+- `python -m pytest -q` in `/server`: 1675 passed, 1 warning (Starlette `httpx` deprecation), 89 s.
+- Docker is not installed (`docker` not on PATH, no Docker Desktop), so the local container build, `/health` call and label request were skipped.
+- Gave Tony the `gcloud run deploy` command and the Google Cloud setup steps. Kiro ran no `gcloud` command.
+**Caught, corrected, or changed my mind about:**
+- Tony asked for the Vercel preview origin of branch `web/create-label` in `ALLOWED_ORIGINS`. This differs from approved decision R14 (production origins only) and from the README "CORS and logs" section. The server matches origins exactly, so only the stable branch URL `<project>-git-web-create-label-<scope>.vercel.app` can work, not per-commit URLs. The spec and README were not changed.
+**Went wrong or had to redo:**
+- Nothing recorded.
