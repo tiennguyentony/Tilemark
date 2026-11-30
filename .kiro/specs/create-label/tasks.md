@@ -519,7 +519,7 @@ The user approved the design with decisions 1 to 10. `requirements.md` and `desi
     - Finish per Rule F (`docs:`).
     - _Requirements: 20.9, 21.3, 22.1, 22.2_
 
-- [-] 24. Checkpoint: Delivery_Group 4
+- [x] 24. Checkpoint: Delivery_Group 4
   - `npm test`, `npm run test:fixtures` and `npm run build` pass in `/web` (`dist/create/index.html` and `dist/scan/index.html` exist); `python -m pytest -q` passes in `/server`; the main, measure and race pages still work; `git diff master -- web/race web/src/ui/race.ts web/src/race` shows only task 2's changes (`BUNDLE_ID` and its comment in `readerSource.ts`, the pinned ID in `__tests__/tileReader.test.ts`), plus the user-approved `__tests__/licenses.test.ts` change that lists `qrcode` as a runtime dependency (R12) (Decision 22); `deploy-web.yml` is unchanged unless task 31 ran.
   - Ensure all tests pass, ask the user if questions arise. Stop for the user.
   - Finish per Rule F (`web:`).
@@ -529,46 +529,46 @@ The user approved the design with decisions 1 to 10. `requirements.md` and `desi
 
 Every sub-task of this group is marked `*` (optional). Top-level tasks cannot carry `*` in this format; tasks 25 to 28 run only if the user chooses to do Delivery_Group 5. *The user chose to run Delivery_Group 5 (2026-11-30, at checkpoint 24).*
 
-- [ ] 25. Implement upload decoding and the Artwork_Fit (optional)
-  - [~] 25.1 Implement `server/app/uploads.py`
+- [x] 25. Implement upload decoding and the Artwork_Fit (optional)
+  - [x] 25.1 Implement `server/app/uploads.py`
     - Sniff the format from content with `Image.open(..., formats=['PNG', 'JPEG'])` (415 otherwise); check width and height against `MAX_IMAGE_SIDE` (413) and `MIN_IMAGE_SIDE` (400) before `load()`; `Image.MAX_IMAGE_PIXELS = MAX_IMAGE_SIDE²`; EXIF transpose; composite transparency onto white; RGB; Artwork_Fit (scale `max(538 / w, 806 / h)` with Lanczos, centre crop, identity for 538 × 806); every Pillow error maps to 415; an `asyncio.Semaphore(UPLOAD_DECODE_SLOTS)` around decode and fit.
     - Finish per Rule F (`server:`).
     - _Requirements: 3.2, 3.3, 3.4, 3.5, 3.6, 3.7, 3.8, 4.1, 4.2, 4.3, 4.4, 4.5; Decision 2_
-  - [~] 25.2 Write seeded property test for upload decoding
+  - [x] 25.2 Write seeded property test for upload decoding
     - **Property 8: upload decoding never raises (Delivery_Group 5)**
     - `server/tests/test_prop_upload_decode.py`, fixed seed, ≥ 100 random, truncated and corrupted PNG/JPEG byte strings.
     - **Validates: Requirements 3.7**
-  - [~] 25.3 Write seeded property test for the Artwork_Fit
+  - [x] 25.3 Write seeded property test for the Artwork_Fit
     - **Property 9: Artwork_Fit size, scale and centre (Delivery_Group 5)**
     - `server/tests/test_prop_artwork_fit.py`, fixed seed, ≥ 100 sizes in [64, 6000] (small synthetic images), plus the identity case.
     - **Validates: Requirements 4.2, 4.3, 4.4, 4.5**
-  - [~] 25.4 Write unit tests for upload checks
+  - [x] 25.4 Write unit tests for upload checks
     - `server/tests/test_uploads.py`: non-image with a `.png` name gives 415; PNG declared as `text/plain` is accepted; 6001-px side gives 413 without pixel decode; 63-px side gives 400; EXIF orientation 6 is applied; a transparent pixel becomes white.
     - _Requirements: 3.2, 3.3, 3.4, 3.5, 3.6_
 
-- [ ] 26. Enable uploads on the Label_Endpoint (optional)
-  - [~] 26.1 Turn on Upload_Support in `request.py`, `config.py` and `main.py`
+- [x] 26. Enable uploads on the Label_Endpoint (optional)
+  - [x] 26.1 Turn on Upload_Support in `request.py`, `config.py` and `main.py`
     - `UPLOAD_SUPPORT = True`; an `artwork` part over `MAX_UPLOAD_BYTES` gives 413 stating the limit and stops reading; uploads go through `uploads.py`; health `uploads: true`; log line source `upload` with the byte count; nothing written to disk.
     - Finish per Rule F (`server:`).
     - _Requirements: 2.10, 3.1, 9.1, 9.2, 9.3_
-  - [~] 26.2 Write endpoint tests for uploads
+  - [x] 26.2 Write endpoint tests for uploads
     - `server/tests/test_upload_endpoint.py`: a valid upload returns an 876 × 1144 PNG; an oversize chunked body gives 413 before the whole body is read; both `sample_id` and `artwork` give 400; the existing endpoint and fixture tests still pass.
     - _Requirements: 2.4, 2.10, 3.1_
 
-- [ ] 27. Add the upload control to the Create_Screen (optional)
-  - [~] 27.1 Implement the upload path in the web
+- [x] 27. Add the upload control to the Create_Screen (optional)
+  - [x] 27.1 Implement the upload path in the web
     - In `createScreen.ts` an upload control next to the Samples labelled "experimental", shown only when health reports `uploads: true`; client-side rejection of files over 10 MiB or not PNG/JPEG with a message stating the limit and no request; `requestLabel` sends `artwork` instead of `sample_id`; the Result_View shows the uploaded picture next to the label.
     - Finish per Rule F (`web:`).
     - _Requirements: 15.2, 15.5, 15.9, 17.1_
-  - [~] 27.2 Write unit tests for the client-side upload checks
+  - [x] 27.2 Write unit tests for the client-side upload checks
     - `web/src/ui/create/__tests__/upload.test.ts`: 10 MiB + 1 byte rejected, a GIF rejected, a PNG accepted, no request sent on rejection, the control hidden when `uploads` is false.
     - _Requirements: 15.5, 15.9_
-  - [~] 27.3 Update the README for uploads
+  - [x] 27.3 Update the README for uploads
     - Upload limits (10 MiB, 64 to 6000 px), "experimental", the memory reasoning for `UPLOAD_DECODE_SLOTS = 1` with `--concurrency 4`.
     - Finish per Rule F (`docs:`).
     - _Requirements: 22.2, 22.3; Decision 2_
 
-- [~] 28. Checkpoint: Delivery_Group 5 (only if the user chose to do group 5)
+- [x] 28. Checkpoint: Delivery_Group 5 (only if the user chose to do group 5)
   - `npm test` and `npm run build` pass in `/web`; `python -m pytest -q` passes in `/server`; the site still works.
   - Ensure all tests pass, ask the user if questions arise. Stop for the user.
   - Finish per Rule F (`web:`).

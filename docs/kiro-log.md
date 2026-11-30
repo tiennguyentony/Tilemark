@@ -1595,3 +1595,10 @@ Nothing recorded.
 - The first `npm test` run failed one test, `src/reader/__tests__/frame.test.ts` "2.2: shrinks 1440 x 2560 to 1080 x 1920 ..." with a 5000 ms timeout (881 of 882 passed). That run shared the machine with the `/server` pytest run. Run alone, all 882 passed, so I treated it as load, not a code fault.
 **Went wrong or had to redo:**
 - The `npm test` run above, rerun once.
+**Feature:** chat (commit the create-label task status files)
+**Output:**
+- Committed `.kiro/specs/create-label/tasks.md` and `.kiro/specs/create-label/tasks.meta.json` unchanged: the task status changes for Delivery_Groups 4 and 5 (144 lines added, 14 removed). Staged by name; the untracked folders under `print/` were not staged.
+**Caught, corrected, or changed my mind about:**
+- Nothing recorded.
+**Went wrong or had to redo:**
+- Nothing recorded.

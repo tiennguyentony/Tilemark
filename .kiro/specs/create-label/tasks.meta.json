@@ -67,6 +67,10 @@
     "19.4 Write property test for self-check and retry": {
       "status": "passed",
       "lastRunTimestamp": 1796003774673
+    },
+    "25.3 Write seeded property test for the Artwork_Fit": {
+      "status": "passed",
+      "lastRunTimestamp": 1796013133560
     }
   },
   "executionHistory": {
@@ -1541,6 +1545,11 @@
         "executionId": "acc0d628-4ee7-474d-b6ae-5369f8b6778c",
         "chatSessionId": "sess_7de391e7-162a-46d4-8d94-9f805790acfe",
         "timestamp": 1796009800556
+      },
+      {
+        "executionId": "02a478dc-c8b9-4980-98d5-bf6688984080",
+        "chatSessionId": "sess_75ac2559-6501-4830-9545-0523a37855f9",
+        "timestamp": 1796011596760
       }
     ],
     "28. Checkpoint: Delivery_Group 5 (only if the user chose to do group 5)": [
@@ -1553,6 +1562,16 @@
         "executionId": "acc0d628-4ee7-474d-b6ae-5369f8b6778c",
         "chatSessionId": "sess_7de391e7-162a-46d4-8d94-9f805790acfe",
         "timestamp": 1795974409259
+      },
+      {
+        "executionId": "02a478dc-c8b9-4980-98d5-bf6688984080",
+        "chatSessionId": "sess_75ac2559-6501-4830-9545-0523a37855f9",
+        "timestamp": 1796015382609
+      },
+      {
+        "executionId": "02a478dc-c8b9-4980-98d5-bf6688984080",
+        "chatSessionId": "sess_75ac2559-6501-4830-9545-0523a37855f9",
+        "timestamp": 1796015747067
       }
     ],
     "30. Checkpoint: measured timings (only after task 29 ran)": [
@@ -2065,6 +2084,16 @@
         "executionId": "acc0d628-4ee7-474d-b6ae-5369f8b6778c",
         "chatSessionId": "sess_7de391e7-162a-46d4-8d94-9f805790acfe",
         "timestamp": 1795974401285
+      },
+      {
+        "executionId": "02a478dc-c8b9-4980-98d5-bf6688984080",
+        "chatSessionId": "sess_75ac2559-6501-4830-9545-0523a37855f9",
+        "timestamp": 1796011609723
+      },
+      {
+        "executionId": "02a478dc-c8b9-4980-98d5-bf6688984080",
+        "chatSessionId": "sess_75ac2559-6501-4830-9545-0523a37855f9",
+        "timestamp": 1796012124196
       }
     ],
     "25.2 Write seeded property test for upload decoding": [
@@ -2072,6 +2101,16 @@
         "executionId": "acc0d628-4ee7-474d-b6ae-5369f8b6778c",
         "chatSessionId": "sess_7de391e7-162a-46d4-8d94-9f805790acfe",
         "timestamp": 1795974402426
+      },
+      {
+        "executionId": "02a478dc-c8b9-4980-98d5-bf6688984080",
+        "chatSessionId": "sess_75ac2559-6501-4830-9545-0523a37855f9",
+        "timestamp": 1796012134870
+      },
+      {
+        "executionId": "02a478dc-c8b9-4980-98d5-bf6688984080",
+        "chatSessionId": "sess_75ac2559-6501-4830-9545-0523a37855f9",
+        "timestamp": 1796012565106
       }
     ],
     "25.3 Write seeded property test for the Artwork_Fit": [
@@ -2079,6 +2118,16 @@
         "executionId": "acc0d628-4ee7-474d-b6ae-5369f8b6778c",
         "chatSessionId": "sess_7de391e7-162a-46d4-8d94-9f805790acfe",
         "timestamp": 1795974403417
+      },
+      {
+        "executionId": "02a478dc-c8b9-4980-98d5-bf6688984080",
+        "chatSessionId": "sess_75ac2559-6501-4830-9545-0523a37855f9",
+        "timestamp": 1796012569392
+      },
+      {
+        "executionId": "02a478dc-c8b9-4980-98d5-bf6688984080",
+        "chatSessionId": "sess_75ac2559-6501-4830-9545-0523a37855f9",
+        "timestamp": 1796013170897
       }
     ],
     "25.4 Write unit tests for upload checks": [
@@ -2086,6 +2135,16 @@
         "executionId": "acc0d628-4ee7-474d-b6ae-5369f8b6778c",
         "chatSessionId": "sess_7de391e7-162a-46d4-8d94-9f805790acfe",
         "timestamp": 1795974404752
+      },
+      {
+        "executionId": "02a478dc-c8b9-4980-98d5-bf6688984080",
+        "chatSessionId": "sess_75ac2559-6501-4830-9545-0523a37855f9",
+        "timestamp": 1796013175743
+      },
+      {
+        "executionId": "02a478dc-c8b9-4980-98d5-bf6688984080",
+        "chatSessionId": "sess_75ac2559-6501-4830-9545-0523a37855f9",
+        "timestamp": 1796013362158
       }
     ],
     "26.1 Turn on Upload_Support in `request.py`, `config.py` and `main.py`": [
@@ -2093,6 +2152,16 @@
         "executionId": "acc0d628-4ee7-474d-b6ae-5369f8b6778c",
         "chatSessionId": "sess_7de391e7-162a-46d4-8d94-9f805790acfe",
         "timestamp": 1795974406343
+      },
+      {
+        "executionId": "02a478dc-c8b9-4980-98d5-bf6688984080",
+        "chatSessionId": "sess_75ac2559-6501-4830-9545-0523a37855f9",
+        "timestamp": 1796013366930
+      },
+      {
+        "executionId": "02a478dc-c8b9-4980-98d5-bf6688984080",
+        "chatSessionId": "sess_75ac2559-6501-4830-9545-0523a37855f9",
+        "timestamp": 1796014428163
       }
     ],
     "26.2 Write endpoint tests for uploads": [
@@ -2100,6 +2169,16 @@
         "executionId": "acc0d628-4ee7-474d-b6ae-5369f8b6778c",
         "chatSessionId": "sess_7de391e7-162a-46d4-8d94-9f805790acfe",
         "timestamp": 1795974407887
+      },
+      {
+        "executionId": "02a478dc-c8b9-4980-98d5-bf6688984080",
+        "chatSessionId": "sess_75ac2559-6501-4830-9545-0523a37855f9",
+        "timestamp": 1796014428499
+      },
+      {
+        "executionId": "02a478dc-c8b9-4980-98d5-bf6688984080",
+        "chatSessionId": "sess_75ac2559-6501-4830-9545-0523a37855f9",
+        "timestamp": 1796014619270
       }
     ],
     "27.1 Implement the upload path in the web": [
@@ -2107,6 +2186,16 @@
         "executionId": "acc0d628-4ee7-474d-b6ae-5369f8b6778c",
         "chatSessionId": "sess_7de391e7-162a-46d4-8d94-9f805790acfe",
         "timestamp": 1795974408591
+      },
+      {
+        "executionId": "02a478dc-c8b9-4980-98d5-bf6688984080",
+        "chatSessionId": "sess_75ac2559-6501-4830-9545-0523a37855f9",
+        "timestamp": 1796014619719
+      },
+      {
+        "executionId": "02a478dc-c8b9-4980-98d5-bf6688984080",
+        "chatSessionId": "sess_75ac2559-6501-4830-9545-0523a37855f9",
+        "timestamp": 1796015051187
       }
     ],
     "27.2 Write unit tests for the client-side upload checks": [
@@ -2114,6 +2203,16 @@
         "executionId": "acc0d628-4ee7-474d-b6ae-5369f8b6778c",
         "chatSessionId": "sess_7de391e7-162a-46d4-8d94-9f805790acfe",
         "timestamp": 1795974408949
+      },
+      {
+        "executionId": "02a478dc-c8b9-4980-98d5-bf6688984080",
+        "chatSessionId": "sess_75ac2559-6501-4830-9545-0523a37855f9",
+        "timestamp": 1796015051514
+      },
+      {
+        "executionId": "02a478dc-c8b9-4980-98d5-bf6688984080",
+        "chatSessionId": "sess_75ac2559-6501-4830-9545-0523a37855f9",
+        "timestamp": 1796015265385
       }
     ],
     "27.3 Update the README for uploads": [
@@ -2121,6 +2220,16 @@
         "executionId": "acc0d628-4ee7-474d-b6ae-5369f8b6778c",
         "chatSessionId": "sess_7de391e7-162a-46d4-8d94-9f805790acfe",
         "timestamp": 1795974409120
+      },
+      {
+        "executionId": "02a478dc-c8b9-4980-98d5-bf6688984080",
+        "chatSessionId": "sess_75ac2559-6501-4830-9545-0523a37855f9",
+        "timestamp": 1796015266989
+      },
+      {
+        "executionId": "02a478dc-c8b9-4980-98d5-bf6688984080",
+        "chatSessionId": "sess_75ac2559-6501-4830-9545-0523a37855f9",
+        "timestamp": 1796015375742
       }
     ],
     "29.1 Set the measured values in the web config (waits for the user's report)": [
@@ -2254,6 +2363,27 @@
         "executionId": "acc0d628-4ee7-474d-b6ae-5369f8b6778c",
         "chatSessionId": "sess_7de391e7-162a-46d4-8d94-9f805790acfe",
         "timestamp": 1796009791475
+      }
+    ],
+    "25. Implement upload decoding and the Artwork_Fit (optional)": [
+      {
+        "executionId": "02a478dc-c8b9-4980-98d5-bf6688984080",
+        "chatSessionId": "sess_75ac2559-6501-4830-9545-0523a37855f9",
+        "timestamp": 1796013362319
+      }
+    ],
+    "26. Enable uploads on the Label_Endpoint (optional)": [
+      {
+        "executionId": "02a478dc-c8b9-4980-98d5-bf6688984080",
+        "chatSessionId": "sess_75ac2559-6501-4830-9545-0523a37855f9",
+        "timestamp": 1796014619485
+      }
+    ],
+    "27. Add the upload control to the Create_Screen (optional)": [
+      {
+        "executionId": "02a478dc-c8b9-4980-98d5-bf6688984080",
+        "chatSessionId": "sess_75ac2559-6501-4830-9545-0523a37855f9",
+        "timestamp": 1796015376400
       }
     ]
   }
