@@ -2,8 +2,9 @@
  * Result_View DOM (create-label task 21.1, Requirements 17.1 to 17.6, 20.4, 20.6; design
  * "Download", "Full screen", "QR code"). Replaces task 20.3's placeholder.
  *
- * - The chosen Sample and the Marked_Label side by side (17.1). A Pre_Made_Label has no chosen
- *   Sample, so only the label is shown, tagged "pre-made" (20.4).
+ * - The chosen Sample, or the uploaded picture (task 27.1), and the Marked_Label side by side
+ *   (17.1). A Pre_Made_Label has no chosen artwork, so only the label is shown, tagged
+ *   "pre-made" (20.4).
  * - Product_Name and `ID <n>` (17.1).
  * - Download: the label's Blob, unchanged, through an object URL, named
  *   `tilemark-<productId>-<bundleId>.png` (17.2, 17.3). For a Pre_Made_Label the Blob is the
@@ -22,8 +23,11 @@ export type ResultState = Extract<CreateScreenState, { kind: 'result' }>
 
 export interface ResultInput {
   readonly state: ResultState
-  /** Sample_Preview URL of the Sample the label was made from; null for a Pre_Made_Label. */
-  readonly sampleUrl: string | null
+  /**
+   * URL of the artwork the label was made from: the Sample_Preview, or the object URL of the
+   * uploaded picture (task 27.1, owned and revoked by main.ts); null for a Pre_Made_Label.
+   */
+  readonly artworkUrl: string | null
   /** scannerUrl(productId, productName) */
   scannerUrl(id: number, name: string): string
 }
@@ -77,8 +81,8 @@ export function createResultView(doc: Document, container: HTMLElement): ResultV
       line.append(el('span', undefined, state.productName + ' '), el('span', 'mono', `· ${idText(state.productId)}`))
 
       const pair = el('div', 'result-pair')
-      if (!preMade && input.sampleUrl !== null) {
-        pair.append(figure(input.sampleUrl, 'Original artwork', 'Original', 'result-caption'))
+      if (!preMade && input.artworkUrl !== null) {
+        pair.append(figure(input.artworkUrl, 'Original artwork', 'Original', 'result-caption'))
       }
       const marked = figure(
         objectUrl,

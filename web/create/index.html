@@ -78,6 +78,28 @@
       }
       .sample input:checked + img { outline: 2px solid var(--tm-text); outline-offset: 2px; }
       .sample input:focus-visible + img { outline: 2px solid var(--tm-accent); outline-offset: 2px; }
+      .samples-list { display: contents; }
+      /* Upload control (task 27.1, Delivery_Group 5): a tile next to the Samples, tagged "experimental". */
+      .upload { display: flex; flex-direction: column; gap: var(--tm-space-1); }
+      .upload-face {
+        box-sizing: border-box;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        width: 100%;
+        aspect-ratio: 538 / 806;
+        border-radius: var(--tm-radius-sm);
+        border: 1px solid var(--tm-hairline-strong);
+        background: var(--tm-raised);
+        overflow: hidden;
+      }
+      .upload-face img { display: block; width: 100%; height: 100%; object-fit: cover; background: var(--tm-paper); }
+      .upload-text { font: var(--tm-weight) var(--tm-text-small) var(--tm-font-sans); color: var(--tm-text-2); }
+      .upload:active .upload-face { background: var(--tm-raised-pressed); }
+      .upload.selected .upload-face { outline: 2px solid var(--tm-text); outline-offset: 2px; }
+      .upload input:focus-visible + .upload-face { outline: 2px solid var(--tm-accent); outline-offset: 2px; }
+      .upload input:disabled + .upload-face { cursor: default; }
+      .reader-error.upload-error { margin: var(--tm-space-2) 0 0; }
       .empty { margin: var(--tm-space-2) 0 0; font: var(--tm-weight) var(--tm-text-small) var(--tm-font-sans); color: var(--tm-text-3); }
 
       .spacer { flex: 1 1 auto; min-height: var(--tm-space-5); }
@@ -164,6 +186,7 @@
       @media (min-width: 720px) {
         .page { padding: 0 var(--tm-page-edge-wide) var(--tm-space-6); }
         .samples { grid-template-columns: repeat(6, minmax(0, 1fr)); }
+        .samples.with-upload { grid-template-columns: repeat(7, minmax(0, 1fr)); }
         .primary, .secondary { width: auto; min-width: calc(var(--tm-space-9) * 4); align-self: flex-start; padding: 0 var(--tm-space-5); }
         .premade-list { max-width: calc(var(--tm-space-9) * 9); }
         .result-pair { max-width: calc(var(--tm-space-9) * 9); }
@@ -171,7 +194,7 @@
         .result-actions > :only-child { grid-column: auto; }
       }
       @media (prefers-reduced-motion: no-preference) {
-        .primary, .secondary { transition: background-color var(--tm-dur-fast) var(--tm-ease), color var(--tm-dur-fast) var(--tm-ease); }
+        .primary, .secondary, .upload-face { transition: background-color var(--tm-dur-fast) var(--tm-ease), color var(--tm-dur-fast) var(--tm-ease); }
       }
     </style>
   </head>
@@ -195,8 +218,19 @@
 
         <fieldset>
           <legend>Artwork</legend>
-          <div id="samples" class="samples"></div>
+          <div id="artwork-grid" class="samples">
+            <div id="samples" class="samples-list"></div>
+            <label id="upload" class="sample upload" hidden>
+              <input id="upload-input" type="file" accept="image/png,image/jpeg" aria-label="Upload a picture, experimental" aria-describedby="upload-error" />
+              <span class="upload-face">
+                <img id="upload-preview" alt="" hidden />
+                <span id="upload-text" class="upload-text">Upload</span>
+              </span>
+              <span class="tag">experimental</span>
+            </label>
+          </div>
           <p id="samples-empty" class="empty" hidden>The label server offers none of these samples</p>
+          <p id="upload-error" class="reader-error upload-error" role="alert"></p>
         </fieldset>
 
         <section id="premade" class="premade-section" aria-labelledby="premade-title" hidden>

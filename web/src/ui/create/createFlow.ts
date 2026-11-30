@@ -11,7 +11,7 @@
 import type { ReaderContract } from '../../reader/contract'
 import type { RgbaFrame, RunReader } from '../../reader/types'
 import { MAX_CREATE_ATTEMPTS, SELF_CHECK_THRESHOLD } from './config'
-import { Unreachable, type LabelResponse, type UnreachableReason } from './labelClient'
+import { Unreachable, type ArtworkChoice, type LabelResponse, type UnreachableReason } from './labelClient'
 import { messageBitsFor, pickProductId } from './productId'
 import { selfCheck } from './selfCheck'
 
@@ -23,7 +23,7 @@ export interface CreateDeps {
   /** One unsigned 32-bit random value; `cryptoU32` in the browser. */
   nextU32(): number
   /** `requestLabel` of labelClient.ts bound to the Server_URL and timers. */
-  requestLabel(bits: Uint8Array, sampleId: string): Promise<LabelResponse>
+  requestLabel(bits: Uint8Array, artwork: ArtworkChoice): Promise<LabelResponse>
   /** PNG Blob to 8-bit RGBA pixels (decodePng.ts in the browser). */
   decodePng(png: Blob): Promise<RgbaFrame>
   /** From the source loadTileReader returned. */
@@ -50,10 +50,11 @@ export type CreateOutcome =
   | { kind: 'unreachable'; reason: CreateUnreachableReason }
 
 /**
- * Runs up to `maxAttempts` Create_Attempts for `sampleId`. Errors that are not about the
- * Label_Server (a Reader failure, bad bits) are rethrown; the Create_Screen shows those apart.
+ * Runs up to `maxAttempts` Create_Attempts for `artwork` (a Sample_ID or an upload). Errors that
+ * are not about the Label_Server (a Reader failure, bad bits) are rethrown; the Create_Screen
+ * shows those apart.
  */
-export async function runCreate(sampleId: string, deps: CreateDeps, cfg: CreateConfig): Promise<CreateOutcome> {
+export async function runCreate(artwork: ArtworkChoice, deps: CreateDeps, cfg: CreateConfig): Promise<CreateOutcome> {
   if (cfg.serverUrl === null) return { kind: 'unreachable', reason: 'no-server-url' }
   const of = cfg.maxAttempts ?? MAX_CREATE_ATTEMPTS
   const threshold = cfg.threshold ?? SELF_CHECK_THRESHOLD
@@ -65,7 +66,7 @@ export async function runCreate(sampleId: string, deps: CreateDeps, cfg: CreateC
 
     let res: LabelResponse
     try {
-      res = await deps.requestLabel(messageBitsFor(productId), sampleId)
+      res = await deps.requestLabel(messageBitsFor(productId), artwork)
     } catch (err) {
       if (err instanceof Unreachable) return { kind: 'unreachable', reason: err.reason }
       throw err

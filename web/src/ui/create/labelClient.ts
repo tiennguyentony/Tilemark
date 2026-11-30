@@ -1,12 +1,13 @@
 /**
  * Label client (create-label task 19.2, design "Label client"). The only module that calls the
- * Label_Server (Requirement 21.2). It sends the Message_Bits and the Sample_ID, never the
- * Product_Name (Requirement 15.7). `fetch` and the timers are injected so tests run in Node.
+ * Label_Server (Requirement 21.2). It sends the Message_Bits and the Sample_ID or the upload,
+ * never the Product_Name (Requirement 15.7). `fetch` and the timers are injected so tests run in Node.
  *
  * - `checkHealth`: `GET /health`, aborted at `WAKE_TIMEOUT_MS`; `onSlow()` after
  *   `WAKING_UP_AFTER_MS` while still pending (20.1, 20.2, 20.3).
  * - `requestLabel`: `POST /label` with a `FormData` of `bits` (64 characters `0`/`1`) and
- *   `sample_id`, no custom headers, `mode: 'cors'`, aborted at `LABEL_REQUEST_TIMEOUT_MS`.
+ *   `sample_id`, or `artwork` for an upload (task 27.1), no custom headers, `mode: 'cors'`,
+ *   aborted at `LABEL_REQUEST_TIMEOUT_MS`.
  *
  * Both return `{ ok: true, … }` on 200, `{ ok: false, status, message }` on 4xx, and throw
  * `Unreachable` with reason `timeout`, `network` or `server-error` for a timeout, a network
@@ -79,18 +80,29 @@ export async function checkHealth(serverUrl: string, timers: LabelClientTimers):
 }
 
 /**
- * `POST <serverUrl>/label` with the Message_Bits and the Sample_ID (Requirement 15.7: nothing
- * else, in particular no Product_Name). The PNG Blob is returned unchanged.
+ * The artwork of a Label_Request: a Sample_ID, or the bytes of an Uploaded_Artwork
+ * (Delivery_Group 5, task 27.1).
+ */
+export type ArtworkChoice = string | Blob
+
+/** File name sent with an upload part; the visitor's own file name is not sent. */
+export const UPLOAD_PART_NAME = 'artwork'
+
+/**
+ * `POST <serverUrl>/label` with the Message_Bits and the artwork: `sample_id` for a Sample_ID,
+ * or an `artwork` file part for an upload (Requirement 15.7: nothing else, in particular no
+ * Product_Name and no file name). The PNG Blob is returned unchanged.
  */
 export async function requestLabel(
   serverUrl: string,
   bits: Uint8Array,
-  sampleId: string,
+  artwork: ArtworkChoice,
   timers: LabelClientTimers,
 ): Promise<LabelResponse> {
   const form = new FormData()
   form.append('bits', bitsText(bits))
-  form.append('sample_id', sampleId)
+  if (typeof artwork === 'string') form.append('sample_id', artwork)
+  else form.append('artwork', artwork, UPLOAD_PART_NAME)
   return send(serverUrl, '/label', { method: 'POST', body: form }, LABEL_REQUEST_TIMEOUT_MS, timers, async (res) => {
     const bundleId = res.headers.get(BUNDLE_ID_HEADER)
     if (bundleId === null || bundleId === '') {

@@ -5,7 +5,11 @@
  * filled in by main.ts.
  *
  * - Sample choices: one radio `<input>` + `<label>` with its preview per offered Sample (5.4,
- *   5.5); no upload control (15.2, Upload_Support not delivered).
+ *   5.5).
+ * - Upload control (task 27.1, Delivery_Group 5): an `<input type="file">` in a `<label>` tile
+ *   next to the Samples, tagged "experimental", shown only when the view offers it (health
+ *   `uploads: true`, 15.2, 15.9). The file is handed to `onUpload`; main.ts checks it with
+ *   upload.ts and the rejection message is shown under the Samples (15.5).
  * - Product_Name field with the accepted length shown while the name is not accepted (15.3, 15.4).
  * - Create disabled while invalid or while Create_Attempts run (15.4, 15.6, 15.8).
  * - Status: "Making your label (attempt k of 3)", "waking up" with "Skip the wait", too plain,
@@ -20,13 +24,24 @@ import { createResultView } from './resultView'
 
 export interface ScreenView {
   readonly state: CreateScreenState
-  /** The Sample_ID the shown created label was made from; null for a Pre_Made_Label or no result. */
-  readonly resultSampleId: string | null
+  /**
+   * URL of the artwork the shown created label was made from (Sample_Preview or the upload's
+   * object URL, 17.1); null for a Pre_Made_Label or no result.
+   */
+  readonly resultArtworkUrl: string | null
   /** From statusMessage(state, pending, hasServerUrl). */
   readonly status: StatusMessage | null
   /** offeredSampleIds(...) */
   readonly samples: readonly string[]
   readonly selectedSample: string | null
+  /** uploadOffered(health uploads): show the upload control. */
+  readonly uploadOffered: boolean
+  /** Object URL of the accepted upload's preview; null when none was accepted. */
+  readonly uploadPreviewUrl: string | null
+  /** The accepted upload is the chosen artwork (no Sample is then selected). */
+  readonly uploadSelected: boolean
+  /** checkUpload's rejection message; empty when there is none. */
+  readonly uploadError: string
   /** False while the trimmed Product_Name is not accepted. */
   readonly nameOk: boolean
   /** canCreate(state, gate) */
@@ -43,6 +58,8 @@ export interface ScreenView {
 export interface ScreenHandlers {
   onName(text: string): void
   onSample(id: string): void
+  /** The visitor chose a file in the upload control. */
+  onUpload(file: File): void
   onCreate(): void
   onSkip(): void
   onPreMade(id: number): void
@@ -83,6 +100,12 @@ export function createScreen(doc: Document, handlers: ScreenHandlers, assets: Sc
   const nameHint = byId(doc, 'name-hint')
   const samplesEl = byId(doc, 'samples')
   const samplesEmpty = byId(doc, 'samples-empty')
+  const artworkGrid = byId(doc, 'artwork-grid')
+  const upload = byId<HTMLLabelElement>(doc, 'upload')
+  const uploadInput = byId<HTMLInputElement>(doc, 'upload-input')
+  const uploadPreview = byId<HTMLImageElement>(doc, 'upload-preview')
+  const uploadText = byId(doc, 'upload-text')
+  const uploadError = byId(doc, 'upload-error')
   const premadeSection = byId(doc, 'premade')
   const premadeList = byId(doc, 'premade-list')
   const premadeError = byId(doc, 'premade-error')
@@ -100,6 +123,12 @@ export function createScreen(doc: Document, handlers: ScreenHandlers, assets: Sc
     if (!create.disabled) handlers.onCreate()
   })
   skip.addEventListener('click', () => handlers.onSkip())
+  uploadInput.addEventListener('change', () => {
+    const file = uploadInput.files?.[0]
+    // Cleared so that choosing the same file again fires `change` again.
+    uploadInput.value = ''
+    if (file !== undefined) handlers.onUpload(file)
+  })
 
   // Pre_Made_Labels: static, built once.
   for (const { id, pngUrl } of assets.preMade) {
@@ -165,10 +194,7 @@ export function createScreen(doc: Document, handlers: ScreenHandlers, assets: Sc
       if (view.state.kind === 'result') {
         resultView.show({
           state: view.state,
-          sampleUrl:
-            view.state.source === 'created' && view.resultSampleId !== null
-              ? assets.samplePreviewUrl(view.resultSampleId)
-              : null,
+          artworkUrl: view.state.source === 'created' ? view.resultArtworkUrl : null,
           scannerUrl: assets.scannerUrl,
         })
         return
@@ -180,8 +206,22 @@ export function createScreen(doc: Document, handlers: ScreenHandlers, assets: Sc
       nameHint.classList.toggle('invalid', !view.nameOk)
       nameInput.setAttribute('aria-invalid', String(!view.nameOk))
 
-      renderSamples(view.samples, view.selectedSample)
+      renderSamples(view.samples, view.uploadSelected ? null : view.selectedSample)
       for (const input of samplesEl.querySelectorAll<HTMLInputElement>('input')) input.disabled = working
+
+      upload.hidden = !view.uploadOffered
+      artworkGrid.classList.toggle('with-upload', view.uploadOffered)
+      uploadInput.disabled = working || !view.uploadOffered
+      upload.classList.toggle('selected', view.uploadOffered && view.uploadSelected)
+      if (view.uploadPreviewUrl === null) {
+        uploadPreview.hidden = true
+        uploadPreview.removeAttribute('src')
+      } else {
+        if (uploadPreview.getAttribute('src') !== view.uploadPreviewUrl) uploadPreview.src = view.uploadPreviewUrl
+        uploadPreview.hidden = false
+      }
+      uploadText.hidden = view.uploadPreviewUrl !== null
+      uploadError.textContent = view.uploadOffered ? view.uploadError : ''
 
       premadeSection.hidden = !view.showPreMade
       premadeError.textContent = view.preMadeError

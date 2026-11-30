@@ -56,7 +56,7 @@ describe('Result_View', () => {
     document.body.append(container)
     createResultView(document, container).show({
       state,
-      sampleUrl: state.source === 'created' ? 'https://example.test/sample.png' : null,
+      artworkUrl: state.source === 'created' ? 'https://example.test/sample.png' : null,
       scannerUrl: (id, name) => scannerUrl(id, name, ROOT),
     })
     return container
@@ -91,7 +91,7 @@ describe('Result_View', () => {
   it('revokes the previous object URL when another label is shown', () => {
     const container = document.createElement('div')
     const view = createResultView(document, container)
-    const input = { sampleUrl: null, scannerUrl: (id: number, name: string) => scannerUrl(id, name, ROOT) }
+    const input = { artworkUrl: null, scannerUrl: (id: number, name: string) => scannerUrl(id, name, ROOT) }
     const first = resultState()
     view.show({ ...input, state: first })
     view.show({ ...input, state: first })

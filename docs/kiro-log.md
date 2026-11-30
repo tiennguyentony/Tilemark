@@ -1547,3 +1547,18 @@ Nothing recorded.
 - No bug found in `server/app`; it is unchanged.
 **Went wrong or had to redo:**
 - Nothing recorded.
+**Feature:** spec (create-label, task 27.1: upload path in the web)
+**Output:**
+- `web/src/ui/create/upload.ts` (new, pure): `MAX_UPLOAD_BYTES` (10 MiB), `UPLOAD_TYPES` (`image/png`, `image/jpeg`), `uploadOffered(healthUploads)` (true only for `uploads: true`), `checkUpload(file)` (type from the MIME type, or from a `.png`/`.jpg`/`.jpeg` name when the browser reports none; then size). Messages "Use a PNG or JPEG picture of up to 10 MiB" and "This picture is over the 10 MiB limit".
+- `web/src/ui/create/labelClient.ts`: `ArtworkChoice = string | Blob`; `requestLabel` sends `sample_id` for a string and an `artwork` file part, named `artwork`, for a Blob. The visitor's file name is not sent.
+- `web/src/ui/create/createFlow.ts`: `runCreate` and `CreateDeps.requestLabel` take an `ArtworkChoice`.
+- `web/create/index.html`: an upload tile (`<label>` with `<input type="file" accept="image/png,image/jpeg">`, tagged "experimental") in the same grid as the Samples, hidden by default; `#upload-error` under the grid. Token variables only; the selected outline is `--tm-text`, the accent is used only for the focus ring.
+- `web/src/ui/create/createScreen.ts`: renders the upload tile from `uploadOffered`, `uploadPreviewUrl`, `uploadSelected` and `uploadError`, and calls `onUpload(file)`. `resultSampleId` is replaced by `resultArtworkUrl`.
+- `web/src/ui/create/main.ts`: keeps `healthUploads` from `/health`. A rejected file shows the message and sends no request. An accepted file gets an object URL for its preview and becomes the chosen artwork. The URL is revoked when another file replaces it, when a Pre_Made_Label is shown, or when a Sample result is shown. Create sends the File or the Sample_ID.
+- `web/src/ui/create/resultView.ts`: `sampleUrl` renamed `artworkUrl`, so the Result_View shows the Sample preview or the uploaded picture next to the label. `web/src/ui/create/__tests__/result.test.ts` updated for the rename (2 lines).
+- `npm test` in `/web`: 65 files, 872 tests passed. `npm run build` (tsc and vite build) passed.
+**Caught, corrected, or changed my mind about:**
+- A file input fires no `change` when the same file is chosen again, so the input value is cleared after each choice.
+- Pixel-size limits (64 to 6000 px) are left to the Label_Server. Its 400/413 message is shown on the existing 4xx path, because Requirement 15.5 asks the client to check only size and type.
+**Went wrong or had to redo:**
+- Nothing recorded.

@@ -24,12 +24,13 @@ import {
 } from './createScreenState'
 import { decodePng } from './decodePng'
 import { createHealthGate, type PendingStatus } from './healthGate'
-import { browserTimers, checkHealth, requestLabel, Unreachable } from './labelClient'
+import { browserTimers, checkHealth, requestLabel, Unreachable, type ArtworkChoice } from './labelClient'
 import { loadPreMade, preMadeUrls, PRE_MADE_IDS } from './premade'
 import { cryptoU32 } from './productId'
 import { scannerUrl } from './qr'
 import { validateProductName } from './productName'
 import { DEFAULT_SAMPLE_ID, samplePreviewUrl } from './samples'
+import { checkUpload, uploadOffered } from './upload'
 
 type ReaderState =
   | { kind: 'loading' }
@@ -44,8 +45,16 @@ let state: CreateScreenState = server === null ? stateFromHealth('no-server-url'
 /** The Health_Endpoint's sample list; null until it answers 200. */
 let healthSamples: string[] | null = null
 let selected: string | null = DEFAULT_SAMPLE_ID
-/** The Sample the shown created label was made from (Result_View, 17.1); null otherwise. */
-let resultSampleId: string | null = null
+/** The Health_Endpoint's `uploads`; null until it answers 200 (15.2, 15.9). */
+let healthUploads: boolean | null = null
+/** The accepted upload and the object URL of its preview (revoked in dropUpload). */
+let upload: { file: File; url: string } | null = null
+/** The accepted upload, not a Sample, is the chosen artwork. */
+let uploadSelected = false
+/** checkUpload's message for the last rejected file (15.5). */
+let uploadError = ''
+/** URL of the artwork the shown created label was made from (Result_View, 17.1); null otherwise. */
+let resultArtworkUrl: string | null = null
 let nameText = ''
 /** The pending Label_Request has run for WAKING_UP_AFTER_MS. */
 let labelSlow = false
@@ -66,7 +75,12 @@ const screen = createScreen(
     },
     onSample(id) {
       selected = id
+      uploadSelected = false
+      uploadError = ''
       render()
+    },
+    onUpload(file) {
+      chooseUpload(file)
     },
     onCreate() {
       void create()
@@ -99,20 +113,58 @@ function debugLine(): string {
   return `bundle ${BUNDLE_ID} · reader ${provider}`
 }
 
+/** The chosen artwork: the accepted upload when it is selected and offered, else the Sample. */
+function artworkChoice(): { artwork: ArtworkChoice; url: string } | null {
+  if (uploadOffered(healthUploads) && uploadSelected && upload !== null) return { artwork: upload.file, url: upload.url }
+  if (selected === null) return null
+  return { artwork: selected, url: samplePreviewUrl(selected, root) }
+}
+
+/**
+ * Upload chosen (15.5): a file over Max_Upload_Bytes or not PNG/JPEG shows the limit and sends
+ * nothing; an accepted file becomes the chosen artwork, and the previous preview URL is revoked.
+ */
+function chooseUpload(file: File) {
+  if (state.kind === 'working' || !uploadOffered(healthUploads)) return
+  const check = checkUpload(file)
+  if (!check.ok) {
+    uploadError = check.message
+    render()
+    return
+  }
+  dropUpload()
+  upload = { file, url: URL.createObjectURL(file) }
+  uploadSelected = true
+  uploadError = ''
+  render()
+}
+
+/** Forgets the upload and revokes its object URL. */
+function dropUpload() {
+  if (upload !== null) URL.revokeObjectURL(upload.url)
+  upload = null
+  uploadSelected = false
+}
+
 function render() {
   const samples = offeredSampleIds(healthSamples)
   selected = chooseSample(selected, samples)
   const nameOk = validateProductName(nameText).ok
+  const offered = uploadOffered(healthUploads)
   screen.render({
     state,
-    resultSampleId: state.kind === 'result' && state.source === 'created' ? resultSampleId : null,
+    resultArtworkUrl: state.kind === 'result' && state.source === 'created' ? resultArtworkUrl : null,
     status: statusMessage(state, pending(), server !== null),
     samples,
     selectedSample: selected,
+    uploadOffered: offered,
+    uploadPreviewUrl: offered ? (upload?.url ?? null) : null,
+    uploadSelected: offered && uploadSelected && upload !== null,
+    uploadError,
     nameOk,
     createEnabled: canCreate(state, {
       nameOk,
-      sampleOk: selected !== null,
+      sampleOk: artworkChoice() !== null,
       hasServerUrl: server !== null,
       readerOk: reader.kind !== 'error',
     }),
@@ -151,6 +203,7 @@ if (server !== null) {
       if (res.ok) {
         gate.confirm()
         healthSamples = res.samples
+        healthUploads = res.uploads
       }
       // A create run decides its own outcome; the health answer only settles the idle state.
       if (state.kind === 'idle') state = stateFromHealth(res)
@@ -169,8 +222,8 @@ if (server !== null) {
 // ---------------------------------------------------------------------------
 async function create() {
   const name = validateProductName(nameText)
-  const sampleId = selected
-  if (!name.ok || sampleId === null || state.kind === 'working') return
+  const choice = artworkChoice()
+  if (!name.ok || choice === null || state.kind === 'working') return
   const run = ++generation
   const before = state
   runError = ''
@@ -180,17 +233,17 @@ async function create() {
   try {
     const source = await readerLoad
     const outcome = await runCreate(
-      sampleId,
+      choice.artwork,
       {
         nextU32: cryptoU32,
-        async requestLabel(bits, id) {
+        async requestLabel(bits, artwork) {
           const timers = browserTimers(() => {
             if (run !== generation) return
             labelSlow = true
             render()
           })
           try {
-            return await requestLabel(server ?? '', bits, id, timers)
+            return await requestLabel(server ?? '', bits, artwork, timers)
           } finally {
             if (run === generation) {
               labelSlow = false
@@ -210,8 +263,12 @@ async function create() {
       { serverUrl: server },
     )
     if (run !== generation) return
-    resultSampleId = sampleId
     state = stateFromCreate(outcome, name.name)
+    if (state.kind === 'result') {
+      resultArtworkUrl = choice.url
+      // The result page has no way back to the form: an upload that is not shown is let go.
+      if (typeof choice.artwork === 'string') dropUpload()
+    }
   } catch (e) {
     if (run !== generation) return
     // Not about the Label_Server (a Reader_Core load or run failure): shown apart, Create stays usable.
@@ -236,6 +293,9 @@ async function choosePreMade(id: number) {
     if (token !== preMadeToken) return
     generation++ // a create run still going is ignored from here on
     state = { kind: 'result', source: 'pre-made', ...label }
+    resultArtworkUrl = null
+    dropUpload() // a Pre_Made_Label shows no artwork
+
   } catch (e) {
     if (token !== preMadeToken) return
     preMadeError = `The pre-made label did not load: ${errorText(e)}`
