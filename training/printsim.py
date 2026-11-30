@@ -16,6 +16,7 @@ is differentiable with respect to the picture.
 
 from __future__ import annotations
 
+import math
 from typing import NamedTuple
 
 import torch
@@ -62,3 +63,47 @@ def apply_tone(x: torch.Tensor, draws: ToneDraws) -> torch.Tensor:
     mixed = torch.einsum("bij,bjhw->bihw", draws.mix, x).clamp(0.0, 1.0)
     curve = mixed + (1.0 - draws.slope) * (1.0 - mixed) * mixed
     return draws.black + (draws.white - draws.black) * curve
+
+
+# -- print: grain ---------------------------------------------------------------
+
+
+def print_grain(x: torch.Tensor, g: dict, strength: float) -> torch.Tensor:
+    """Add the paper's grain to a surface (B,3,H,W). ``g`` is ``simulation.print.grain``. No clamp.
+
+    The grain is drawn here, once for the whole surface, so it does not repeat
+    from tile to tile and every frame of a scan sees the same grain. It is
+    white noise (one brightness plane plus a smaller coloured part) passed
+    through a band: a Gaussian of width ``fine`` minus a Gaussian ``ratio``
+    times wider, which leaves blobs a few pixels across. More ink, more grain:
+    ink is 1 minus the lowest of the three channels.
+
+    Draw order: the brightness noise, the coloured noise, fine, ratio, amount.
+    """
+    if not strength > 0:
+        return x
+    b, _, h, w = x.shape
+    device, dtype = x.device, x.dtype
+    noise = torch.randn(b, 1, h, w, device=device, dtype=dtype) + g["chroma"] * torch.randn(b, 3, h, w, device=device, dtype=dtype)
+    low, high = g["fine_px"]
+    fine = low * (high / low) ** torch.rand(b, device=device, dtype=dtype)
+    low, high = g["coarse_ratio"]
+    coarse = fine * (low + (high - low) * torch.rand(b, device=device, dtype=dtype))
+    amount = torch.rand(b, device=device, dtype=dtype) * g["sigma"] * strength
+
+    fy = torch.fft.fftfreq(h, device=device, dtype=dtype).view(1, 1, h, 1)
+    fx = torch.fft.rfftfreq(w, device=device, dtype=dtype).view(1, 1, 1, w // 2 + 1)
+    reach = -2.0 * math.pi**2 * (fx**2 + fy**2)   # a Gaussian of width s has the transfer exp(reach * s^2)
+    band = torch.exp(reach * fine.view(b, 1, 1, 1) ** 2) - torch.exp(reach * coarse.view(b, 1, 1, 1) ** 2)
+    noise = torch.fft.irfft2(torch.fft.rfft2(noise) * band, s=(h, w))
+    noise = noise / noise.std(dim=(1, 2, 3), keepdim=True).clamp_min(1e-12)
+    ink = 1.0 - x.amin(dim=1, keepdim=True)
+    return x + amount.view(b, 1, 1, 1) * (1.0 + g["ink"] * ink) / (1.0 + g["ink"]) * noise
+
+
+def print_surface(x: torch.Tensor, p: dict, strength: float) -> torch.Tensor:
+    """The print step: tone and colour, then grain, kept within 0 to 1. ``p`` is ``simulation.print``."""
+    if not strength > 0:
+        return x
+    toned = apply_tone(x, tone_draws(x.shape[0], p, strength, x.device, x.dtype))
+    return print_grain(toned, p["grain"], strength).clamp(0.0, 1.0)
