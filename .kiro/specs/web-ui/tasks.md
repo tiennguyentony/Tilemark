@@ -35,14 +35,14 @@
   - [x] 4.4 Result sheet and "Scan another"; the read time from Looking to confirmed
     - _Requirements: 3.8, 3.9_
 
-- [ ] 5. Make a label page
-  - [ ] 5.1 `labelService.ts` client for the Cloud Run contract in design.md (POST, poll every 500 ms, 60 s timeout), `VITE_LABEL_SERVICE_URL` in `web/.env.example`, unit tests with mocked `fetch`
+- [x] 5. Make a label page
+  - [x] 5.1 `labelService.ts` client for the Cloud Run contract in design.md (POST, poll every 500 ms, 60 s timeout), `VITE_LABEL_SERVICE_URL` in `web/.env.example`, unit tests with mocked `fetch`
     - _Requirements: 4.3, 4.4, 4.5_
-  - [ ] 5.2 Add `web/make/index.html` and the Vite input; form with the name field, three preset artworks in `web/public/artwork/`, the Upload tile and validation
+  - [x] 5.2 Add `web/make/index.html` and the Vite input; form with the name field, three preset artworks in `web/public/artwork/`, the Upload tile and validation
     - _Requirements: 4.1, 4.2_
-  - [ ] 5.3 Marking (progress from the service), result (side by side, Download, Print at 114 × 149 mm) and error states, with a reducer and unit tests. Ask Tony for the Cloud Run URL and to confirm the contract before testing against the real service
+  - [x] 5.3 Marking (progress from the service), result (side by side, Download, Print at 114 × 149 mm) and error states, with a reducer and unit tests. Ask Tony for the Cloud Run URL and to confirm the contract before testing against the real service
     - _Requirements: 4.3, 4.4, 4.5_
-  - [ ] 5.4 900 px+ layout from the `A-Make-Desktop*` designs, with the "No printer?" line on the result
+  - [x] 5.4 900 px+ layout from the `A-Make-Desktop*` designs, with the "No printer?" line on the result
     - _Requirements: 4.6, 4.7_
 
 - [ ] 6. Camera check page

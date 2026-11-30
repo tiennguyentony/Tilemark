@@ -1,0 +1,269 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+    <meta name="color-scheme" content="dark" />
+    <meta name="theme-color" content="#101214" />
+    <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
+    <title>Tilemark · Make a label</title>
+    <link rel="stylesheet" href="../src/ui/tokens.css" />
+    <link rel="stylesheet" href="../src/ui/base.css" />
+    <style>
+      /* Make a label (web-ui task 5): A-Make-Form, -Waiting, -Result on phone;
+         A-Make-Desktop-Form, -Desktop-Waiting, -Desktop from 900 px. Only tokens.css variables.
+         The label preview is the one bright element. Accent is not used on this page. */
+      .page {
+        min-height: 100vh;
+        min-height: 100dvh;
+        padding: 0 var(--tm-page-edge) var(--tm-space-5);
+        display: flex;
+        flex-direction: column;
+      }
+      .top { display: flex; align-items: center; justify-content: space-between; gap: var(--tm-space-4); }
+      .top > :first-child { flex: 1 1 auto; }
+      .mock-note { color: var(--tm-text-3); }
+
+      .layout { flex: 1 1 auto; display: flex; flex-direction: column; }
+      .view { display: flex; flex-direction: column; }
+      .layout:not([data-phase="form"]) .form-view,
+      .layout:not([data-phase="marking"]) .marking-view,
+      .layout:not([data-phase="result"]) .result-head,
+      .layout:not([data-phase="result"]) .result-images,
+      .layout:not([data-phase="result"]) .result-foot,
+      .layout[data-phase="result"] .preview { display: none; }
+
+      h1 { margin-top: var(--tm-space-2); font: var(--tm-weight-strong) var(--tm-text-title) var(--tm-font-sans); }
+
+      /* Form */
+      .form-view { flex: 1 1 auto; }
+      .form-view .tm-field { margin-top: var(--tm-space-6); }
+      fieldset { margin: var(--tm-space-5) 0 0; padding: 0; border: 0; min-width: 0; }
+      legend { padding: 0; font: var(--tm-weight) var(--tm-text-small) var(--tm-font-sans); color: var(--tm-text-2); }
+      .artworks {
+        margin-top: var(--tm-space-2);
+        display: grid;
+        grid-template-columns: repeat(4, minmax(0, 1fr));
+        gap: var(--tm-space-2);
+      }
+      .art {
+        position: relative;
+        min-height: var(--tm-touch);
+        aspect-ratio: 174 / 227;
+        padding: 0;
+        border: 0;
+        border-radius: var(--tm-radius-sm);
+        overflow: hidden;
+        background: var(--tm-paper);
+        cursor: pointer;
+      }
+      .art img { width: 100%; height: 100%; object-fit: cover; }
+      .art[aria-pressed="true"] { outline: 2px solid var(--tm-text); outline-offset: 2px; }
+      .upload {
+        background: var(--tm-raised);
+        border: 1px solid var(--tm-hairline-strong);
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        justify-content: center;
+        gap: var(--tm-space-1);
+        font: var(--tm-weight) var(--tm-text-small) var(--tm-font-sans);
+        color: var(--tm-text);
+      }
+      .upload svg { width: calc(var(--tm-space-5) - var(--tm-space-1)); height: calc(var(--tm-space-5) - var(--tm-space-1)); }
+      .upload img { position: absolute; inset: 0; }
+      .upload.has-file > svg, .upload.has-file > .upload-word { display: none; }
+      .upload:has(input:focus-visible) { outline: 2px solid var(--tm-accent); outline-offset: 2px; }
+      .hint-line { margin-top: var(--tm-space-2); }
+      .form-error { margin-top: var(--tm-space-5); display: flex; flex-direction: column; gap: var(--tm-space-1); }
+      .form-error:empty { display: none; }
+      .form-view .submit { margin-top: var(--tm-space-5); }
+      .form-view .spacer { flex: 1 1 auto; }
+
+      /* Preview with crop marks (desktop form, both marking layouts) */
+      .preview { display: none; flex-direction: column; gap: var(--tm-space-2); }
+      .preview .tm-crop__body { aspect-ratio: 114 / 149; }
+      .preview .tm-crop__body > img { object-fit: cover; }
+      .caption {
+        padding-left: var(--tm-space-4);
+        font: var(--tm-weight) var(--tm-text-meta) var(--tm-font-mono);
+        font-variant-numeric: tabular-nums;
+        color: var(--tm-text-3);
+      }
+
+      /* Marking */
+      .layout[data-phase="marking"] .preview { display: flex; order: -1; margin-top: var(--tm-space-7); }
+      .layout[data-phase="marking"] .preview .tm-crop__body { width: calc(var(--tm-space-1) * 50); }
+      .layout[data-phase="marking"] .preview .caption { display: none; }
+      .marking-view { margin-top: auto; padding-top: var(--tm-space-5); }
+      .marking-view h1 { margin-top: 0; }
+      .marking-name { margin-top: var(--tm-space-2); color: var(--tm-text-2); overflow-wrap: anywhere; }
+      .marking-view .tm-progress { margin-top: var(--tm-space-5); }
+      .marking-view .tm-meta { margin-top: var(--tm-space-2); }
+
+      /* Result */
+      .result-sub { margin-top: var(--tm-space-2); color: var(--tm-text-2); overflow-wrap: anywhere; }
+      .result-images {
+        margin-top: var(--tm-space-6);
+        display: grid;
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        gap: var(--tm-space-2);
+      }
+      .result-images figure { display: flex; flex-direction: column; gap: var(--tm-space-2); }
+      .result-images .tm-crop { display: contents; }
+      .result-images .tm-crop__mark { display: none; }
+      .result-images .tm-crop__body { aspect-ratio: 114 / 149; }
+      .result-images .caption { padding-left: 0; }
+      .result-images .caption.is-marked { color: var(--tm-text); }
+      .result-foot { flex: 1 1 auto; }
+      .same {
+        margin-top: var(--tm-space-4);
+        font: var(--tm-weight) var(--tm-text-small) var(--tm-font-sans);
+        color: var(--tm-text-2);
+      }
+      .result-actions {
+        margin-top: auto;
+        padding-top: var(--tm-space-5);
+        display: grid;
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        gap: var(--tm-space-2);
+      }
+      .result-foot .tm-error { margin-top: var(--tm-space-4); }
+      .result-foot .tm-meta { margin-top: var(--tm-space-1); }
+      .no-printer { display: none; }
+
+      @media (min-width: 900px) {
+        .page {
+          max-width: var(--tm-page-max);
+          margin: 0 auto;
+          padding: 0 var(--tm-page-edge-wide) var(--tm-space-9);
+        }
+        .layout {
+          flex: none;
+          margin-top: var(--tm-space-7);
+          display: grid;
+          align-items: start;
+          column-gap: var(--tm-space-9);
+          grid-template-columns: minmax(0, calc(var(--tm-space-1) * 110)) auto;
+          justify-content: start;
+        }
+        .form-view, .marking-view { grid-column: 1; grid-row: 1 / span 3; }
+        .form-view h1 { margin-top: 0; }
+        .form-view .submit { width: calc(var(--tm-space-1) * 40); margin-top: var(--tm-space-6); }
+        .preview, .layout[data-phase="marking"] .preview { display: flex; order: 0; grid-column: 2; grid-row: 1 / span 3; margin-top: 0; }
+        .preview .tm-crop__body, .layout[data-phase="marking"] .preview .tm-crop__body { width: calc(var(--tm-space-1) * 69.5); }
+        .layout[data-phase="marking"] .preview .caption { display: block; }
+        .marking-view { margin-top: 0; padding-top: var(--tm-space-4); }
+        .marking-view .tm-progress { margin-top: var(--tm-space-6); }
+
+        .layout[data-phase="result"] {
+          grid-template-columns: auto minmax(0, calc(var(--tm-space-1) * 100));
+          grid-template-rows: auto 1fr;
+          column-gap: var(--tm-space-8);
+        }
+        .result-images { grid-column: 1; grid-row: 1 / span 2; margin-top: 0; display: flex; flex-wrap: wrap; gap: var(--tm-space-2); }
+        .result-images .tm-crop { display: inline-block; }
+        .result-images .tm-crop__mark { display: block; }
+        .result-images .tm-crop__body { width: calc(var(--tm-space-1) * 69.5); }
+        .result-images .caption { padding-left: var(--tm-space-4); }
+        .result-head { grid-column: 2; grid-row: 1; padding-top: var(--tm-space-4); }
+        .result-head h1 { margin-top: 0; }
+        .result-foot { grid-column: 2; grid-row: 2; }
+        .same { margin-top: var(--tm-space-5); font: var(--tm-weight) var(--tm-text-body) var(--tm-font-sans); }
+        .result-actions { margin-top: var(--tm-space-6); padding-top: 0; grid-template-columns: minmax(0, 1fr); }
+        .no-printer {
+          display: block;
+          margin-top: var(--tm-space-6);
+          padding-top: var(--tm-space-4);
+          border-top: 1px solid var(--tm-hairline);
+          font: var(--tm-weight) var(--tm-text-small) var(--tm-font-sans);
+          color: var(--tm-text-2);
+        }
+      }
+
+      /* Print: only the marked label, at 114 x 149 mm. */
+      .print-sheet { display: none; }
+      @media print {
+        @page { margin: 10mm; }
+        html, body { background: none; }
+        .page { display: none; }
+        .print-sheet { display: block; }
+        .print-sheet img { width: 114mm; height: 149mm; max-width: none; }
+      }
+    </style>
+  </head>
+  <body>
+    <div class="page">
+      <div class="top">
+        <div id="wordmark"></div>
+      </div>
+      <main class="layout" id="layout" data-phase="form">
+        <form class="view form-view" id="form" novalidate>
+          <h1>Make a label</h1>
+          <div class="tm-field">
+            <label class="tm-label" for="name">Product name</label>
+            <input class="tm-input" id="name" name="name" type="text" maxlength="60" autocomplete="off" placeholder="Name on the package" aria-describedby="name-error" />
+            <p class="tm-error" id="name-error" role="alert"></p>
+          </div>
+          <fieldset>
+            <legend>Artwork</legend>
+            <div class="artworks" id="artworks">
+              <button type="button" class="art" data-preset="0" aria-pressed="true" aria-label="Artwork 1"><img src="../artwork/artwork-1.png" alt="" /></button>
+              <button type="button" class="art" data-preset="1" aria-pressed="false" aria-label="Artwork 2"><img src="../artwork/artwork-2.png" alt="" /></button>
+              <button type="button" class="art" data-preset="2" aria-pressed="false" aria-label="Artwork 3"><img src="../artwork/artwork-3.png" alt="" /></button>
+              <label class="art upload" id="upload" aria-pressed="false">
+                <svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><path d="M10 4V16M4 10H16" /></svg>
+                <span class="upload-word">Upload</span>
+                <input class="tm-visually-hidden" id="upload-input" type="file" accept="image/png,image/jpeg" />
+              </label>
+            </div>
+            <p class="tm-meta hint-line">PNG or JPG</p>
+            <p class="tm-error" id="artwork-error" role="alert"></p>
+          </fieldset>
+          <div class="form-error" id="form-error" role="alert"></div>
+          <div class="spacer"></div>
+          <button class="tm-button tm-button--primary submit" id="submit" type="submit">Make label</button>
+        </form>
+
+        <section class="view marking-view" aria-live="polite">
+          <h1>Hiding the ID in your artwork</h1>
+          <p class="marking-name" id="marking-name"></p>
+          <div class="tm-progress" id="progress" role="progressbar" aria-label="Making the label" aria-valuemin="0" aria-valuemax="100" hidden><span></span></div>
+          <p class="tm-meta" id="progress-text"></p>
+        </section>
+
+        <figure class="preview" id="preview">
+          <div id="preview-frame"></div>
+          <figcaption class="caption" id="preview-caption">Preview · 114 × 149 mm</figcaption>
+        </figure>
+
+        <div class="view result-head">
+          <h1>Label ready</h1>
+          <p class="result-sub"><span id="result-name"></span> <span class="tm-mono" id="result-id"></span></p>
+        </div>
+        <div class="result-images">
+          <figure>
+            <div id="original-frame"></div>
+            <figcaption class="caption">Original</figcaption>
+          </figure>
+          <figure>
+            <div id="marked-frame"></div>
+            <figcaption class="caption is-marked" id="marked-caption"></figcaption>
+          </figure>
+        </div>
+        <div class="view result-foot">
+          <p class="same">They look the same. Only the marked one reads</p>
+          <div class="result-actions">
+            <button class="tm-button tm-button--primary" id="download" type="button">Download</button>
+            <button class="tm-button tm-button--secondary" id="print" type="button">Print</button>
+          </div>
+          <p class="tm-error" id="download-error" role="alert"></p>
+          <p class="tm-meta" id="download-technical"></p>
+          <p class="no-printer">No printer? Open Tilemark on your phone, tap Scan and point it at the marked label on this screen</p>
+        </div>
+      </main>
+    </div>
+    <div class="print-sheet" aria-hidden="true"><img id="print-img" alt="" /></div>
+    <script type="module" src="../src/ui/make.ts"></script>
+  </body>
+</html>
