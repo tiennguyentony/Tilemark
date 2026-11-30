@@ -1774,6 +1774,66 @@ def check_reading_check(device_name: str) -> None:
     )
 
 
+def check_freeze(device_name: str) -> None:
+    """train.freeze_embedder, checkpoint.load_models and schedule.print_strength (the reader-only stage).
+
+    A frozen run starts at step 0 from another run's models with an optimizer over the reader alone; training
+    moves the reader and not the embedder, with no image loss; the print steps ramp on their own schedule; and
+    the run resumes from its own checkpoint.
+    """
+    from checkpoint import load_latest_checkpoint, load_models
+
+    device = torch.device(device_name)
+    with tempfile.TemporaryDirectory(prefix="tilemark_freeze_") as tmp:
+        root = Path(tmp)
+        (root / "data").mkdir()
+        make_tiny_dataset(root / "data")
+        base = [f"data.train_dir={(root / 'data').as_posix()}", "train.total_steps=6"]
+        torch.manual_seed(0)
+        first = Trainer(load_config(HERE / "configs" / "smoke.yaml", base), device)
+        batches = infinite(make_loader(first.cfg, device))
+        for _ in range(2):
+            first.train_step(next(batches))
+        start = save_checkpoint(first, root / "start", keep=0)
+
+        frozen_cfg = load_config(HERE / "configs" / "smoke.yaml", base)
+        frozen_cfg["train"]["freeze_embedder"] = True
+        frozen_cfg["simulation"]["enabled"] = True
+        frozen_cfg["simulation"]["effects"].update(print=True, phone=True)
+        frozen_cfg["schedule"]["sim_strength"] = {"start_step": 0, "ramp_steps": 0, "max_strength": 1.0}
+        frozen_cfg["schedule"]["print_strength"] = {"start_step": 0, "ramp_steps": 4}
+        trainer = Trainer(frozen_cfg, device)
+        load_models(trainer, start)
+        assert trainer.step == 0, "load_models moved the step"
+        for mine, theirs in zip(trainer.reader.parameters(), first.reader.parameters()):
+            assert torch.equal(mine, theirs), "load_models did not bring the reader's weights"
+        held = {id(q) for group in trainer.optimizer.param_groups for q in group["params"]}
+        assert held == {id(q) for q in trainer.reader.parameters()}, "the optimizer holds more than the reader"
+        assert trainer.print_strength() == 0.0
+        before_e = [q.detach().clone() for q in trainer.embedder.parameters()]
+        before_r = [q.detach().clone() for q in trainer.reader.parameters()]
+        for _ in range(3):
+            metrics = trainer.train_step(next(batches))
+        assert metrics["image_scale"] == 0.0, "an image loss is on while the embedder is frozen"
+        assert not trainer.embedder.training, "the frozen embedder is in training mode"
+        assert all(torch.equal(a, b) for a, b in zip(before_e, trainer.embedder.parameters())), "the frozen embedder moved"
+        assert any(not torch.equal(a, b) for a, b in zip(before_r, trainer.reader.parameters())), "the reader did not move"
+        assert trainer.print_strength() == 0.75, f"print ramp at step 3 of 4 is {trainer.print_strength()}"
+
+        save_checkpoint(trainer, root / "run", keep=0)
+        again = Trainer(frozen_cfg, device)
+        assert load_latest_checkpoint(again, root / "run") is not None and again.step == 3, "a frozen run does not resume"
+        again.train_step(next(batches))
+
+        plain = Trainer(load_config(HERE / "configs" / "smoke.yaml", base), device)
+        assert plain.print_strength() == plain.sim_strength(), "without schedule.print_strength the new steps do not follow sim_strength"
+        assert not plain.frozen and any(q.requires_grad for q in plain.embedder.parameters()), "the embedder is frozen by default"
+    print(
+        "freeze checks passed: models loaded at step 0 with a reader-only optimizer, the embedder does not move, "
+        "no image loss, the print steps ramp on their own, a frozen run resumes"
+    )
+
+
 def describe_simulation(cfg: dict) -> str:
     sim = cfg["simulation"]
     if not sim["enabled"]:
@@ -1834,6 +1894,7 @@ def run_smoke(
         check_print_wiring(trainer)
         check_locator_view()
         check_reading_check(str(device))
+        check_freeze(str(device))
         check_eye_config()
 
         batches = infinite(loader)

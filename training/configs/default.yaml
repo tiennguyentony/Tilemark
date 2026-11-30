@@ -87,6 +87,10 @@ train:
   total_steps: 140000
   lr: 1.0e-4
   grad_clip: 1.0
+  # true: only the reader learns. The embedder gets no gradient, is left out of the optimizer and no image loss applies.
+  freeze_embedder: false
+  # A checkpoint file: a run with no checkpoint of its own yet starts at step 0 from that file's models, with a fresh optimizer.
+  init_from: null
 
 surface:
   repeat: 3                    # the marked tile is repeated repeat x repeat before the camera
@@ -153,6 +157,9 @@ schedule:
     start_step: 0              # strength is 0 before this step
     ramp_steps: 20000          # linear ramp 0 -> max_strength
     max_strength: 1.0
+  # null: the print and phone steps (simulation.effects.print / .phone) follow sim_strength. Or
+  # {start_step: 0, ramp_steps: 5000}: sim_strength times a linear ramp of their own, 0 -> 1.
+  print_strength: null
 
 simulation:                    # every range below is its value at strength 1 and scales with strength
   enabled: true

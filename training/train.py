@@ -51,7 +51,7 @@ import torch
 import torch.nn.functional as F
 
 from camera import camera_range, check_demo
-from checkpoint import load_latest_checkpoint, save_checkpoint, set_aside_checkpoints
+from checkpoint import load_latest_checkpoint, load_models, save_checkpoint, set_aside_checkpoints
 from config import load_config
 from constants import MESSAGE_BITS, TILE_PX
 from data import infinite, make_loader
@@ -138,7 +138,14 @@ class Trainer:
         for module in self.models.named().values():
             module.to(device)
         self.embedder, self.reader = self.models.embedder, self.models.reader
-        self.params = list(self.embedder.parameters()) + list(self.reader.parameters())
+        # train.freeze_embedder: only the reader learns. The embedder gets no gradient, is not in the
+        # optimizer, runs in eval mode, and no image loss is applied (there is nothing for it to steer).
+        self.frozen = bool(cfg["train"].get("freeze_embedder", False))
+        if self.frozen:
+            self.embedder.requires_grad_(False)
+            self.params = list(self.reader.parameters())
+        else:
+            self.params = list(self.embedder.parameters()) + list(self.reader.parameters())
         self.optimizer = torch.optim.Adam(self.params, lr=cfg["train"]["lr"])
         # Built up front so a missing package or weight file fails at start, not mid-run.
         self.perceptual = None
@@ -251,7 +258,7 @@ class Trainer:
         is not pushed fainter still. Reading then wins over the target.
         """
         follow = self.visibility_follow_settings()
-        if follow is None or self.image_ramp_start is None:
+        if follow is None or self.image_ramp_start is None or self.frozen:
             return
         if self.vis_ema is None:
             self.vis_ema = float(value)
@@ -280,8 +287,9 @@ class Trainer:
         return min(1.0, (self.step - self.image_ramp_start) / steps)
 
     def image_loss_scale(self) -> float:
-        """Weight of the image loss, and of the peak penalty, in the next training step: 0 to 1."""
-        if self.image_ramp_start is None:
+        """Weight of the image loss, and of the peak penalty, in the next training step: 0 to 1.
+        Always 0 while the embedder is frozen: those losses steer the embedder only."""
+        if self.image_ramp_start is None or self.frozen:
             return 0.0
         if self.follow_settings() is not None:
             return self.follow_scale
@@ -318,6 +326,25 @@ class Trainer:
         progress = 1.0 if steps <= 0 else min(1.0, since_start / steps)
         return float(sched["max_strength"]) * progress
 
+    def print_strength(self) -> float:
+        """Strength of the print and phone steps (simulation.effects.print / .phone).
+
+        Without ``schedule.print_strength`` they follow ``sim_strength``. With
+        ``{start_step, ramp_steps}`` they are ``sim_strength`` times a linear
+        ramp of their own, 0 before ``start_step`` and 1 after ``ramp_steps``
+        more steps (0 steps: 1 from ``start_step``), so a reader trained on the
+        other effects can meet these two gradually.
+        """
+        sched = self.cfg["schedule"].get("print_strength")
+        if sched is None:
+            return self.sim_strength()
+        since_start = self.step - int(sched["start_step"])
+        if since_start < 0:
+            return 0.0
+        steps = int(sched["ramp_steps"])
+        progress = 1.0 if steps <= 0 else min(1.0, since_start / steps)
+        return self.sim_strength() * progress
+
     # -- forward pass shared by training and evaluation --------------------
 
     def reader_view(self, frame: torch.Tensor, homography: torch.Tensor) -> torch.Tensor:
@@ -334,12 +361,13 @@ class Trainer:
 
     def forward(self, tiles: torch.Tensor, bits: torch.Tensor, hide: bool = False) -> dict:
         """``hide``: blank random regions of the reader's patch, if spread.hide is on."""
-        residual = self.embedder(tiles, bits)
+        with torch.set_grad_enabled(not self.frozen and torch.is_grad_enabled()):
+            residual = self.embedder(tiles, bits)
         marked = (tiles + residual).clamp(0.0, 1.0)
         direct = self.cfg["train"]["reader_input"] == "direct"
         # Direct mode samples the tile as a repeating pattern, so it needs no repeats.
         surface = marked if direct else wrap_surface(marked, int(self.cfg["surface"]["repeat"]))
-        sim = simulate(surface, self.cfg, self.sim_strength(), direct=direct)
+        sim = simulate(surface, self.cfg, self.sim_strength(), direct=direct, print_strength=self.print_strength())
         view = self.reader_view(sim.frame, sim.homography)
         hidden = 0.0
         if hide and hide_settings(self.cfg)["enabled"]:
@@ -361,7 +389,7 @@ class Trainer:
 
     def train_step(self, tiles: torch.Tensor, keep_outputs: bool = False) -> dict:
         weights = self.cfg["loss"]
-        self.embedder.train()
+        self.embedder.train(not self.frozen)
         self.reader.train()
         tiles = tiles.to(self.device, non_blocking=True)
         bits = self.random_bits(tiles.shape[0])
@@ -837,6 +865,14 @@ def main() -> int:
             print(f"resumed from {newest} at step {trainer.step}")
         else:
             print(f"starting from step 0 (no checkpoint in {ckpt_cfg['dir']})")
+    init_from = cfg["train"].get("init_from")
+    if newest is None and init_from:
+        # train.init_from: another run's models, this run's own step 0, optimizer and schedules.
+        # Not read once this run has a checkpoint of its own.
+        load_models(trainer, init_from)
+        print(f"starting at step 0 from the models of {init_from}, with a fresh optimizer")
+    if trainer.frozen:
+        print("the embedder is frozen (train.freeze_embedder): only the reader learns, and no image loss applies")
     print(f"checkpoints: {ckpt_cfg['dir']}   logs: {log_cfg['dir']}")
     if clock.elapsed_seconds > 0:
         print(f"time on this run before now: {clock.elapsed_seconds / 3600.0:.2f} h, {clock.cost_text()}")
