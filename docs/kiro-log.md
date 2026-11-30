@@ -1040,3 +1040,17 @@ Nothing recorded.
 - Chosen without asking (overnight run): the test asserts no 5xx at all for these bodies, stricter than the task's "4xx/5xx with a JSON body", since every generated case is a client mistake.
 **Went wrong or had to redo:**
 - A suite run with `-p no:logging` (to shorten the output) gave 16 errors in tests that use `caplog`; rerun without the flag, all passed.
+**Feature:** spec (create-label task 14, overnight run)
+**Output:**
+- `server/tests/test_fixtures.py`: the Server_Fixture_Tests, 5 tests. Fixtures come from `server/models/20261129-0c5d0ac/` or from `TILEMARK_BUNDLE_DIR` (the variable `app/config.py` already reads, so the app under test uses the same folder). One app is started per module through Starlette `TestClient`, with one real Embedder session shared by all tests.
+- Tile_Fixtures 01 to 03: `NN_tile.png` → `to_input` → `Embedder.run` with the `bits` of `NN.json` → `to_u8`, compared with `NN_marked.png`. Each test also checks that the run count went up by 1. Measured against the contract's `onnxruntime_cpu` numbers: 01 has max 1 level, 299 of 442,368 values differing (0.068%; contract 298); 02 has max 1 level, 601 of 442,368 (0.136%; contract 599); 03 has max 1 level, 315 of 442,368 (0.071%; contract 312). The limit is 1 level and 1%.
+- Whole_Label_Fixture: the test asserts that the SHA-256 of `server/samples/sample-1.png` equals that of `whole_label/artwork.png`, and that the loaded Sample array equals the artwork. It then sends `POST /label` with `sample_id=sample-1` and the `bits` of `fixture.json`. Measured: inside the artwork, max 1 level and 1,160 of 1,300,884 values differing (0.089%; contract 1,162); outside, 0 of 568,516 pixels differ; 6 Embedder runs (`embedder_runs` 6). The test also checks that the app's layout origin and artwork size equal `artwork_origin_px` and `artwork_size`.
+- Missing file: `require_file` fails with `fixture file missing: <path>`. A unit test checks this on a `tmp_path`. A manual run with `TILEMARK_BUNDLE_DIR` set to an empty temp folder failed each test naming `<folder>\contract.json`.
+- `test_fixtures.py` gave 5 passed in 3.8 s. The full `/server` suite gave 1252 passed in 47.0 s.
+**Caught, corrected, or changed my mind about:**
+- Chosen without asking (overnight run): the environment variable is `TILEMARK_BUNDLE_DIR`, as the task text and `app/config.py` name it. `design.md`'s test plan line names `TILEMARK_BUNDLE_SRC`, but `test_copies.py` uses that variable for the `/training/export` source folder, which is a different folder.
+- Chosen without asking (overnight run): the tolerance used is the stricter of the Contract value (`embedder_fixtures.tolerance`, `embedder_fixtures.whole_label.tolerance.inside_artwork`) and each fixture JSON's `tolerance`. Today the two are equal (1 level, 1%).
+- Chosen without asking (overnight run): the Tile_Fixtures run through the app's own Embedder (`app.state.tilemark.embedder`), not a second session, so only one 158 MB model is loaded per test module.
+- No server code changed. No wiring fix was needed.
+**Went wrong or had to redo:**
+- Nothing recorded.
