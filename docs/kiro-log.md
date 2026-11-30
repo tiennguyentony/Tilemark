@@ -1509,3 +1509,12 @@ Nothing recorded.
 - The cases never give 413, since no generated side is over 200 px. The 413 path is left to the example tests.
 **Went wrong or had to redo:**
 - First run: 6 cases failed in the test's own generator. `Image.fromarray(uint16, mode="I;16")` raises `ValueError` in this Pillow version. Removed the explicit mode, since Pillow infers `I;16` from the array type.
+**Feature:** spec (create-label, task 25.3: Property 9 test)
+**Output:**
+- `server/tests/test_prop_artwork_fit.py`: Property 9 (Artwork_Fit size, scale and centre), seed 20261204, 240 parametrised cases. `fit_geometry` on 130 sizes (120 seeded in [64, 6000] plus 10 fixed edge sizes): scale equals `max(538 / w, 806 / h)`, scaled size covers 538 × 806 and is within 0.5 px of `w * scale`, crop inside the scaled picture, crop centre within 1 px of the rounded and the exact scaled centre. `fit_artwork` on 107 sizes (100 seeded, sides in [64, 6000], area capped at 2.5 M px, plus 7 fixed including 6000 × 64 and 64 × 6000): a uniform RGB picture comes out 538 × 806 RGB with the same colour; two mode `F` pictures holding their own x or y source coordinate give the applied scale (slope of the output) and the crop centre (output centre value). Identity case: 538 × 806 RGB, L and RGBA inputs are returned as the same object, pixels unchanged.
+- `python -m pytest -q` in `/server`: 1652 passed.
+**Caught, corrected, or changed my mind about:**
+- No bug found in `server/app/uploads.py`; it is unchanged. Worst measured errors over the 107 sizes: scale 1.5e-5 relative, crop centre 0.58 px.
+- First draft compared an 8-bit linear ramp against the expected source sample. A scratch check showed it caught a 3 px crop shift in only 3 of 107 sizes, because downscaling flattens the ramp. Replaced it with the mode `F` coordinate ramps; a 2 px shift was then caught in all 56 sizes whose crop cuts the x axis. The scratch script was deleted.
+**Went wrong or had to redo:**
+- The 8-bit ramp version of the test, above.
