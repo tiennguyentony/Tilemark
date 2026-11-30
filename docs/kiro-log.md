@@ -1134,3 +1134,11 @@ Nothing recorded.
 - No source file and no file under `web/src/codec` changed.
 **Went wrong or had to redo:**
 - Nothing recorded.
+**Feature:** spec (create-label task 17.5)
+**Output:**
+- `web/src/ui/create/__tests__/productName.test.ts` (new): 8 unit tests for `validateProductName`, `codePointLength` and `isWellFormedUtf16`: the limit is 60 and the error reads `Use 1 to 60 characters`; empty and white-space-only names (space, tab, newline, U+00A0, U+3000, U+FEFF) are rejected; 1 and 60 code points accepted, 61 rejected; an astral emoji (2 UTF-16 units) counts as one, so 60 emoji are accepted and 61 rejected; lone high and low surrogates rejected at the start, middle and end; leading and trailing white space trimmed, inner white space kept, and the limit applied after trimming.
+- `npm test`: 49 files, 503 tests passed.
+**Caught, corrected, or changed my mind about:**
+- No bug found; `productName.ts` is unchanged. Chosen without asking (overnight run): the white-space cases follow `String.prototype.trim`, so U+00A0, U+3000 and U+FEFF count as white space.
+**Went wrong or had to redo:**
+- Nothing recorded.
