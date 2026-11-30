@@ -1079,3 +1079,16 @@ Nothing recorded.
 - The local-development line for `VITE_LABEL_SERVER_URL=http://localhost:8000` says the label maker is added later in this spec, because `web/src/ui/create/` does not exist yet.
 **Went wrong or had to redo:**
 - The first `web_fetch` of `cloud.google.com/sdk/gcloud/reference/topic/escaping` stopped at a cross-origin 301; fetched the `docs.cloud.google.com` target instead.
+**Feature:** spec (create-label task 16, checkpoint Delivery_Group 3, overnight run)
+**Output:**
+- `/web`: `npm test` 45 files, 483 tests passed; `npm run test:fixtures` 7 files, 77 tests passed; `npm run build` exit 0.
+- `/server`: `server/.venv/Scripts/python -m app.model_check models/20261129-0c5d0ac` exit 0 ("matches models.embedder bytes and sha256"); `python -m pytest -q` 1252 passed, 1 warning (Starlette `TestClient` with `httpx` deprecation) in 48 s.
+- Clean-venv install check: new venv in `%TEMP%\tm-cp16-venv` from the same Python 3.12.10, `pip install -r server/requirements.txt -r server/requirements-dev.txt` exit 0; from `/server` with that venv, `pytest -q -p no:cacheprovider` 1252 passed in 79 s and the model check exit 0. The temp venv was deleted afterwards.
+- `git status`: only the uncommitted `.kiro/specs/create-label/tasks.md` and `tasks.meta.json` (left alone, as instructed). `git ls-files server` lists no `__pycache__`, `.pytest_cache` or `.venv` path; `server/.gitignore` lines 2-4 ignore them.
+- OUTCOME=PASSED. No file other than this log changed.
+- Waiting for Tony: deploy with the README Deploy_Commands (bash or PowerShell), report the Label_Server URL, measure the Cold_Start_Time (a request to the service at zero instances until `/health` answers) and one warm `POST /label`; task 29 applies the values. docker build not verified locally (Docker is not installed). Kiro ran no `gcloud` or `docker` command and did not push.
+**Caught, corrected, or changed my mind about:**
+- Chosen without asking (overnight run): the checkpoint does not stop for the user; the overnight instruction overrides "Stop for the user".
+- The clean venv ran pytest with `-p no:cacheprovider` so it wrote no `.pytest_cache` of its own.
+**Went wrong or had to redo:**
+- Nothing recorded.
