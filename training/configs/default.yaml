@@ -206,11 +206,11 @@ simulation:                    # every range below is its value at strength 1 an
   print:                       # effects.print. Ranges are their values at strength 1.
     tone:
       highlight_slope: 0.05    # slope of the tone curve at the light end, uniform in [this, 1]
-      power: 3.5               # how sharply the curve bends near white, uniform in [2, this]; higher flattens light tints more
-      paper_white: 0.62        # paper white, uniform in [this, 1]
-      black: 0.22              # darkest print, uniform in [0, this]
-      desaturation: 0.6        # share of each channel replaced by brightness, uniform in [0, this]
-      mix: 0.25                # +- extra mixing between channels (a hue turn); greys stay grey
+      power: 6.0               # how sharply the curve bends near white, uniform in [2, this]; higher flattens light tints more
+      paper_white: 0.68        # paper white, uniform in [this, 1]
+      black: 0.20              # darkest print, uniform in [0, this]
+      desaturation: 0.9        # share of each channel replaced by brightness, uniform in [0, this]
+      mix: 0.4                 # +- extra mixing between channels (a hue turn); greys stay grey
     grain:
       sigma: 0.16              # standard deviation at full ink, uniform in [0, this]
       chroma: 0.15             # the coloured part, as a fraction of the brightness part

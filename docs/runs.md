@@ -1973,3 +1973,81 @@ reader, range 154 to 340, exported from commit `e5b5090` with no uncommitted
 changes (`git_dirty: false`). It replaces `20261121-8f13ea4`, which was
 exported from uncommitted code with the earlier 150 low end and has been
 deleted.
+
+## Print step: the yardstick check
+
+2026-11-30. Design: `docs/superpowers/specs/2026-11-30-print-step-design.md`.
+The three marked wraps were sent through the new print and phone steps
+(`training/printsim.py`) and measured exactly as the three photos of the real
+print were (`print/wraps/tools/sim_transfer.py`, `print_transfer.py`). A figure
+passes when the photo's value lies between the 5th and 95th percentile of 50
+simulated captures. Five rounds; outputs in `print/wraps/reads/yardstick_round*.txt`.
+
+Result of round 5: **40 of 42 counting figures pass.** The two that do not are
+Slurpernatural's colour gain for green and blue (photo 1.00 and 1.14; the
+simulation's 95th percentile 0.90 and 0.97).
+
+| Figure | Tomb & Truffle | Hearth & Hex | Slurpernatural |
+|---|---|---|---|
+| Mark left, 1 to 2 px: photo (simulation 5th to 95th) | 0.20 (0.12 to 0.50) | 0.14 (0.11 to 0.49) | 0.39 (0.17 to 0.57) |
+| Mark left, 2 to 4 px | 0.21 (0.13 to 0.53) | 0.13 (0.12 to 0.54) | 0.34 (0.18 to 0.60) |
+| Mark left, 4 to 8 px | 0.22 (0.14 to 0.60) | 0.16 (0.16 to 0.62) | 0.41 (0.22 to 0.68) |
+| Colour detail left, 1 to 2 px | 0.43 (0.08 to 0.74) | 0.39 (0.13 to 0.76) | 0.48 (0.06 to 0.73) |
+| Colour detail left, 2 to 4 px | 0.68 (0.29 to 0.91) | 0.61 (0.40 to 0.90) | 0.70 (0.25 to 0.89) |
+| Colour detail left, 4 to 8 px | 0.87 (0.61 to 0.99) | 0.80 (0.73 to 0.97) | 0.84 (0.59 to 0.96) |
+| Grain, 1 to 2 px, levels | 3.36 (1.09 to 5.28) | 2.22 (0.99 to 5.13) | 4.74 (1.88 to 7.12) |
+| Grain, 2 to 4 px | 2.61 (0.97 to 5.55) | 1.70 (0.85 to 5.17) | 3.91 (1.45 to 7.55) |
+| Grain, 4 to 8 px | 1.69 (0.73 to 4.61) | 1.30 (0.61 to 4.34) | 2.74 (1.03 to 6.05) |
+| Background R, G, B | all pass | all pass | all pass |
+| Colour gain, R / G / B | does not count | 0.37 / 0.46 / 0.54, all pass | 0.65 pass; 1.00 and 1.14 **fail** |
+
+What the rounds changed, each on evidence from the round before:
+
+- **The route of a simulated capture.** The design fixed the simulated camera
+  at 285 px per tile. The simulated JPEG then halved colour resolution at a
+  scale two to three times coarser than the real close-up photos did. A
+  simulated capture now takes the photo's route: phone step and JPEG at the
+  photo's own size (630 to 934 px per tile), then shrunk to 285 like the photo.
+- **The camera's colour step is in.** The photos carry the camera's exposure
+  and contrast; with that step left out the print's tone had to stand in for it.
+- **The grain is 1/f noise**, not band-passed white noise: in the photos the
+  grain in a band of detail is about 0.75 of the grain in the band twice as
+  fine (white noise gives 0.5).
+- **The tone curve has a power.** One print flattened the cream label's light
+  tints and kept the red label's mid-tone contrast; a plain quadratic curve
+  cannot do both in one draw.
+- **Light tints lose their colour.** Hearth & Hex's cream (232, 220, 197)
+  printed as neutral grey (188, 190, 190), so desaturation reaches 0.9.
+- **The colour gain that counts is the row sum** of the fitted gain matrix
+  (all file channels moved together). Its diagonal is unstable where the
+  artwork's colours lie near one line.
+
+On the two figures that fail: the colour gain is read off a second-degree
+colour map fitted to the whole label, and on tone maps of known gain it reads
+green and blue about 0.82 of the truth for settings like Slurpernatural's (a
+true gain of 1.2 reads 0.97 to 1.01). The photo's 1.14 would need true
+mid-tone gains of about 1.35 in one draw in twenty.
+
+Final ranges (`training/configs/default.yaml`, `simulation.print` and
+`simulation.phone`):
+
+| Setting | Value at strength 1 |
+|---|---|
+| `print.tone.highlight_slope` | 0.05 to 1 |
+| `print.tone.power` | 2 to 6 |
+| `print.tone.paper_white` | 0.68 to 1 |
+| `print.tone.black` | 0 to 0.20 |
+| `print.tone.desaturation` | 0 to 0.9 |
+| `print.tone.mix` | +-0.4 |
+| `print.grain.sigma` | 0 to 0.16 |
+| `print.grain.chroma`, `ink` | 0.15, 4.0 |
+| `print.grain.fine_px`, `slope` | 0.4 to 1.2, 0.6 to 1.4 |
+| `phone.sharpen`, `sharpen_radius_px` | 0 to 0.6, 1.0 |
+| `phone.chroma_blur_px` | 0 to 8.0 |
+
+Limits: one print shop, one phone, three photos, all close-ups. The phone
+step's ranges are fitted at the photos' scale, not at scan distance.
+
+Training speed with both steps on, reader only, on the laptop's RTX 4070:
+3.2 steps a second (300-step run, 4 data workers, 29% of the time spent
+waiting for data).
