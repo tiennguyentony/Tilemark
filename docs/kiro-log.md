@@ -1365,3 +1365,12 @@ Nothing recorded.
 - Not done: the `qrcode` MIT licence text is not shipped under `web/public/licenses/` (master ships none for the MIT `onnxruntime-web` either). Open for Tony.
 **Went wrong or had to redo:**
 - First `npm test` run: the licences test failed (above), and full-suite runs had 1 to 7 CPU-bound tests (codec, reader, scanner, print properties) time out at 5000 ms under parallel load; `frame.test.ts` and `licenses.test.ts` passed when rerun alone, and the third full run had only the one `frame.test.ts` timeout.
+
+**Feature:** spec (create-label task 21.2)
+**Output:**
+- `web/src/ui/create/__tests__/result.test.ts` (happy-dom, 5 tests): `downloadName` carries the Product_ID and Bundle_ID; the Result_View's Download link has `download` = `downloadName(productId, bundleId)` for a created and a pre-made label; the Blob passed to `URL.createObjectURL` is the same object as the state's `png` (a fake `createObjectURL` records its argument); the QR SVG's `data-text` equals `scannerUrl(id, name, root)`, with `&` and a space in the name; the previous object URL is revoked when another label is shown and not re-created for the same state.
+- `npm test`: 63 files, 687 tests passed.
+**Caught, corrected, or changed my mind about:**
+- No bug found in `qr.ts` or `resultView.ts`. The QR payload is checked through the rendered SVG's `data-text` rather than by decoding the QR image.
+**Went wrong or had to redo:**
+- Nothing recorded.
