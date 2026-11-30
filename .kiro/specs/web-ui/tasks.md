@@ -1,6 +1,6 @@
 # Implementation Plan: Web UI (Direction A)
 
-- [ ] 1. Design foundation
+- [x] 1. Design foundation
   - Copy `design/tilemark-design/tokens.css` to `web/src/ui/tokens.css`; add `web/src/ui/base.css` (buttons, text field, focus ring, error text, status line, progress bar, visually hidden helper)
   - Add IBM Plex Sans and Mono WOFF2 files (400, 500, Latin) to `web/public/fonts/` and the OFL text to `web/public/licenses/`; note the OFL exception in `.kiro/steering/tech.md`
   - Link both CSS files from Home, Scan, Make a label and Camera check; add `color-scheme: dark`, `theme-color` and the page titles

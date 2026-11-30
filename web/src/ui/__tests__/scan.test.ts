@@ -160,8 +160,13 @@ describe('Scan_Page entry (19.9)', () => {
     expect(html).toContain('<script type="module" src="../src/ui/scan.ts"></script>')
   })
 
-  it('tokens.css has no root-absolute url()', () => {
+  // web-ui task 1 restored the handoff's @font-face rules, whose URLs are /fonts/… in public/.
+  // Vite rewrites a public-folder URL in CSS relative to the built CSS file when base is './'
+  // (dist/assets/*.css gets url(../fonts/…)), so the build still works under /ShadowCode/.
+  // Any other root-absolute url() is still refused.
+  it('tokens.css has no root-absolute url() except the public /fonts/ files', () => {
     const css = read('src/ui/tokens.css')
-    expect(css).not.toMatch(/url\(\s*['"]?\//)
+    const urls = [...css.matchAll(/url\(\s*['"]?([^'")]+)['"]?\s*\)/g)].map((m) => m[1])
+    for (const url of urls.filter((u) => u.startsWith('/'))) expect(url).toMatch(/^\/fonts\/[a-z0-9-]+\.woff2$/)
   })
 })
