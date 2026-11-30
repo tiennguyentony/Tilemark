@@ -55,7 +55,7 @@
 
 ## Follow-up after the deployed server check
 
-- [ ] 8. Label client adapter for the real Label_Server (`/server`)
+- [x] 8. Label client adapter for the real Label_Server (`/server`)
   - `/make/`'s client sends `POST /label` (multipart/form-data): `bits` = `encodeMessage(id)` with an ID chosen like `/create/` (random, not 0, not 1001 to 1003), plus exactly one of `sample_id` or `artwork`. The reply is a synchronous 200 `image/png`, with no job and no polling
   - Map the JSON errors (400, 404, 413, 415, 500) to plain messages with the technical line; show a loading state for the 3 to 4 s request; keep the dev mock when the URL is empty
   - _Requirements: 4.3, 4.4, 4.5_

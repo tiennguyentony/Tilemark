@@ -56,6 +56,9 @@ const downloadError = $('download-error')
 const downloadTechnical = $('download-technical')
 const printImg = $<HTMLImageElement>('print-img')
 
+/** Measured on the deployed Label_Server, warm: 3.2 s and 4.1 s (RUN-LOG, server check). */
+const USUAL_TIME = 'Usually 3 to 4 s'
+
 /** Preset artworks in public/artwork/, 114 : 149, relative to this page (<site>/make/). */
 const PRESET_URLS = [1, 2, 3].map((n) => new URL(`../artwork/artwork-${n}.png`, location.href).href)
 
@@ -84,6 +87,8 @@ if (import.meta.env.DEV && choice.kind === 'mock') {
 let state: MakeState = initialMakeState(notConfigured)
 let upload: File | null = null
 let uploadUrl: string | null = null
+/** Object URL of the last marked label PNG. */
+let markedObjectUrl: string | null = null
 
 function dispatch(event: MakeEvent): MakeState {
   const before = state
@@ -165,7 +170,8 @@ function render(before: MakeState) {
     ;(progress.firstElementChild as HTMLElement).style.width = `${pct}%`
     setText(progressText, `${pct} %`)
   } else {
-    setText(progressText, state.phase === 'marking' || state.phase === 'submitting' ? 'Sending the artwork' : '')
+    // The Label_Server reports no progress: status line only, no bar (A-Handoff "Progress bar").
+    setText(progressText, state.phase === 'marking' || state.phase === 'submitting' ? USUAL_TIME : '')
   }
 
   // Result
@@ -227,14 +233,20 @@ async function send() {
     return
   }
   try {
-    const artwork = await artworkBlob()
-    const result = await makeLabel({ name: state.name, artwork }, (fraction) => dispatch({ type: 'progress', fraction }))
-    dispatch({ type: 'done', result })
+    // Presets are this site's own PNGs, so both presets and uploads go as an `artwork` file part.
+    const original = artworkUrl()
+    const blob = await artworkBlob()
+    const made = await makeLabel({ name: state.name, artwork: { kind: 'upload', blob } }, (fraction) =>
+      dispatch({ type: 'progress', fraction }),
+    )
+    if (markedObjectUrl) URL.revokeObjectURL(markedObjectUrl)
+    markedObjectUrl = URL.createObjectURL(made.png)
+    dispatch({ type: 'done', result: { id: made.id, name: made.name, markedUrl: markedObjectUrl, originalUrl: original } })
   } catch (e) {
     const error: MakeError =
       e instanceof LabelServiceError
         ? { message: e.message, technical: e.technical }
-        : { message: LABEL_ERROR_COPY.failed, technical: e instanceof Error ? `${e.name}: ${e.message}` : String(e) }
+        : { message: LABEL_ERROR_COPY.serverError, technical: e instanceof Error ? `${e.name}: ${e.message}` : String(e) }
     dispatch({ type: 'failed', error })
   }
 }

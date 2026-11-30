@@ -1,121 +1,145 @@
-// Label service client against a mocked fetch (web-ui spec task 5.1, Requirements 4.3 to 4.5).
+// Label client against a mocked fetch (web-ui spec tasks 5.1 and 8, Requirements 4.3 to 4.5).
+// The contract is the deployed /server Label_Server's: POST /label, synchronous image/png.
 import { readFileSync } from 'node:fs'
 import { resolve } from 'node:path'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { decodeMessage, encodeMessage } from '../../codec/message'
 import {
+  bitsText,
   chooseService,
   cleanName,
   createLabelService,
+  errorKindFor,
+  LABEL_ERROR_COPY,
   LABEL_TIMEOUT_MS,
   LabelServiceError,
   parseServiceUrl,
-  POLL_INTERVAL_MS,
   type LabelServiceDeps,
 } from '../labelService'
 import { createMockLabelService, MOCK_DURATION_MS } from '../labelServiceMock'
 
 const BASE = 'https://labels.example'
+const PNG = new Uint8Array([137, 80, 78, 71, 13, 10, 26, 10, 1, 2, 3])
+const png = (headers: Record<string, string> = {}) =>
+  new Response(PNG, { status: 200, headers: { 'content-type': 'image/png', 'x-tilemark-bundle-id': '20261129-0c5d0ac', ...headers } })
 const json = (status: number, body: unknown) =>
   new Response(JSON.stringify(body), { status, headers: { 'content-type': 'application/json' } })
-const artwork = new Blob([new Uint8Array([137, 80, 78, 71])], { type: 'image/png' })
+const artwork = new Blob([PNG], { type: 'image/png' })
 
 type Handler = (url: string, init?: RequestInit) => Response | Promise<Response>
-function deps(handler: Handler, calls: Array<{ url: string; init?: RequestInit }> = []): LabelServiceDeps {
+function deps(handler: Handler, calls: Array<{ url: string; init?: RequestInit }> = [], id = 123456789): LabelServiceDeps {
   return {
-    fetch: async (url, init) => {
+    fetch: (url, init) => {
       calls.push({ url, init })
-      if (init?.signal?.aborted) throw new DOMException('aborted', 'AbortError')
-      return new Promise<Response>((resolveRes, reject) => {
-        init?.signal?.addEventListener('abort', () => reject(new DOMException('aborted', 'AbortError')))
-        Promise.resolve(handler(url, init)).then(resolveRes, reject)
+      return new Promise<Response>((res, rej) => {
+        init?.signal?.addEventListener('abort', () => rej(new DOMException('aborted', 'AbortError')))
+        Promise.resolve()
+          .then(() => handler(url, init))
+          .then(res, rej)
       })
     },
     setTimeout: (fn, ms) => setTimeout(fn, ms),
     clearTimeout: (h) => clearTimeout(h as ReturnType<typeof setTimeout>),
-    now: () => Date.now(),
+    pickId: () => id,
   }
 }
 
-beforeEach(() => vi.useFakeTimers())
-afterEach(() => vi.useRealTimers())
-
-/** Run `promise` while moving the fake clock forward until it settles. */
-async function settle<T>(promise: Promise<T>, maxMs = LABEL_TIMEOUT_MS + 5000): Promise<T> {
-  let done = false
-  const p = promise.finally(() => (done = true))
-  p.catch(() => {})
-  for (let t = 0; t < maxMs && !done; t += POLL_INTERVAL_MS) await vi.advanceTimersByTimeAsync(POLL_INTERVAL_MS)
-  return p
-}
-
-describe('createLabelService', () => {
-  it('posts name and artwork, polls every 500 ms, reports progress and returns the label', async () => {
+describe('createLabelService (task 8)', () => {
+  it('POSTs bits = encodeMessage(id) and the artwork to /label, and returns the PNG', async () => {
     const calls: Array<{ url: string; init?: RequestInit }> = []
-    let polls = 0
-    const make = createLabelService(BASE, deps((_url, init) => {
-      if (init?.method === 'POST') return json(202, { jobId: 'abc 123' })
-      polls++
-      if (polls < 3) return json(200, { status: 'running', progress: polls * 0.3 })
-      return json(200, { status: 'done', id: 1004, name: 'Oat Bar', markedUrl: 'https://cdn.example/m.png', originalUrl: '/o.png' })
-    }, calls))
-    const progress: number[] = []
-    const result = await settle(make({ name: '  Oat   Bar ', artwork }, (p) => progress.push(p)))
+    const make = createLabelService(BASE, deps(() => png(), calls, 987654321))
+    const result = await make({ name: '  Oat   Bar ', artwork: { kind: 'upload', blob: artwork } }, () => {})
 
-    expect(result).toEqual({ id: 1004, name: 'Oat Bar', markedUrl: 'https://cdn.example/m.png', originalUrl: `${BASE}/o.png` })
-    expect(progress).toEqual([0, 0.3, 0.6, 1])
-    expect(calls[0].url).toBe(`${BASE}/labels`)
+    expect(result.id).toBe(987654321)
+    expect(result.name).toBe('Oat Bar')
+    expect(result.bundleId).toBe('20261129-0c5d0ac')
+    expect(new Uint8Array(await result.png.arrayBuffer())).toEqual(PNG)
+
+    expect(calls).toHaveLength(1)
+    expect(calls[0].url).toBe(`${BASE}/label`)
+    expect(calls[0].init?.method).toBe('POST')
+    expect(calls[0].init?.headers).toBeUndefined() // no custom headers: no CORS preflight
     const form = calls[0].init!.body as FormData
-    expect(form.get('name')).toBe('Oat Bar')
+    const bits = form.get('bits') as string
+    expect(bits).toBe(bitsText(encodeMessage(987654321)))
+    expect(bits).toMatch(/^[01]{64}$/)
+    expect(decodeMessage(Uint8Array.from(bits, (c) => (c === '1' ? 1 : 0)))?.id).toBe(987654321)
     expect(form.get('artwork')).toBeInstanceOf(Blob)
-    expect(calls.slice(1).map((c) => c.url)).toEqual(Array(3).fill(`${BASE}/labels/abc%20123`))
+    expect(form.has('sample_id')).toBe(false)
+    expect(form.has('name')).toBe(false) // the server never gets the product name
   })
 
-  it('a failed job throws "failed" with the service message', async () => {
-    const make = createLabelService(BASE, deps((_u, init) =>
-      init?.method === 'POST' ? json(202, { jobId: 'j' }) : json(200, { status: 'failed', error: 'artwork too small' })))
-    const err = await settle(make({ name: 'A', artwork }, () => {})).catch((e) => e)
-    expect(err).toBeInstanceOf(LabelServiceError)
-    expect(err.kind).toBe('failed')
-    expect(err.message).toBe('The label could not be made. Try again')
-    expect(err.technical).toBe('artwork too small')
+  it('sends sample_id instead of artwork for a sample', async () => {
+    const calls: Array<{ url: string; init?: RequestInit }> = []
+    await createLabelService(BASE, deps(() => png(), calls))({ name: 'A', artwork: { kind: 'sample', sampleId: 'sample_01' } }, () => {})
+    const form = calls[0].init!.body as FormData
+    expect(form.get('sample_id')).toBe('sample_01')
+    expect(form.has('artwork')).toBe(false)
   })
 
-  it('gives up after 60 s with "The label took too long. Try again"', async () => {
-    const make = createLabelService(BASE, deps((_u, init) =>
-      init?.method === 'POST' ? json(202, { jobId: 'j' }) : json(200, { status: 'running', progress: 0.5 })))
-    const err = await settle(make({ name: 'A', artwork }, () => {})).catch((e) => e)
-    expect(err.kind).toBe('timeout')
-    expect(err.message).toBe('The label took too long. Try again')
+  it('picks an ID like /create/ when none is injected: not 0, not 1001 to 1003', async () => {
+    const calls: Array<{ url: string; init?: RequestInit }> = []
+    const d = deps(() => png(), calls)
+    delete d.pickId
+    const r = await createLabelService(BASE, d)({ name: 'A', artwork: { kind: 'upload', blob: artwork } }, () => {})
+    expect(Number.isInteger(r.id)).toBe(true)
+    expect([0, 1001, 1002, 1003]).not.toContain(r.id)
   })
 
-  it('times out a request that never answers (cold start that hangs)', async () => {
-    const make = createLabelService(BASE, deps(() => new Promise<Response>(() => {})))
-    const err = await settle(make({ name: 'A', artwork }, () => {})).catch((e) => e)
-    expect(err.kind).toBe('timeout')
-  })
-
-  it('maps network errors, 4xx, 5xx and broken answers', async () => {
-    const cases: Array<[Handler, string]> = [
-      [() => { throw new TypeError('Failed to fetch') }, 'network'],
-      [() => json(400, { error: 'name too long' }), 'invalid'],
-      [() => json(503, {}), 'failed'],
-      [() => json(202, { nope: 1 }), 'contract'],
-      [(_u, init) => (init?.method === 'POST' ? json(202, { jobId: 'j' }) : json(200, { status: 'done', id: 'x' })), 'contract'],
-      [(_u, init) => (init?.method === 'POST' ? json(202, { jobId: 'j' }) : json(200, { status: 'weird' })), 'contract'],
+  it('maps the JSON errors to plain messages with the technical line', async () => {
+    const cases: Array<[number, Record<string, string>, string]> = [
+      [400, { error: 'bits must be 64 characters, each 0 or 1', field: 'bits' }, 'invalid'],
+      [400, { error: 'the artwork is smaller than 64 px', field: 'artwork' }, 'tooSmall'],
+      [404, { error: 'unknown Sample_ID x', field: 'sample_id' }, 'unknownSample'],
+      [413, { error: 'the artwork is larger than 10485760 bytes', field: 'artwork' }, 'tooLarge'],
+      [415, { error: 'the artwork must be a PNG or JPEG image', field: 'artwork' }, 'notImage'],
+      [500, { error: 'internal error' }, 'serverError'],
+      [503, {}, 'unavailable'],
     ]
-    for (const [handler, kind] of cases) {
-      const err = await settle(createLabelService(BASE, deps(handler))({ name: 'A', artwork }, () => {})).catch((e) => e)
-      expect(err.kind, kind).toBe(kind)
-      expect(err.technical.length).toBeGreaterThan(0)
+    for (const [status, body, kind] of cases) {
+      const err = await createLabelService(BASE, deps(() => json(status, body)))({ name: 'A', artwork: { kind: 'upload', blob: artwork } }, () => {}).catch((e) => e)
+      expect(err, `${status}`).toBeInstanceOf(LabelServiceError)
+      expect(err.kind, `${status}`).toBe(kind)
+      expect(err.message).toBe(LABEL_ERROR_COPY[kind as keyof typeof LABEL_ERROR_COPY])
+      expect(err.technical).toContain(`POST /label: ${status}`)
+      if (body.error) expect(err.technical).toContain(body.error)
     }
   })
 
-  it('refuses an empty or too long name without calling the service', async () => {
+  it('a network or CORS failure is "did not answer"; a 200 that is not a PNG is a contract error', async () => {
+    const net = await createLabelService(BASE, deps(() => { throw new TypeError('Failed to fetch') }))({ name: 'A', artwork: { kind: 'upload', blob: artwork } }, () => {}).catch((e) => e)
+    expect(net.kind).toBe('network')
+    expect(net.technical).toContain('TypeError: Failed to fetch')
+    const html = await createLabelService(BASE, deps(() => new Response('<html>', { status: 200, headers: { 'content-type': 'text/html' } })))({ name: 'A', artwork: { kind: 'upload', blob: artwork } }, () => {}).catch((e) => e)
+    expect(html.kind).toBe('contract')
+  })
+
+  it('refuses an empty or too long name without calling the server', async () => {
     const calls: Array<{ url: string }> = []
-    const make = createLabelService(BASE, deps(() => json(202, { jobId: 'j' }), calls))
-    await expect(make({ name: '   ', artwork }, () => {})).rejects.toMatchObject({ kind: 'invalid' })
-    await expect(make({ name: 'x'.repeat(61), artwork }, () => {})).rejects.toMatchObject({ kind: 'invalid' })
+    const make = createLabelService(BASE, deps(() => png(), calls))
+    await expect(make({ name: '   ', artwork: { kind: 'upload', blob: artwork } }, () => {})).rejects.toMatchObject({ kind: 'invalid' })
+    await expect(make({ name: 'x'.repeat(61), artwork: { kind: 'upload', blob: artwork } }, () => {})).rejects.toMatchObject({ kind: 'invalid' })
     expect(calls).toHaveLength(0)
+  })
+
+  it('errorKindFor covers the statuses', () => {
+    expect(errorKindFor(400, undefined)).toBe('invalid')
+    expect(errorKindFor(400, 'sample_id,artwork')).toBe('invalid')
+    expect(errorKindFor(422, undefined)).toBe('invalid')
+  })
+})
+
+describe('timeout', () => {
+  beforeEach(() => vi.useFakeTimers())
+  afterEach(() => vi.useRealTimers())
+
+  it('gives up after 60 s with "The label took too long. Try again"', async () => {
+    const p = createLabelService(BASE, deps(() => new Promise<Response>(() => {})))({ name: 'A', artwork: { kind: 'upload', blob: artwork } }, () => {})
+    const settled = p.catch((e) => e)
+    await vi.advanceTimersByTimeAsync(LABEL_TIMEOUT_MS + 10)
+    const err = await settled
+    expect(err.kind).toBe('timeout')
+    expect(err.message).toBe('The label took too long. Try again')
   })
 })
 
@@ -157,19 +181,25 @@ describe('chooseService', () => {
     expect(src).not.toMatch(/^import[^\n]*labelServiceMock/m)
     expect(src).toMatch(/if \(import\.meta\.env\.DEV[^)]*\)[\s\S]{0,200}import\('\.\/labelServiceMock'\)/)
   })
+
+  it('does not import /create/ labelClient', () => {
+    const src = readFileSync(resolve(import.meta.dirname, '../labelService.ts'), 'utf8')
+    expect(src).not.toMatch(/from\s+['"][^'"]*labelClient['"]/)
+  })
 })
 
 describe('mock label service', () => {
-  it('reports progress over about 4 s and returns the artwork as the label', async () => {
+  beforeEach(() => vi.useFakeTimers())
+  afterEach(() => vi.useRealTimers())
+
+  it('waits about 4 s with no progress and returns the artwork unmarked', async () => {
     const progress: number[] = []
-    const make = createMockLabelService({ setTimeout: (fn, ms) => setTimeout(fn, ms), createObjectURL: () => 'blob:mock' })
-    const p = make({ name: 'Oat Bar', artwork }, (f) => progress.push(f))
-    await vi.advanceTimersByTimeAsync(MOCK_DURATION_MS - 300)
-    expect(progress.at(-1)).toBeLessThan(1)
-    await vi.advanceTimersByTimeAsync(400)
+    const make = createMockLabelService({ setTimeout: (fn, ms) => setTimeout(fn, ms) })
+    const p = make({ name: 'Oat Bar', artwork: { kind: 'upload', blob: artwork } }, (f) => progress.push(f))
+    await vi.advanceTimersByTimeAsync(MOCK_DURATION_MS + 10)
     const result = await p
-    expect(progress.at(-1)).toBe(1)
-    expect(result.markedUrl).toBe('blob:mock')
+    expect(progress).toEqual([])
+    expect(result.png).toBe(artwork)
     expect(result.name).toBe('Oat Bar')
     expect(result.id).toBeGreaterThanOrEqual(1004)
   })
