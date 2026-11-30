@@ -1645,3 +1645,20 @@ Nothing recorded.
 - Test URLs with a `run.app` host and `https://x` failed the create-label isolation test; changed to `.example` hosts.
 - A headless Chrome run without a fake camera opened the laptop's real webcam; the screenshot was deleted from the temp folder and the script now denies the camera unless a fake device is used.
 - One full test run had 3 timeouts in untouched codec and reader tests under load from leftover headless Chrome processes; stopped them and the rerun passed.
+**Feature:** spec (web-ui follow-up tasks 8 to 14 on branch `web-ui-direction-a`)
+**Output:**
+- `web/src/ui/labelService.ts`: `/make/` client for the `/server` Label_Server (`POST /label`, `bits` = `encodeMessage(id)`, `sample_id` or `artwork`, synchronous `image/png`); JSON errors 400 / 404 / 413 / 415 / 500 mapped to plain messages. `web/src/ui/make.ts`: loading state "Usually 3 to 4 s" without a bar. `web/src/ui/labelServiceMock.ts`: dev mock kept, no progress.
+- `/make/` reads `VITE_LABEL_SERVER_URL` with `/create/`'s `parseServerUrl`; `VITE_LABEL_SERVICE_URL` removed from `web/`. `web/.env.example` and `.kiro/specs/web-ui/design.md` updated.
+- `web/public/label-1001.png` copied unchanged from `web/public/premade/1001/label.png`.
+- `.kiro/steering/boundaries.md`: `web-ui: <task>` commit messages allowed.
+- `frame.test.ts` and `message.properties.test.ts`: `vi.setConfig({ testTimeout: 30_000 })`, no logic change.
+- `.kiro/specs/web-ui/tasks.md`: tasks 8 to 14 added; 8, 9, 11, 12, 13 done, 10 skipped, 14 open.
+- Checks: `/make/` in headless Chrome against the deployed server made a label for ID 3246603762 in 3,971 ms; `readWholeTiles` decoded both tiles to that ID (125 ms). CORS for `http://localhost:5173` allowed on `GET /health`, `POST /label` and `OPTIONS`; the Vercel preview origin is still not allowed. Build passes; `npm test` 78 files, 1028 passed, twice in a row.
+**Caught, corrected, or changed my mind about:**
+- Task 10 skipped: the names given were `<NAME 1>` to `<NAME 3>`.
+- A `/make/` label gets a random ID that a phone's Scan page does not know without the `#id=…&name=…` fragment; reported, not changed (no design for a scan link on `/make/`).
+- The mock no longer reports progress, so `npm run dev` shows the same loading state as the real server.
+- `design/tilemark-design/HANDOFF.md` still names `VITE_LABEL_SERVICE_URL`; left unchanged because `/design` is not in Kiro's ownership list.
+**Went wrong or had to redo:**
+- `make.ts` used the removed copy key `LABEL_ERROR_COPY.failed`; `tsc` caught it and it became `serverError`.
+- The first headless `/make/` run gave no output because the dev server was not up yet; the rerun worked.

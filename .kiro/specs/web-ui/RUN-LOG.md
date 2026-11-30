@@ -1,5 +1,12 @@
 # Web UI run log (overnight, unattended)
 
+## Update after the server check (tasks 8 to 14)
+
+- Done: 8 (`/make/` uses the `/server` Label_Server contract), 9 (one env var `VITE_LABEL_SERVER_URL`), 11 (Landing label), 12 (`web-ui:` commit rule), 13 (timeouts). Skipped: 10 (names were placeholders). Open: 14 (redirect `/create/` to `/make/`, after the phone test).
+- `/make/` against the deployed server from `localhost:5173`: label in 3.97 s, decodes to its ID on both tiles.
+- The Morning summary below is from the first run. Its questions 1 to 3 and 5 and 7 are answered; `VITE_LABEL_SERVICE_URL` there is now `VITE_LABEL_SERVER_URL`.
+- New open point: a `/make/` label has a random ID, and the Scan page confirms only IDs in its catalog (1001 to 1003, plus the ID in a `#id=…&name=…` fragment). Opening plain `/scan/` on a phone will not show a `/make/` product. `/create/` solves this with a QR code of the scan link; `/make/` has none (no design shows one).
+
 ## Morning summary
 
 Branch `web-ui-direction-a` (from `web/create-label` at `e18d80b`). One commit per task plus a final commit. Nothing was pushed, merged or deployed. `npm run build` passes and `npm test` passes (78 files, 1023 tests; the baseline was 66 files, 882 tests).
@@ -197,3 +204,9 @@ To use the real label service, copy `web/.env.example` to `web/.env.local` and s
 - The 3 tests that timed out under load were in `web/src/reader/__tests__/frame.test.ts` (2.2 landscape shrink, Property 4) and `web/src/codec/__tests__/message.properties.test.ts` (Property 5). Alone they take 0.1 to 0.5 s; the default limit is 5 s.
 - Both files now call `vi.setConfig({ testTimeout: 30_000 })` after their imports, with a comment; `vi` added to the `vitest` import. This is the same pattern `premade.test.ts` uses. No assertion, generator, seed or run count changed. Worker count left at the default (16 logical processors here).
 - Result: two full runs in a row, 78 files and 1028 tests passed each time; build passes.
+### Checks after tasks 8 to 13
+
+- `npm run dev` with `VITE_LABEL_SERVER_URL=https://tilemark-label-809072094932.us-central1.run.app`, headless Chrome, phone size: Make a label with "Oat Bar" and preset 1. Marking showed at 4 ms; the result at 3,971 ms. No CORS block and no error. Result `Oat Bar · ID 3246603762`, PNG 440,885 bytes, 876 × 1144.
+- That PNG, read with `readWholeTiles` (reader.onnx on wasm in Node, as the reader tests do): tile r0c0 ID 3246603762 (1 bit corrected, 58.7 ms), tile r1c0 ID 3246603762 (0 corrected, 62.2 ms), 125.4 ms in total.
+- CORS against the Cloud Run URL with `Origin: http://localhost:5173`: `GET /health` 200, `POST /label` 200, preflight `OPTIONS` 200, each with `access-control-allow-origin: http://localhost:5173`. The Vercel preview origin `https://tilemark-maf9byhzj-tiennguyentonys-projects.vercel.app` still gets no `access-control-allow-origin`.
+- Final: build passes; `npm test` 78 files, 1028 passed. The check scripts live in my temp folder, not in the repo.
