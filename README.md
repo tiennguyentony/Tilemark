@@ -72,6 +72,7 @@ npm run dev
 
   Restart `npm run dev` after changing it. The Label_Server must list the page's origin in `ALLOWED_ORIGINS` (see "Run the server locally"). Without the variable the label maker offers the pre-made labels only.
 - The source holds no Label_Server URL. For the live site Tony sets `VITE_LABEL_SERVER_URL` in the Vercel project for Production and redeploys (step 4 of "Vercel steps").
+- The label maker shows an upload control, marked "experimental", next to the sample artwork only when the Label_Server's `/health` reports `uploads: true`. The browser rejects a file over 10 MiB or of a type other than PNG or JPEG, shows the limit and sends no request. The Label_Server checks the rest (see "Uploads (experimental)" under "Label_Server").
 
 ### Commands that need `/training/export` (local only)
 
@@ -149,6 +150,25 @@ ALLOWED_ORIGINS=http://localhost:5173 uvicorn app.main:app --port 8000
 - `ALLOWED_ORIGINS` is a comma-separated list of browser origins that may call the server, for example `http://localhost:5173,http://localhost:4173` for the Vite dev server and `npm run preview`. Each entry is scheme, host and optional port, with no path or trailing slash. Unset or empty means no browser origin is allowed.
 - `TILEMARK_BUNDLE_DIR` is the bundle folder. It defaults to `server/models/20261129-0c5d0ac`; set it only to use a copy elsewhere, for example `$env:TILEMARK_BUNDLE_DIR = "D:\bundles\20261129-0c5d0ac"` or `TILEMARK_BUNDLE_DIR=/path/to/20261129-0c5d0ac`.
 - Check that it runs: open `http://localhost:8000/health`. To use the local server from the label maker, set `VITE_LABEL_SERVER_URL=http://localhost:8000` in `web/.env.local` (git-ignored) and run `npm run dev` in `/web` (see "Web app" above).
+
+### Uploads (experimental)
+
+Besides the sample artwork, `POST /label` accepts your own picture in the `artwork` field. Uploads are on (`UPLOAD_SUPPORT = True` in `server/app/config.py`), and `/health` reports `uploads: true`. The label maker labels the upload control "experimental".
+
+| Check | Limit | Answer when it fails |
+|---|---|---|
+| File size (`MAX_UPLOAD_BYTES`) | 10 MiB | 413, before the body is read in full |
+| Format, from the file content | PNG or JPEG | 415 |
+| Longest side (`MAX_IMAGE_SIDE`) | 6000 px | 413, from the header, before any pixel is decoded |
+| Shortest side (`MIN_IMAGE_SIDE`) | 64 px | 400 |
+
+The server applies the EXIF orientation, puts transparency onto white, scales the picture to cover the 538 × 806 px artwork area and crops the centre. The upload is parsed in memory, never written to disk, and dropped before marking.
+
+Memory: Cloud Run gives each instance 2 GiB and up to 4 requests at once (`--concurrency 4`). The figures come from `.kiro/specs/create-label/design.md`:
+
+- The embedder process measured about 210 MB after loading the model and about 661 MB after the first runs, then stayed there (RSS on the laptop; on Cloud Run's Linux unmeasured).
+- One upload at the limits needs about 390 MB at its peak (a 6000 × 6000 picture as RGBA, RGB and the EXIF copy; computed, not measured). A sample request needs about 15 MB (computed).
+- 4 full-size decodes at once would need about 661 + 4 × 390 ≈ 2.2 GB, over the 2 GiB limit. `UPLOAD_DECODE_SLOTS = 1` lets only one upload be decoded and fitted at a time per instance, while the other requests wait. The peak is then about 661 + 390 + 3 × 15 ≈ 1.1 GB, leaving about 0.9 GB.
 
 ### CORS and logs
 

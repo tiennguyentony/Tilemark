@@ -1572,3 +1572,12 @@ Nothing recorded.
 - The Blob request test first ran in `upload.test.ts` under happy-dom and failed: happy-dom's `FormData.append(name, blob, filename)` stores a Blob part as `blob` and ignores the file name. Node's FormData keeps it, so the test moved to the Node-environment `labelClient.test.ts`.
 **Went wrong or had to redo:**
 - One failing run of `upload.test.ts`, the happy-dom FormData file-name case above.
+**Feature:** spec (create-label, task 27.3: README for uploads)
+**Output:**
+- `README.md`, "Web app": one bullet on the upload control. It is marked "experimental", shown only when `/health` reports `uploads: true`, and the browser rejects files over 10 MiB or not PNG/JPEG without a request.
+- `README.md`, "Label_Server": new section "Uploads (experimental)". It has a table of the checks (10 MiB → 413, PNG or JPEG → 415, longest side 6000 px → 413 before pixel decode, shortest side 64 px → 400), the fit to 538 × 806 px, and the in-memory handling. It also gives the memory reasoning for `UPLOAD_DECODE_SLOTS = 1` with `--concurrency 4`, using the `design.md` figures: RSS 210 MB after load and 661 MB after runs (laptop, Linux unmeasured), about 390 MB per upload at the limits and 15 MB per sample request (computed), 661 + 4 × 390 ≈ 2.2 GB without the slot versus about 1.1 GB with it.
+- The README had no text saying uploads are unsupported, so nothing needed replacing.
+**Caught, corrected, or changed my mind about:**
+- A first draft gave a reason for the "experimental" label that no spec file states. I replaced it with the plain fact that the control carries the label.
+**Went wrong or had to redo:**
+- Nothing recorded.
