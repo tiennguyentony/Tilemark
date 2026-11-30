@@ -1500,3 +1500,12 @@ Nothing recorded.
 - A plain resize-then-crop of a 6000 × 64 upload builds a 75562 × 806 picture (about 180 MB), over the design's 20 MB resize budget. `fit_artwork` uses `resize(box=...)` on the source region of the crop instead; against resize-then-crop the mean difference was at most 0.27 grey levels on 5 test sizes.
 **Went wrong or had to redo:**
 - Nothing recorded.
+**Feature:** spec (create-label, task 25.2: Property 8 test)
+**Output:**
+- `server/tests/test_prop_upload_decode.py`: Property 8 (upload decoding never raises), seed 20261130, 160 parametrised cases. Each case encodes a random PNG (RGB, RGBA, L, LA, P, P with tRNS, 1, I;16) or JPEG (RGB, L, CMYK, half with an EXIF orientation), sides 32 to 200 px, then applies one of: none, truncate, bit flips, overwritten run, inserted bytes, magic number plus random bytes, pure random bytes. `decode_upload` must give an RGB image and `prepare_upload_sync` a 806 × 538 × 3 uint8 array, or either raises `ApiError` with status 400, 413 or 415 and field `artwork`.
+- `python -m pytest -q` in `/server`: 1412 passed. Case outcomes for `decode_upload`: 36 decoded, 36 at 400, 88 at 415.
+**Caught, corrected, or changed my mind about:**
+- No bug found in `server/app/uploads.py`; it is unchanged.
+- The cases never give 413, since no generated side is over 200 px. The 413 path is left to the example tests.
+**Went wrong or had to redo:**
+- First run: 6 cases failed in the test's own generator. `Image.fromarray(uint16, mode="I;16")` raises `ValueError` in this Pillow version. Removed the explicit mode, since Pillow infers `I;16` from the array type.
