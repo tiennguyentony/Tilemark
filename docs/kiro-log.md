@@ -1562,3 +1562,13 @@ Nothing recorded.
 - Pixel-size limits (64 to 6000 px) are left to the Label_Server. Its 400/413 message is shown on the existing 4xx path, because Requirement 15.5 asks the client to check only size and type.
 **Went wrong or had to redo:**
 - Nothing recorded.
+**Feature:** spec (create-label, task 27.2: unit tests for the client-side upload checks)
+**Output:**
+- `web/src/ui/create/__tests__/upload.test.ts` (new, happy-dom, 8 tests). `checkUpload`: exactly 10 MiB accepted, 10 MiB + 1 byte rejected with the limit message, PNG and JPEG accepted, GIF rejected with a message naming PNG, JPEG and 10 MiB. `uploadOffered`: true only for `true`. Page tests boot the real page: the body of `web/create/index.html` (module script stripped) plus its site-root meta tag, then a dynamic import of `main.ts` with `VITE_LABEL_SERVER_URL` stubbed and a stubbed global `fetch`. For health `uploads: false` the `#upload` tile is hidden and its input disabled. For `uploads: true` it is shown and tagged "experimental". Choosing a GIF or a 10 MiB + 1 byte PNG through the input's `change` event shows the message in `#upload-error`, and the only request is `/health`. `loadTileReader` is replaced by a load that never settles, because the Reader_Core is not under test.
+- `web/src/ui/create/__tests__/labelClient.test.ts`: 1 test added. `requestLabel` with a Blob sends `bits` and an `artwork` part named `artwork`, with the same bytes and type, and no `sample_id`.
+- No production code changed; no refactor was needed.
+- `npm test` in `/web`: 66 files, 882 tests passed. `npm run build` passed.
+**Caught, corrected, or changed my mind about:**
+- The Blob request test first ran in `upload.test.ts` under happy-dom and failed: happy-dom's `FormData.append(name, blob, filename)` stores a Blob part as `blob` and ignores the file name. Node's FormData keeps it, so the test moved to the Node-environment `labelClient.test.ts`.
+**Went wrong or had to redo:**
+- One failing run of `upload.test.ts`, the happy-dom FormData file-name case above.

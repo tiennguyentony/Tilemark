@@ -9,6 +9,7 @@ import {
   checkHealth,
   requestLabel,
   Unreachable,
+  UPLOAD_PART_NAME,
   type LabelClientTimers,
 } from '../labelClient'
 
@@ -95,6 +96,23 @@ describe('requestLabel', () => {
     expect(res.bundleId).toBe('20261129-0c5d0ac')
     expect(new Uint8Array(await res.png.arrayBuffer())).toEqual(png)
     expect(f.pending()).toBe(0)
+  })
+
+  it('sends bits and an artwork part, no sample_id, for an upload (task 27.2)', async () => {
+    const art = new Blob([new Uint8Array([0x89, 0x50, 0x4e, 0x47, 1, 2, 3])], { type: 'image/png' })
+    const f = fakes(async () => new Response(new Uint8Array([1]), { status: 200, headers: { [BUNDLE_ID_HEADER]: 'b' } }))
+    const res = await requestLabel(SERVER, BITS, art, f.t)
+
+    expect(res.ok).toBe(true)
+    expect(f.calls).toHaveLength(1)
+    const form = f.calls[0].init.body as FormData
+    expect([...form.keys()].sort()).toEqual(['artwork', 'bits'])
+    expect(form.has('sample_id')).toBe(false)
+    expect(form.get('bits')).toBe(BITS_TEXT)
+    const part = form.get('artwork') as File
+    expect(part.name).toBe(UPLOAD_PART_NAME)
+    expect(part.type).toBe('image/png')
+    expect(new Uint8Array(await part.arrayBuffer())).toEqual(new Uint8Array(await art.arrayBuffer()))
   })
 
   it('returns the server message for a 4xx', async () => {
