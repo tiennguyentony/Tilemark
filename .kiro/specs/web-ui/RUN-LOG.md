@@ -210,3 +210,12 @@ To use the real label service, copy `web/.env.example` to `web/.env.local` and s
 - That PNG, read with `readWholeTiles` (reader.onnx on wasm in Node, as the reader tests do): tile r0c0 ID 3246603762 (1 bit corrected, 58.7 ms), tile r1c0 ID 3246603762 (0 corrected, 62.2 ms), 125.4 ms in total.
 - CORS against the Cloud Run URL with `Origin: http://localhost:5173`: `GET /health` 200, `POST /label` 200, preflight `OPTIONS` 200, each with `access-control-allow-origin: http://localhost:5173`. The Vercel preview origin `https://tilemark-maf9byhzj-tiennguyentonys-projects.vercel.app` still gets no `access-control-allow-origin`.
 - Final: build passes; `npm test` 78 files, 1028 passed. The check scripts live in my temp folder, not in the repo.
+### Task 15: Scan link on the `/make/` result (done)
+
+- Why: a `/make/` label has a random ID, and the Scan page confirms only 1001 to 1003 or the ID in its `#id=…&name=…` link. Without the link a phone never shows the product.
+- `web/make/index.html`: `<meta name="tilemark-site-root" content="../">`; in the result, a text link "Scan this label" (phone) and a QR code with "Scan this code with your phone. It opens Scan for this label" (900 px and wider), placed after Download and Print. The QR uses `--tm-paper` / `--tm-bg-deep`, as `/create/`.
+- `web/src/ui/make.ts`: `showScanLink` builds the link with `/create/`'s pure `scannerUrl` and the QR with `qrSvg` (`web/src/ui/create/qr.ts`, unchanged). If the name cannot go in the link, both stay hidden.
+- Tests: `makePage.test.ts` checks the link, the QR slot, the site-root meta and the 900 px switch; the innerHTML rule now allows `cropMarksHtml` and `qrSvg` only.
+- Browser check against the deployed server: desktop result showed the QR with `data-text` = `http://localhost:5173/scan/#id=2785875097&name=Oat%20Bar`; phone result showed the link with the same form. `/scan/#id=3246603762&name=Oat%20Bar` with the earlier `/make/` label as fake video: "Confirmed · ID 3246603762", "Oat Bar", read in 1.33 s.
+- Result: build passes. `npm test` with the default workers had pool start timeouts and test timeouts while other processes on this machine (`claude`, `python`) held the CPU at 100 %; with `--maxWorkers=3`: 78 files, 1030 passed.
+- Not in the designs: the QR and the link are new UI (Tony approved the fix on 2026-11-30). The required desktop line "No printer? Open Tilemark on your phone, tap Scan …" (Requirement 4.7) is kept, but plain Scan does not know a new ID; the QR above it is the working path.

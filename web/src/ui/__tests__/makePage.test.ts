@@ -71,6 +71,27 @@ describe('make page', () => {
     const src = read('src/ui/make.ts')
     expect(html).not.toContain('Mock label service')
     expect(src.indexOf("'Mock label service'")).toBeGreaterThan(src.indexOf('if (import.meta.env.DEV'))
-    expect(src).not.toMatch(/innerHTML = [^c]/) // only cropMarksHtml('') frames
+    // innerHTML only for cropMarksHtml('') frames and the qrSvg QR code.
+    for (const m of src.matchAll(/innerHTML = (\w+)/g)) expect(['cropMarksHtml', 'qrSvg']).toContain(m[1])
+  })
+})
+
+// web-ui task 15: a new label's ID reaches the phone's Scan page only through #id=…&name=….
+describe('make page scan link (task 15)', () => {
+  const src = read('src/ui/make.ts')
+  it('has a phone link and a desktop QR code for the scan link', () => {
+    expect(html).toMatch(/<a class="tm-button tm-button--text scan-here" id="scan-here" href="\.\.\/scan\/">Scan this label<\/a>/)
+    expect(html).toContain('<div class="qr-box" id="qr-box"></div>')
+    expect(html).toContain('<meta name="tilemark-site-root" content="../" />')
+    expect(src).toContain("import { qrSvg, scannerUrl } from './create/qr'")
+    expect(src).toContain('scanHere.href = url')
+    expect(src).toContain('qrBox.innerHTML = qrSvg(url)')
+  })
+
+  it('the QR code uses tokens and is shown from 900 px only; the link on phone only', () => {
+    expect(style).toMatch(/\.qr-bg \{ fill: var\(--tm-paper\); \}/)
+    expect(style).toMatch(/\.qr-dark \{ fill: var\(--tm-bg-deep\); \}/)
+    expect(style).toMatch(/\.scan-qr \{ display: none; \}/)
+    expect(style).toMatch(/@media \(min-width: 900px\) \{[\s\S]*\.scan-here \{ display: none; \}[\s\S]*\.scan-qr \{/)
   })
 })

@@ -7,6 +7,7 @@
  *   "Mock label service". A production build without the URL shows "Label service not configured".
  * - Names and service URLs reach the DOM through textContent and element properties only.
  */
+import { qrSvg, scannerUrl } from './create/qr'
 import { cropMarksHtml } from './cropMarks'
 import {
   chooseService,
@@ -55,6 +56,9 @@ const printButton = $<HTMLButtonElement>('print')
 const downloadError = $('download-error')
 const downloadTechnical = $('download-technical')
 const printImg = $<HTMLImageElement>('print-img')
+const scanHere = $<HTMLAnchorElement>('scan-here')
+const scanQr = $('scan-qr')
+const qrBox = $('qr-box')
 
 /** Measured on the deployed Label_Server, warm: 3.2 s and 4.1 s (RUN-LOG, server check). */
 const USUAL_TIME = 'Usually 3 to 4 s'
@@ -183,6 +187,7 @@ function render(before: MakeState) {
     framedImage(markedFrame, r.markedUrl, 'Marked label, with the ID hidden in the artwork')
     setText(markedCaption, `Marked · ID ${r.id}`)
     printImg.src = r.markedUrl
+    showScanLink(r.id, r.name)
     setText(downloadError, '')
     setText(downloadTechnical, '')
     const heading = document.querySelector<HTMLElement>('.result-head h1')
@@ -191,6 +196,26 @@ function render(before: MakeState) {
   }
 
   if (before.phase !== 'form' && state.phase === 'form') submit.focus()
+}
+
+/**
+ * The Scan page confirms only IDs it knows: 1001 to 1003, or the ID in its `#id=…&name=…` link.
+ * A new label's ID reaches the phone only through this link (web-ui task 15), as on /create/.
+ */
+function showScanLink(id: number, name: string) {
+  let url: string
+  try {
+    url = scannerUrl(id, name)
+  } catch {
+    scanHere.hidden = true
+    scanQr.hidden = true
+    return
+  }
+  scanHere.href = url
+  scanHere.hidden = false
+  scanQr.hidden = false
+  // The SVG string is built by qrSvg from the module matrix; its only text is escaped.
+  qrBox.innerHTML = qrSvg(url)
 }
 
 // ---------------------------------------------------------------------------

@@ -5,6 +5,7 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
     <meta name="color-scheme" content="dark" />
     <meta name="theme-color" content="#101214" />
+    <meta name="tilemark-site-root" content="../" />
     <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
     <title>Tilemark · Make a label</title>
     <link rel="stylesheet" href="../src/ui/tokens.css" />
@@ -131,6 +132,14 @@
       .result-foot .tm-error { margin-top: var(--tm-space-4); }
       .result-foot .tm-meta { margin-top: var(--tm-space-1); }
       .no-printer { display: none; }
+      /* Scan link (web-ui task 15): the Scan page knows a new label's ID only from this link.
+         Phone: a text link to Scan on this phone. Desktop: a QR code for the phone. */
+      .scan-here { margin-top: var(--tm-space-2); align-self: flex-start; }
+      .scan-qr { display: none; }
+      .qr-box svg { display: block; width: 100%; height: auto; }
+      .qr-bg { fill: var(--tm-paper); }
+      .qr-dark { fill: var(--tm-bg-deep); }
+      .scan-note { font: var(--tm-weight) var(--tm-text-small) var(--tm-font-sans); color: var(--tm-text-2); }
 
       @media (min-width: 900px) {
         .page {
@@ -171,6 +180,14 @@
         .result-foot { grid-column: 2; grid-row: 2; }
         .same { margin-top: var(--tm-space-5); font: var(--tm-weight) var(--tm-text-body) var(--tm-font-sans); }
         .result-actions { margin-top: var(--tm-space-6); padding-top: 0; grid-template-columns: minmax(0, 1fr); }
+        .scan-here { display: none; }
+        .scan-qr {
+          margin-top: var(--tm-space-5);
+          display: flex;
+          align-items: center;
+          gap: var(--tm-space-4);
+        }
+        .qr-box { flex: 0 0 auto; width: calc(var(--tm-space-9) * 2); }
         .no-printer {
           display: block;
           margin-top: var(--tm-space-6);
@@ -256,6 +273,11 @@
           <div class="result-actions">
             <button class="tm-button tm-button--primary" id="download" type="button">Download</button>
             <button class="tm-button tm-button--secondary" id="print" type="button">Print</button>
+          </div>
+          <a class="tm-button tm-button--text scan-here" id="scan-here" href="../scan/">Scan this label</a>
+          <div class="scan-qr" id="scan-qr">
+            <div class="qr-box" id="qr-box"></div>
+            <p class="scan-note">Scan this code with your phone. It opens Scan for this label</p>
           </div>
           <p class="tm-error" id="download-error" role="alert"></p>
           <p class="tm-meta" id="download-technical"></p>

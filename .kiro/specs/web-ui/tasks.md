@@ -66,3 +66,5 @@
 - [x] 12. `.kiro/steering/boundaries.md` allows `web-ui: <task>` commit messages for this spec
 - [x] 13. `npm test` reliable under full-suite load: raise the timeout or limit workers for the codec and reader tests that timed out, without changing test logic
 - [ ] 14. Redirect `/create/` to `/make/`, after a `/make/` label has been printed and scanned on a phone (not started: waits for that test)
+- [x] 15. Scan link on the `/make/` result: the Scan page confirms a new label's ID only through `scan/#id=…&name=…`. A `Scan this label` link on phone, a QR code of the same link from 900 px (as `/create/`)
+  - _Requirements: 3.8, 4.4, 4.7_
