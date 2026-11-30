@@ -40,3 +40,15 @@
   - The favicon uses the token hex values inside the SVG asset (an asset cannot read CSS variables) and a 1.5 px stroke so the glyph is visible at 16 px.
   - Canvas drawing constants (2 px line, dash 6/4, tag 20 px tall with 6 px padding, mono 12 px 500) are copied from A-Handoff "Tile outline"; colours and the font family come from the CSS variables.
 
+
+### Task 3: Landing (done)
+
+- `web/index.html`: static page from `Main.dc.html` (phone) and `A-Landing-Desktop.dc.html` (900 px and wider): headline, two sentences, primary Scan (`./scan/`), secondary Make a label (`./make/`), both "No printer?" lines (one per layout), label figure with crop marks and the caption `ID 1001 · hidden in every 50 mm tile`.
+- `web/src/main.ts`: mounts the wordmark and loads `label-1001.png`. The figure stays hidden unless the image loads, so the page shows no label image today (the file does not exist). Dropping the PNG into `web/public/label-1001.png` shows it with no code change.
+- Removed the Vite starter: `src/counter.ts`, `src/style.css`, `src/assets/hero.png`, `src/assets/typescript.svg`, `src/assets/vite.svg`, `public/icons.svg`.
+- Tests: new `web/src/ui/__tests__/landing.test.ts` (copy, links, one primary button, both "No printer?" lines, label file, starter files and content gone, page styles use only tokens). The test count in `hosting.test.ts` and `create/__tests__/isolation.test.ts` dropped by 8, because they run one case per source file and the starter files are gone.
+- Result: build passes; `npm test` 73 files, 947 passed, 2 skipped.
+- Choices the spec did not settle:
+  - In the DOM the text comes before the label (reading order: headline first); on phone the label is moved to the top with `order: -1` to match `Main.dc.html`.
+  - Page widths that are not tokens (196 and 278 px label, 420 / 520 / 440 px columns, 160 px buttons) are written as `calc(var(--tm-space-1) * n)` on the 4 px grid. The 900 px breakpoint stays literal because media queries cannot read CSS variables.
+  - `web/public/premade/1001/label.png` (a pre-made label for ID 1001, from `training/export/demo-fixtures`) exists, but the run instructions say to show no image until `label-1001.png` exists, so it is not used. Question for Tony below.

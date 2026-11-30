@@ -1,60 +1,28 @@
-import './style.css'
-import heroImg from './assets/hero.png'
-import typescriptLogo from './assets/typescript.svg'
-import viteLogo from './assets/vite.svg'
-import { setupCounter } from './counter.ts'
+/**
+ * Landing (web-ui spec task 3, Requirement 2). The page copy is static in index.html; this
+ * script adds the wordmark and the label for ID 1001.
+ *
+ * The label is the real marked label for ID 1001 at `public/label-1001.png`, which Tony supplies
+ * (design.md "Landing content"). Until the file exists the page shows no label image: the
+ * figure stays hidden unless the image loads.
+ */
+import { cropMarksHtml } from './ui/cropMarks'
+import { mountWordmark } from './ui/wordmark'
 
-document.querySelector<HTMLDivElement>('#app')!.innerHTML = `
-<section id="center">
-  <div class="hero">
-    <img src="${heroImg}" class="base" width="170" height="179">
-    <img src="${typescriptLogo}" class="framework" alt="TypeScript logo"/>
-    <img src="${viteLogo}" class="vite" alt="Vite logo" />
-  </div>
-  <div>
-    <h1>Get started</h1>
-    <p>Edit <code>src/main.ts</code> and save to test <code>HMR</code></p>
-  </div>
-  <button id="counter" type="button" class="counter"></button>
-</section>
+/** Relative to the site root, so the build works under a sub-path. */
+export const LANDING_LABEL_FILE = 'label-1001.png'
 
-<div class="ticks"></div>
+mountWordmark(document.getElementById('wordmark')!, { home: './' })
 
-<section id="next-steps">
-  <div id="docs">
-    <svg class="icon" role="presentation" aria-hidden="true"><use href="${import.meta.env.BASE_URL}icons.svg#documentation-icon"></use></svg>
-    <h2>Documentation</h2>
-    <p>Your questions, answered</p>
-    <ul>
-      <li>
-        <a href="https://vite.dev/" target="_blank">
-          <img class="logo" src="${viteLogo}" alt="" />
-          Explore Vite
-        </a>
-      </li>
-      <li>
-        <a href="https://www.typescriptlang.org" target="_blank">
-          <img class="button-icon" src="${typescriptLogo}" alt="">
-          Learn more
-        </a>
-      </li>
-    </ul>
-  </div>
-  <div id="social">
-    <svg class="icon" role="presentation" aria-hidden="true"><use href="${import.meta.env.BASE_URL}icons.svg#social-icon"></use></svg>
-    <h2>Connect with us</h2>
-    <p>Join the Vite community</p>
-    <ul>
-      <li><a href="https://github.com/vitejs/vite" target="_blank"><svg class="button-icon" role="presentation" aria-hidden="true"><use href="${import.meta.env.BASE_URL}icons.svg#github-icon"></use></svg>GitHub</a></li>
-      <li><a href="https://chat.vite.dev/" target="_blank"><svg class="button-icon" role="presentation" aria-hidden="true"><use href="${import.meta.env.BASE_URL}icons.svg#discord-icon"></use></svg>Discord</a></li>
-      <li><a href="https://x.com/vite_js" target="_blank"><svg class="button-icon" role="presentation" aria-hidden="true"><use href="${import.meta.env.BASE_URL}icons.svg#x-icon"></use></svg>X.com</a></li>
-      <li><a href="https://bsky.app/profile/vite.dev" target="_blank"><svg class="button-icon" role="presentation" aria-hidden="true"><use href="${import.meta.env.BASE_URL}icons.svg#bluesky-icon"></use></svg>Bluesky</a></li>
-    </ul>
-  </div>
-</section>
+const figure = document.getElementById('label')!
+const frame = document.getElementById('label-frame')!
+const url = import.meta.env.BASE_URL + LANDING_LABEL_FILE
 
-<div class="ticks"></div>
-<section id="spacer"></section>
-`
-
-setupCounter(document.querySelector<HTMLButtonElement>('#counter')!)
+const probe = new Image()
+probe.addEventListener('load', () => {
+  frame.innerHTML = cropMarksHtml(`<img src="${url}" alt="" width="${probe.naturalWidth}" height="${probe.naturalHeight}" />`, {
+    label: 'A marked label: ordinary label artwork with ID 1001 hidden in it',
+  })
+  figure.hidden = false
+})
+probe.src = url

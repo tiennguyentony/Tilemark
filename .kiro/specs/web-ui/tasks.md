@@ -18,7 +18,7 @@
   - [x] 2.5 `progress.ts` for download progress from `Content-Length`
     - _Requirements: 3.5_
 
-- [ ] 3. Landing
+- [x] 3. Landing
   - Remove the Vite starter content, `counter.ts`, hero, icons and brand logos
   - Build the phone layout from `Main.dc.html` and the 900 px+ layout from `A-Landing-Desktop.dc.html`, including the "No printer?" line
   - Scan links to `./scan/`, Make a label to `./make/`
