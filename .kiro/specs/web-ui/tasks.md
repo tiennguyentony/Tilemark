@@ -52,3 +52,17 @@
 - [x] 7. Check
   - Compare each page at 375 × 812 and 1280 × 800 with its reference design; run once with reduced motion; confirm the race page still builds and runs unchanged
   - _Requirements: 1.1 to 5.1_
+
+## Follow-up after the deployed server check
+
+- [ ] 8. Label client adapter for the real Label_Server (`/server`)
+  - `/make/`'s client sends `POST /label` (multipart/form-data): `bits` = `encodeMessage(id)` with an ID chosen like `/create/` (random, not 0, not 1001 to 1003), plus exactly one of `sample_id` or `artwork`. The reply is a synchronous 200 `image/png`, with no job and no polling
+  - Map the JSON errors (400, 404, 413, 415, 500) to plain messages with the technical line; show a loading state for the 3 to 4 s request; keep the dev mock when the URL is empty
+  - _Requirements: 4.3, 4.4, 4.5_
+- [ ] 9. One env var: `/make/` reads `VITE_LABEL_SERVER_URL` like `/create/`; remove `VITE_LABEL_SERVICE_URL` from code, docs and tests
+- [ ] 10. Product names for IDs 1001 to 1003 in `web/src/config.ts` (skipped while the names given are placeholders)
+- [ ] 11. Landing label: copy `web/public/premade/1001/label.png` to `web/public/label-1001.png`
+  - _Requirements: 2.1_
+- [ ] 12. `.kiro/steering/boundaries.md` allows `web-ui: <task>` commit messages for this spec
+- [ ] 13. `npm test` reliable under full-suite load: raise the timeout or limit workers for the codec and reader tests that timed out, without changing test logic
+- [ ] 14. Redirect `/create/` to `/make/`, after a `/make/` label has been printed and scanned on a phone (not started: waits for that test)
