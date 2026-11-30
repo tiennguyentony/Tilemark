@@ -167,6 +167,8 @@ simulation:                    # every range below is its value at strength 1 an
     resolution: true           # down to camera_px_per_tile and back; skipped while that is null
     noise: true
     jpeg: true
+    print: false               # the print itself: tone, colour and paper grain (printsim.py); flattened mode only
+    phone: false               # the phone's own sharpening and colour smoothing (printsim.py); flattened mode only
   perspective:
     max_tilt_deg: 30.0
     distance_tiles: [3.0, 6.0] # camera distance in tile widths; closer means stronger perspective
@@ -192,7 +194,26 @@ simulation:                    # every range below is its value at strength 1 an
   jpeg:
     min_quality: 40            # quality uniform in [this, 100]
     chroma_subsampling: true
-  direct:                      # reader_input: direct only. Applied at any strength unless ramp_with_strength.
+  # The two steps below are off unless effects.print / effects.phone are set. Design:
+  # docs/superpowers/specs/2026-11-30-print-step-design.md.
+  print:                       # effects.print. Ranges are their values at strength 1.
+    tone:
+      highlight_slope: 0.2     # slope of the tone curve at the light end, uniform in [this, 1]
+      paper_white: 0.72        # paper white, uniform in [this, 1]
+      black: 0.12              # darkest print, uniform in [0, this]
+      desaturation: 0.6        # share of each channel replaced by brightness, uniform in [0, this]
+      mix: 0.25                # +- extra mixing between channels (a hue turn); greys stay grey
+    grain:
+      sigma: 0.10              # standard deviation at full ink, uniform in [0, this]
+      chroma: 0.15             # the coloured part, as a fraction of the brightness part
+      ink: 4.0                 # grain at full ink is (1 + ink) times the grain on bare paper
+      fine_px: [0.4, 1.2]      # Gaussian width of the fine cut-off, log-uniform, in surface px
+      coarse_ratio: [2.5, 5.0] # the coarse cut-off is this many times wider, uniform
+  phone:                       # effects.phone. Per frame, at camera resolution, between noise and JPEG.
+    sharpen: 0.6               # unsharp-mask amount on brightness, uniform in [0, this]
+    sharpen_radius_px: 1.0     # Gaussian width of the unsharp mask, in camera px
+    chroma_blur_px: 1.5        # Gaussian width of the blur of the colour-difference channels, uniform in [0, this]
+  direct:                     # reader_input: direct only. Applied at any strength unless ramp_with_strength.
     rotation_deg: 360.0        # rotation uniform in [0, this]
     # Set to a number, e.g. 30, to replace the free rotation: the tile is then
     # upright, on either side or upside down, each within plus or minus this.

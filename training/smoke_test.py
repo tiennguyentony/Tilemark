@@ -1398,6 +1398,47 @@ def check_scan(trainer: Trainer) -> None:
     )
 
 
+def check_print_tone(cfg: dict) -> None:
+    """printsim's tone map: nothing at strength 0, monotone, and wide enough to hold what the real print did.
+
+    The measured figures are from docs/superpowers/specs/2026-11-30-print-step-design.md: on paper the cream
+    (232, 220, 197) came out as (188, 190, 190) with a local gain of 0.23 to 0.39, the red (204, 66, 58) as
+    (187, 110, 81).
+    """
+    from printsim import apply_tone, tone_draws
+
+    p = cfg["simulation"]["print"]
+    generator = torch.Generator().manual_seed(0)
+    x = torch.rand(4, 3, 16, 16, generator=generator, dtype=torch.float64)
+    x[0, :, 0, 0], x[0, :, 0, 1] = 0.0, 1.0
+    assert torch.equal(apply_tone(x, tone_draws(4, p, 0.0, x.device, x.dtype)), x), "strength 0 is not the identity"
+    near = apply_tone(x, tone_draws(4, p, 1e-6, x.device, x.dtype))
+    assert (near - x).abs().max() < 1e-5, "a jump just above strength 0"
+    torch.manual_seed(0)
+    cream = torch.tensor([232, 220, 197], dtype=torch.float64).div(255).view(1, 3, 1, 1).repeat(512, 1, 1, 1)
+    draws = tone_draws(512, p, 1.0, x.device, x.dtype)
+    step = 0.01
+    together = (apply_tone(cream + step, draws) - apply_tone(cream - step, draws)) / (2 * step)
+    assert together.min() > 0, "the tone map is not monotone"
+    one = torch.eye(3, dtype=torch.float64).view(3, 3, 1, 1) * step     # one channel moved at a time: the gain the photos gave
+    gain = torch.stack([(apply_tone(cream + one[c], draws) - apply_tone(cream - one[c], draws))[:, c] / (2 * step) for c in range(3)])
+    assert gain.min() < 0.25 and gain.max() > 0.9, f"local gain at cream covers {gain.min():.2f} to {gain.max():.2f}, wanted 0.2 to 1.0"
+    red = torch.tensor([204, 66, 58], dtype=torch.float64).div(255).view(1, 3, 1, 1).repeat(512, 1, 1, 1)
+    for name, colour, seen in (("cream", cream, [188, 190, 190]), ("red", red, [187, 110, 81])):
+        out = apply_tone(colour, draws).flatten(1) * 255
+        low, high = torch.quantile(out, 0.01, dim=0), torch.quantile(out, 0.99, dim=0)
+        target = torch.tensor(seen, dtype=torch.float64)
+        assert ((low <= target) & (target <= high)).all(), (
+            f"the measured {name} {seen} is outside what the draws give ({low.tolist()} to {high.tolist()})"
+        )
+    edge = x.clone().requires_grad_(True)
+    toned = apply_tone(edge, tone_draws(4, p, 1.0, x.device, x.dtype))
+    toned.sum().backward()
+    assert torch.isfinite(toned).all() and torch.isfinite(edge.grad).all(), "not finite at 0 or 1"
+    assert toned.min() >= 0 and toned.max() <= 1, "the tone map leaves 0 to 1"
+    print("print tone checks passed: identity at strength 0, monotone, gain and colours cover the measured print")
+
+
 def check_locator_view() -> None:
     """Stage 2: in-plane rotation, a print that ends inside the frame, the target corners and the turn-free loss.
 
@@ -1628,6 +1669,7 @@ def run_smoke(
         check_generated_labels()
         check_multi_shot()
         check_scan(trainer)
+        check_print_tone(cfg)
         check_locator_view()
         check_reading_check(str(device))
         check_eye_config()
