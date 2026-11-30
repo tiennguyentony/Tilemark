@@ -1850,6 +1850,27 @@ def check_freeze(device_name: str) -> None:
     )
 
 
+def check_print_reader_config() -> None:
+    """configs/print_reader.yaml: the reader-only stage of the print step, on the shipped model's band."""
+    cfg = load_config(HERE / "configs" / "print_reader.yaml", ["train.init_from=x.pt"])
+    eye = load_config(
+        HERE / "configs" / "runpod_eye.yaml", ["schedule.image_loss.follow_visibility.target=1.0", "data.num_workers=4"]
+    )
+    assert cfg["train"]["freeze_embedder"] is True and cfg["train"]["total_steps"] == 30000 and cfg["train"]["batch_size"] == 8
+    assert cfg["train"]["init_from"] == "x.pt"
+    assert cfg["simulation"]["effects"]["print"] is True and cfg["simulation"]["effects"]["phone"] is True
+    assert all(cfg["simulation"]["effects"].values()), "an effect of the shipped model's simulation is off"
+    assert cfg["schedule"]["sim_strength"] == {"start_step": 0, "ramp_steps": 0, "max_strength": 1.0}
+    assert cfg["schedule"]["print_strength"] == {"start_step": 0, "ramp_steps": 5000}
+    assert cfg["camera_px_per_tile"] == eye["camera_px_per_tile"] and cfg["band"] == eye["band"], "the band must match the checkpoint's"
+    assert cfg["train"]["reader_input"] == "flattened", "the print and phone steps exist in the flattened mode only"
+    assert not (cfg.get("reading_check") or {}).get("enabled"), "the reading watch steers the embedder, which is frozen"
+    assert cfg["schedule"]["image_loss"]["follow_visibility"]["min_bit_acc"] is None, "the reading guard steers the embedder"
+    trainer = Trainer(cfg, torch.device("cpu"))
+    assert trainer.frozen and trainer.print_strength() == 0.0 and trainer.sim_strength() == 1.0
+    print("print_reader config passed: reader only, the shipped band, existing effects at full strength, the new ones ramp in")
+
+
 def describe_simulation(cfg: dict) -> str:
     sim = cfg["simulation"]
     if not sim["enabled"]:
@@ -1912,6 +1933,7 @@ def run_smoke(
         check_reading_check(str(device))
         check_freeze(str(device))
         check_eye_config()
+        check_print_reader_config()
 
         batches = infinite(loader)
         history: list[dict[str, float]] = []
