@@ -1151,3 +1151,13 @@ Nothing recorded.
 - Chosen without asking (overnight run): a pair without `=` counts as its key with an empty value, so a bare `id` or `name` gives `null`; keys are compared undecoded. No tests added here; tasks 18.2 to 18.4 own the Fragment tests, including a check that the local limit equals `MAX_PRODUCT_NAME_LENGTH`.
 **Went wrong or had to redo:**
 - Nothing recorded.
+**Feature:** spec (create-label task 18.2)
+**Output:**
+- `web/src/__tests__/fragment.properties.test.ts` (new): Property 17, one fast-check property at 300 runs with a fixed seed. IDs are drawn over [1, 4294967295] with 1, 2, 1001 to 1003, 4294967294 and 4294967295 drawn often. Names are 1 to 60 code points, each one `&`, `=`, `#`, `%`, `+`, space, `?`, `/`, U+00A0, tab, `é`, `中`, an astral emoji, printable ASCII or any well-formed code point (fast-check `binary` unit). `parseFragment(formatFragment(id, name))` returns `{ id, name }`, with and without the leading `#`. A second test asserts `FRAGMENT_MAX_NAME_LENGTH === MAX_PRODUCT_NAME_LENGTH`.
+- `npm test`: 50 files, 506 tests passed. `tsc --noEmit` passed.
+**Caught, corrected, or changed my mind about:**
+- Chosen without asking (overnight run): leading and trailing spaces (and other white space) are in scope. The create screen trims before formatting, but `formatFragment` accepts and `parseFragment` does not trim such names, so the broader input set is the stricter test of Requirement 18.2.
+- Removed multi-code-point entries (`%25`, `%2`) from the generator draft so each unit is one code point and the 60-code-point limit holds.
+- No source file changed.
+**Went wrong or had to redo:**
+- Nothing recorded.
