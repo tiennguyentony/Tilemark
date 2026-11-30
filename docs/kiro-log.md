@@ -1624,3 +1624,24 @@ Nothing recorded.
 - Tony asked for the Vercel preview origin of branch `web/create-label` in `ALLOWED_ORIGINS`. This differs from approved decision R14 (production origins only) and from the README "CORS and logs" section. The server matches origins exactly, so only the stable branch URL `<project>-git-web-create-label-<scope>.vercel.app` can work, not per-commit URLs. The spec and README were not changed.
 **Went wrong or had to redo:**
 - Nothing recorded.
+
+**Feature:** spec (web-ui, tasks 1 to 7, unattended overnight run on branch `web-ui-direction-a`)
+**Output:**
+- Design foundation: `web/src/ui/tokens.css` (handoff copy with `@font-face`), `web/src/ui/base.css`, IBM Plex WOFF2 files in `web/public/fonts/`, `web/public/licenses/IBM-Plex-OFL.txt`, OFL line in `.kiro/steering/tech.md`.
+- Shared modules in `web/src/ui/`: `wordmark.ts`, `cropMarks.ts`, `cameraErrors.ts`, `tileOverlay.ts`, `progress.ts`; `web/public/favicon.svg` is the glyph.
+- Landing `web/index.html` and `web/src/main.ts`; Vite starter files removed.
+- Scan `web/scan/index.html`, `web/src/ui/scan.ts`, `web/src/ui/scanState.ts` (replaces `scanStatus.ts`).
+- Make a label `web/make/index.html`, `web/src/ui/make.ts`, `makeState.ts`, `labelService.ts`, dev-only `labelServiceMock.ts`, placeholder `web/public/artwork/artwork-1..3.png`, `VITE_LABEL_SERVICE_URL` in `web/.env.example`.
+- Camera check `web/measure/index.html` and `web/src/ui/measure.ts` restyled.
+- 12 new test files; `npm test` 78 files, 1023 passed (baseline 66 files, 882). Build passes. Race page files unchanged and checked in headless Chrome.
+- Run log with a morning summary and questions: `.kiro/specs/web-ui/RUN-LOG.md`.
+**Caught, corrected, or changed my mind about:**
+- Changed create-label tests: `scan.test.ts` rewritten against `scanState.ts` (same rules), `create/__tests__/isolation.test.ts` names `ui/scanState.ts`, `hosting.test.ts` includes `make/index.html`, and the tokens URL test allows `/fonts/*.woff2` (the build rewrites them to relative URLs).
+- `/make/` uses the proposed Cloud Run contract from design.md, not the `/server` Label_Server contract that `/create/` uses; asked Tony which one applies.
+- The hidden "Mock label service" note was in the built HTML; moved its creation into the dev-only branch.
+**Went wrong or had to redo:**
+- PowerShell `Set-Content` wrote a BOM and mangled `·` / `×` in two HTML files; reverted with `git checkout` before any commit and redid the edits.
+- `await video.play()` held Scan in "Starting the camera" in headless Chrome; no longer awaited.
+- Test URLs with a `run.app` host and `https://x` failed the create-label isolation test; changed to `.example` hosts.
+- A headless Chrome run without a fake camera opened the laptop's real webcam; the screenshot was deleted from the temp folder and the script now denies the camera unless a fake device is used.
+- One full test run had 3 timeouts in untouched codec and reader tests under load from leftover headless Chrome processes; stopped them and the rerun passed.

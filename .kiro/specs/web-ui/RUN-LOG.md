@@ -1,5 +1,51 @@
 # Web UI run log (overnight, unattended)
 
+## Morning summary
+
+Branch `web-ui-direction-a` (from `web/create-label` at `e18d80b`). One commit per task plus a final commit. Nothing was pushed, merged or deployed. `npm run build` passes and `npm test` passes (78 files, 1023 tests; the baseline was 66 files, 882 tests).
+
+### Tasks
+
+- Done: 1 Design foundation, 2 Shared UI modules (2.1 to 2.5), 3 Landing, 4 Scan page (4.1 to 4.4), 5 Make a label page (5.1 to 5.4), 6 Camera check page, 7 Check.
+- Blocked: none.
+- Not done by design: the task 5.3 step "ask Tony for the Cloud Run URL and to confirm the contract before testing against the real service". The page was tested only against the dev mock and mocked `fetch`.
+
+### Stand-ins and mocks still in place
+
+1. **Mock label service** (`web/src/ui/labelServiceMock.ts`). Used only under `npm run dev` when `VITE_LABEL_SERVICE_URL` is empty; the page then says "Mock label service". It returns the uploaded artwork **unmarked**, with made-up IDs from 1004, so a mock label does not scan. A production build without the URL shows "Label service not configured" and contains no mock code.
+2. **Preset artworks** `web/public/artwork/artwork-1.png` to `-3.png`: placeholders I drew (flat shapes plus "<Product name>"), 456 × 596 px. Need replacing.
+3. **No label on the Landing**: `web/public/label-1001.png` does not exist, so the label figure stays hidden. Drop the file in and it shows with no code change.
+4. **Product names** in `web/src/config.ts` are still `Product 1001` to `Product 1003`, with a TODO.
+5. **Label service contract** in `labelService.ts` is the proposed one from design.md, not confirmed.
+
+### Questions for Tony
+
+1. What is the Cloud Run base URL for `VITE_LABEL_SERVICE_URL`, and does the service follow the design.md contract (`POST /labels` → 202 `{ jobId }`, poll `GET /labels/{jobId}`)? It must allow CORS from the site and from `http://localhost:5173`, also on the `markedUrl` PNG, because Download fetches it.
+2. The existing `/server` Label_Server (used by `/create/`) has a different contract: `POST /label` with 64 Message_Bits and a synchronous PNG reply. Is the Cloud Run label service a new service, or should `/make/` use `/server` through an adapter in `labelService.ts`? An adapter would also need the page to pick a product ID and encode the message, which `/create/` already does.
+3. Should `/make/` replace `/create/`, or do both pages stay? Today the Landing links only to `/make/`; `/create/` is still built and reachable by URL.
+4. What are the product names for IDs 1001 to 1003?
+5. Can `web/public/premade/1001/label.png` (the pre-made label for ID 1001 from `training/export/demo-fixtures`) be used as `label-1001.png` on the Landing, or will you supply a different file?
+6. Real artwork for the three presets?
+7. The run instructions asked for commit messages `web-ui: task <n> …`; `.kiro/steering/boundaries.md` asks for `web:` / `docs:`. Keep the commits as they are, or reword them before merging?
+8. On a laptop the Scan panel is 440 px wide at the bottom left (no desktop scan design exists). OK, or full width as on the phone?
+
+### How to run it
+
+```
+cd web
+npm install
+npm run dev
+```
+
+Then open:
+
+- http://localhost:5173/ (Home)
+- http://localhost:5173/scan/ (Scan; works with a laptop camera on localhost. A phone needs HTTPS: the plain-HTTP LAN address from `npm run dev -- --host` shows "This page needs HTTPS to use the camera", so test the phone on the deployed site)
+- http://localhost:5173/make/ (Make a label, with the mock while `VITE_LABEL_SERVICE_URL` is empty)
+- http://localhost:5173/measure/ (Camera check)
+
+To use the real label service, copy `web/.env.example` to `web/.env.local` and set `VITE_LABEL_SERVICE_URL`. Production check: `npm run build` then `npx vite preview`.
+
 ## Setup
 
 - Branch `web-ui-direction-a`, created from `web/create-label` at `e18d80b` (the branch that holds the web-ui spec, the design handoff and the create-label work). `master` does not contain the web-ui spec, so branching from it would have lost the spec.
