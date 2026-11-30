@@ -61,7 +61,7 @@
   - _Requirements: 4.3, 4.4, 4.5_
 - [x] 9. One env var: `/make/` reads `VITE_LABEL_SERVER_URL` like `/create/`; remove `VITE_LABEL_SERVICE_URL` from code, docs and tests
 - [ ] 10. Product names for IDs 1001 to 1003 in `web/src/config.ts` (skipped on 2026-11-30: the names given were the placeholders `<NAME 1>` to `<NAME 3>`; `config.ts` keeps `Product 1001` to `Product 1003` and its TODO)
-- [ ] 11. Landing label: copy `web/public/premade/1001/label.png` to `web/public/label-1001.png`
+- [x] 11. Landing label: copy `web/public/premade/1001/label.png` to `web/public/label-1001.png`
   - _Requirements: 2.1_
 - [ ] 12. `.kiro/steering/boundaries.md` allows `web-ui: <task>` commit messages for this spec
 - [ ] 13. `npm test` reliable under full-suite load: raise the timeout or limit workers for the codec and reader tests that timed out, without changing test logic

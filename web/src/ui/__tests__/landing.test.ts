@@ -32,6 +32,14 @@ describe('Landing content (2.1, 2.3)', () => {
     expect(main).toContain('cropMarksHtml')
   })
 
+  // web-ui task 11: the Landing label is the pre-made label for ID 1001, copied unchanged.
+  it('public/label-1001.png is premade/1001/label.png byte for byte, a 114 : 149 PNG', () => {
+    const label = readFileSync(resolve(WEB, 'public/label-1001.png'))
+    expect(label.equals(readFileSync(resolve(WEB, 'public/premade/1001/label.png')))).toBe(true)
+    expect(label.subarray(1, 4).toString('latin1')).toBe('PNG')
+    expect(label.readUInt32BE(16) / label.readUInt32BE(20)).toBeCloseTo(114 / 149, 2)
+  })
+
   it('switches to two columns at 900 px', () => {
     expect(style).toContain('@media (min-width: 900px)')
   })

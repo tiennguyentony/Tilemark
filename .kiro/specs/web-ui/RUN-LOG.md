@@ -184,3 +184,8 @@ To use the real label service, copy `web/.env.example` to `web/.env.local` and s
 ### Task 10: Product names (skipped)
 
 - The names given were `<NAME 1>`, `<NAME 2>`, `<NAME 3>`, still placeholders, so `web/src/config.ts` is unchanged: `Product 1001` to `Product 1003` with the TODO. The task stays open in `tasks.md`.
+### Task 11: Landing label (done)
+
+- Copied `web/public/premade/1001/label.png` unchanged to `web/public/label-1001.png` (460,463 bytes, same SHA-256). No code change: `main.ts` already shows the figure once the file loads.
+- Test: `landing.test.ts` checks the two files are byte-identical and the PNG is 114 : 149.
+- Browser check at 375 × 812 and 1280 × 800: the label shows with crop marks and the caption `ID 1001 · hidden in every 50 mm tile`, as in `Main` and `A-Landing-Desktop`.
