@@ -1755,6 +1755,7 @@ def run_smoke(
         check_scan(trainer)
         check_print_tone(cfg)
         check_print_grain(cfg)
+        check_phone_step(cfg)
         check_locator_view()
         check_reading_check(str(device))
         check_eye_config()
