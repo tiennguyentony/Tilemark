@@ -1092,3 +1092,16 @@ Nothing recorded.
 - The clean venv ran pytest with `-p no:cacheprovider` so it wrote no `.pytest_cache` of its own.
 **Went wrong or had to redo:**
 - Nothing recorded.
+
+**Feature:** spec (create-label task 17.1)
+**Output:**
+- `web/src/ui/create/config.ts`: `SELF_CHECK_THRESHOLD = 2` via `parseSelfCheckThreshold` (integer in [1, `LABEL_LAYOUT.wholeTiles.length`], RangeError otherwise); `MAX_CREATE_ATTEMPTS = 3`; `WAKE_TIMEOUT_MS = 30_000` and `LABEL_TIME_MS = 20_000`, both marked `// unmeasured`; `WAKING_UP_AFTER_MS = 2_000`; `LABEL_REQUEST_TIMEOUT_MS = WAKE_TIMEOUT_MS + LABEL_TIME_MS`; `MAX_PRODUCT_NAME_LENGTH = 60`; `PRE_MADE_IDS = [1001, 1002, 1003]`; `BUNDLE_ID = '20261129-0c5d0ac'`; `SCANNER_PATH = 'scan/'` with the keep-the-Fragment comment; pure `parseServerUrl(raw)` (https, or `http://localhost:<port>`; trailing slash stripped; null otherwise) and `serverUrl()` reading `import.meta.env.VITE_LABEL_SERVER_URL`.
+- `web/.env.example` (new; did not exist): `VITE_LABEL_SERVER_URL=` empty. No Label_Server URL in source.
+- `web/src/ui/__tests__/createConfig.test.ts`: 5 tests (values, threshold range, accepted and rejected URLs, env wrapper, `BUNDLE_ID` equals the race page's `readerSource.ts` value).
+- `npm test`: 46 files, 489 tests passed. `npm run build` (tsc + vite build) passed; `vite/client` types were already in `web/tsconfig.json`, so no typing file was added.
+**Caught, corrected, or changed my mind about:**
+- Chosen without asking (overnight run): `parseServerUrl` also rejects URLs with credentials, a query or a hash, and `http://127.0.0.1:<port>` (only `localhost` is named in Requirement 21.3 and the design).
+- `web/.env.example` uses only the create-label variable `VITE_LABEL_SERVER_URL`; the web-ui spec's planned `VITE_LABEL_SERVICE_URL` is not added here, since that spec owns it and has not started.
+- `BUNDLE_ID` is a literal as the task states, not a re-export of `web/src/race/readerSource.ts`; the test keeps the two equal. No race file changed.
+**Went wrong or had to redo:**
+- Nothing recorded.
