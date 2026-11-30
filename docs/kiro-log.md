@@ -1489,3 +1489,14 @@ Nothing recorded.
 - `git diff master -- web/src/race` showed `web/src/race/__tests__/licenses.test.ts`, changed by commit `949436d` (task 21.1) to expect `qrcode` as a runtime dependency, which follows from R12 / D10. The user accepted it; recorded as an allowed exception instead of reverting it.
 **Went wrong or had to redo:**
 - Nothing recorded.
+**Feature:** spec (create-label, task 25.1: `server/app/uploads.py`)
+**Output:**
+- `server/app/uploads.py`: `decode_upload` (format sniffed by `Image.open(..., formats=['PNG', 'JPEG'])`, 415 otherwise; sides checked from the header before `load()`, 413 over 6000 px and 400 under 64 px; `Image.MAX_IMAGE_PIXELS = 6000²`; EXIF transpose; transparency onto white; 8-bit RGB), `fit_geometry` and `fit_artwork` (scale `max(538 / w, 806 / h)`, Lanczos, centre crop, identity for 538 × 806), `prepare_upload_sync`, and `UploadDecoder` with an `asyncio.Semaphore(UPLOAD_DECODE_SLOTS)` around decode and fit in a worker thread. Pillow error classes map to 415.
+- `UPLOAD_SUPPORT` stays `False`; `request.py`, `config.py` and `main.py` unchanged (task 26.1).
+- `python -m pytest -q` in `/server`: 1252 passed. Ad hoc checks: 300 truncated or corrupted PNGs gave no unhandled exception; a 20000 × 20000 header gave 413.
+**Caught, corrected, or changed my mind about:**
+- Pillow converts 16-bit greyscale (`I;16`) to RGB by clipping, so every such PNG would turn white. Added a `>> 8` conversion to `L` first.
+- A header over 2 × `MAX_IMAGE_PIXELS` makes `Image.open` raise `DecompressionBombError` before the size check; mapped to 413, since only a side over 6000 px can cause it.
+- A plain resize-then-crop of a 6000 × 64 upload builds a 75562 × 806 picture (about 180 MB), over the design's 20 MB resize budget. `fit_artwork` uses `resize(box=...)` on the source region of the crop instead; against resize-then-crop the mean difference was at most 0.27 grey levels on 5 test sizes.
+**Went wrong or had to redo:**
+- Nothing recorded.
