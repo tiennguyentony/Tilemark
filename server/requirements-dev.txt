@@ -1,0 +1,4 @@
+# Test-only dependencies. Versions checked on PyPI on 2026-11-29.
+-r requirements.txt
+pytest==9.2.0             # MIT
+httpx==0.29.0             # BSD-3-Clause; needed by Starlette's TestClient

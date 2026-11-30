@@ -1,0 +1,66 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Tilemark · Make a label, waiting (A)</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&amp;family=IBM+Plex+Sans:wght@400;500&amp;display=swap">
+<style>
+body{margin:0}
+a{color:#eceef0}a:hover{color:#ffffff}
+</style>
+</helmet>
+<div style="width: 390px; height: 844px; box-sizing: border-box; padding: 0 16px 32px; background: #101214; color: #eceef0; font-family: 'IBM Plex Sans', system-ui, sans-serif; display: flex; flex-direction: column">
+
+  <header style="height: 56px; display: flex; align-items: center">
+    <a href="Main.dc.html" aria-label="Tilemark home" style="height: 44px; display: flex; align-items: center; gap: 8px; color: #eceef0; text-decoration: none">
+      <svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="#eceef0" stroke-width="1" aria-hidden="true"><path d="M0 5.5H3M5.5 0V3M10.5 0V3M13 5.5H16M0 10.5H3M5.5 13V16M10.5 13V16M13 10.5H16"/></svg>
+      <span style="font-size: 16px; line-height: 24px; font-weight: 500">Tilemark</span>
+    </a>
+  </header>
+
+  <div role="img" aria-label="Your artwork, being marked" style="margin-top: 40px; position: relative; width: 232px; height: 293px">
+    <div style="position: absolute; left: 0; top: 16px; width: 12px; height: 1px; background: #a5aab1"></div>
+    <div style="position: absolute; left: 16px; top: 0; width: 1px; height: 12px; background: #a5aab1"></div>
+    <div style="position: absolute; left: 220px; top: 16px; width: 12px; height: 1px; background: #a5aab1"></div>
+    <div style="position: absolute; left: 215px; top: 0; width: 1px; height: 12px; background: #a5aab1"></div>
+    <div style="position: absolute; left: 0; top: 276px; width: 12px; height: 1px; background: #a5aab1"></div>
+    <div style="position: absolute; left: 16px; top: 281px; width: 1px; height: 12px; background: #a5aab1"></div>
+    <div style="position: absolute; left: 220px; top: 276px; width: 12px; height: 1px; background: #a5aab1"></div>
+    <div style="position: absolute; left: 215px; top: 281px; width: 1px; height: 12px; background: #a5aab1"></div>
+    <div style="position: absolute; left: 16px; top: 16px; width: 200px; height: 261px; overflow: hidden">
+      <div style="width: 174px; height: 227px; transform: scale(1.149); transform-origin: 0 0; position: relative; overflow: hidden; background: #f4f2ec">
+        <div style="height: 64px; box-sizing: border-box; padding: 10px 12px; background: #23483f; display: flex; align-items: flex-end">
+          <span style="font-size: 12px; line-height: 16px; font-weight: 500; color: #f4f2ec">&lt;Product name&gt;</span>
+        </div>
+        <div style="position: absolute; left: 18px; top: 84px; width: 74px; height: 74px; border-radius: 50%; background: #b9493a"></div>
+        <div style="position: absolute; left: 68px; top: 110px; width: 42px; height: 42px; border-radius: 50%; background: #e0b04a"></div>
+        <div style="position: absolute; left: 12px; bottom: 38px; width: 118px; height: 5px; background: #cfc9bc"></div>
+        <div style="position: absolute; left: 12px; bottom: 26px; width: 92px; height: 5px; background: #cfc9bc"></div>
+        <div style="position: absolute; left: 12px; bottom: 14px; width: 106px; height: 5px; background: #cfc9bc"></div>
+      </div>
+    </div>
+  </div>
+
+  <div style="flex: 1 1 auto"></div>
+
+  <h1 style="margin: 0; font-size: 28px; line-height: 32px; font-weight: 500">Hiding the ID in your artwork</h1>
+  <p style="margin: 8px 0 0; font-family: 'IBM Plex Mono', ui-monospace, monospace; font-size: 14px; line-height: 20px; color: #a5aab1">Usually &lt;fill in&gt; s</p>
+  <div role="progressbar" aria-label="Making the label" style="margin-top: 24px; height: 4px; border-radius: 2px; background: #1e2125; overflow: hidden">
+    <div style="width: 40%; height: 4px; background: #a5aab1"></div>
+  </div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":390,"height":844}}'>
+class Component extends DCLogic {
+  renderVals() {
+    return {};
+  }
+}
+</script>
+</body>
+</html>

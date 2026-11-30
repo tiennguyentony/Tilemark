@@ -1,0 +1,33 @@
+{
+  "directory": "embedder_fixtures/whole_label",
+  "artwork": "artwork.png",
+  "artwork_size": [538, 806],
+  "label": "label.png",
+  "label_size": [876, 1144],
+  "layout": "label.json",
+  "size_order": "[width, height]",
+  "product_id": 1001,
+  "bits": [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 1, 1, 1, 1, 0, 1, 0, 0, 1, 0, 1, 1, 0, 1, 0, 0, 0, 1, 1, 0, 1, 0, 0, 1, 0, 0, 1, 1, 1, 0, 0, 0, 1, 1, 1, 1, 0, 0, 0, 0, 0],
+  "labelgen_seed": 3,
+  "made_by": "training/make_label.py, build_label; label.png and label.json are its files, unchanged",
+  "artwork_origin_px": [169, 169],
+  "squares": [2, 3],
+  "squares_order": "[columns, rows]",
+  "embedder_runs": 6,
+  "steps": "Mark artwork.png as embedding.whole_label and embedding.edge_tiles say, with bits, and round to 8 bits. Start from a white picture of label_size, paste the marked artwork with its top left at artwork_origin_px, and draw the four corner markers.",
+  "markers": "AprilTag 36h11, ids 0 to 3 clockwise from the top left, each drawn 108 px square (OpenCV cv2.aruco.generateImageMarker), centred at label.json's tag_centres_mm times px_per_mm, its top left at round(centre in px) - 54",
+  "tolerance": {
+    "inside_artwork": {
+      "max_abs_diff_levels": 1,
+      "max_share_of_values_differing": 0.01
+    },
+    "outside_artwork": "equal to label.png: white, and the four markers"
+  },
+  "onnxruntime_cpu": {
+    "max_abs_diff_levels": 1,
+    "values_differing": 1162,
+    "values": 1300884
+  },
+  "selfcheck_share": 0.875,
+  "selfcheck_means": "make_label.py's own check of this label: the share of 32 simulated scans (3 frames averaged, each whole tile) that read with at most 4 wrong bits"
+}

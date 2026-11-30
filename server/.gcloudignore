@@ -1,0 +1,8 @@
+# Left out of the upload by `gcloud run deploy --source .` (run from /server).
+# This file replaces gcloud's default of deriving the list from .gitignore files; the root
+# .gitignore ignores *.onnx, which would drop embedder.onnx. Nothing here is read at runtime.
+# The Deploy_Commands run `python -m pytest -q` before this upload.
+tests/
+.venv/
+__pycache__/
+.pytest_cache/

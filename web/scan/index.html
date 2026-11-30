@@ -1,0 +1,78 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+    <meta name="color-scheme" content="dark" />
+    <meta name="theme-color" content="#101214" />
+    <title>Tilemark scan</title>
+    <link rel="stylesheet" href="../src/ui/tokens.css" />
+    <style>
+      /* Scan_Page (create-label task 18.9). Only the variables of tokens.css; dark only.
+         The camera view is the one bright element; no aim box or alignment guide. */
+      html, body { height: 100%; }
+      body {
+        margin: 0;
+        background: var(--tm-bg-deep);
+        color: var(--tm-text);
+        font: var(--tm-weight) var(--tm-text-body) var(--tm-font-sans);
+      }
+      h1 { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); margin: 0; }
+      video {
+        position: fixed;
+        inset: 0;
+        width: 100%;
+        height: 100%;
+        object-fit: cover;
+        background: var(--tm-bg-deep);
+      }
+      .panel {
+        position: fixed;
+        left: 0;
+        right: 0;
+        bottom: 0;
+        box-sizing: border-box;
+        padding: var(--tm-space-5) var(--tm-page-edge) var(--tm-space-4);
+        background: var(--tm-surface);
+        border-top: 1px solid var(--tm-hairline);
+        border-radius: var(--tm-radius-lg) var(--tm-radius-lg) 0 0;
+        display: flex;
+        flex-direction: column;
+        gap: var(--tm-space-2);
+      }
+      #status { display: flex; flex-direction: column; gap: var(--tm-space-2); }
+      #status:empty, #hint:empty, #error:empty { display: none; }
+      .line-id {
+        font: var(--tm-weight) var(--tm-text-small) var(--tm-font-mono);
+        font-variant-numeric: tabular-nums;
+        color: var(--tm-accent);
+      }
+      .line-product { font: var(--tm-weight-strong) var(--tm-text-display) var(--tm-font-sans); }
+      .line-status { font: var(--tm-weight) var(--tm-text-body) var(--tm-font-sans); color: var(--tm-text-2); }
+      #hint { font: var(--tm-weight) var(--tm-text-hint) var(--tm-font-sans); color: var(--tm-text); }
+      #error { font: var(--tm-weight) var(--tm-text-small) var(--tm-font-sans); color: var(--tm-error); white-space: pre-line; }
+      #debug {
+        margin-top: var(--tm-space-2);
+        font: var(--tm-weight) var(--tm-text-meta) var(--tm-font-mono);
+        font-variant-numeric: tabular-nums;
+        color: var(--tm-text-3);
+        word-break: break-word;
+      }
+      @media (prefers-reduced-motion: no-preference) {
+        .line-id, .line-product { animation: read-in var(--tm-dur-read) var(--tm-ease); }
+        @keyframes read-in { from { opacity: 0; } to { opacity: 1; } }
+      }
+    </style>
+  </head>
+  <body>
+    <h1>Scan</h1>
+    <video id="video" autoplay playsinline muted aria-label="Live camera view"></video>
+    <section class="panel" aria-label="Result" aria-live="polite">
+      <div id="status"></div>
+      <div id="hint"></div>
+      <div id="error" role="alert"></div>
+      <div id="debug"></div>
+    </section>
+    <script type="module" src="../src/ui/scan.ts"></script>
+  </body>
+</html>

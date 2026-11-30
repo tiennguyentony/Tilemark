@@ -2,6 +2,7 @@
 // read the distance in stream pixels. Save frame downloads the frozen frame as PNG.
 
 import { frameFileName } from './frameName'
+import { mountReaderBench } from './readerBench'
 
 const MAX_MEASUREMENTS = 5
 
@@ -211,6 +212,8 @@ async function checkWebGpu() {
   }
 }
 
+// Reader benchmark first: it needs no camera, so it works when the camera is denied or missing.
+mountReaderBench({ auto: $<HTMLButtonElement>('bench-auto'), wasm: $<HTMLButtonElement>('bench-wasm'), out: $('bench-out') })
 checkWebGpu()
 renderMeasurements()
 if (!navigator.mediaDevices?.getUserMedia) {

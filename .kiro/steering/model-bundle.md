@@ -10,7 +10,8 @@ Rules for the tile reader in `web/src/reader/` (spec `tile-reader`).
 ## What the reader code reads
 
 - The model contract is `docs/model-contract.md`. Read it before changing reader code, in particular "The path of one frame", "What the reader is given" (the flatten step and its JavaScript code) and "ONNX Runtime Web".
-- The model bundle is `20261126-ba0ab4d`. Its source is `training/export/20261126-ba0ab4d/` (`reader.onnx`, `contract.json`, `fixtures/`). The app serves a copy at `web/public/models/20261126-ba0ab4d/`.
+- The model bundle is `20261129-0c5d0ac`. Its source is `training/export/20261129-0c5d0ac/`. The app serves a copy of its `contract.json`, `reader.onnx` and `fixtures/` (never `embedder.onnx`, `embedder_fixtures/` or `samples/`) at `web/public/models/20261129-0c5d0ac/`.
+- The `reader.onnx` and `fixtures/` of `20261129-0c5d0ac` are those of `20261126-ba0ab4d` byte for byte (`reader_from` in its `contract.json`). The old copy `web/public/models/20261126-ba0ab4d/` stays until the user confirms its removal.
 - Read the fixed numbers from `contract.json`. Do not type them into code:
   - `TILE_PX` (384)
   - `MESSAGE_BITS` (64)
@@ -31,6 +32,6 @@ Rules for the tile reader in `web/src/reader/` (spec `tile-reader`).
 ## Rules
 
 - Never create, edit or delete anything under `/training`. Read the bundle and the fixtures only.
-- Copy the bundle into `web/public/models/20261126-ba0ab4d/` unchanged. Never edit a bundle file. A test checks that `reader.onnx` has the sha256 in `contract.json` (`models.reader.sha256`).
+- Copy the bundle's files into `web/public/models/20261129-0c5d0ac/` unchanged (`npm run copy-bundle`). Never edit a bundle file. A test checks that `reader.onnx` has the sha256 in `contract.json` (`models.reader.sha256`).
 - A new bundle gets a new folder with its own `bundle_id`. Never overwrite an old bundle folder.
 - Codec isolation (`.kiro/steering/structure.md`) applies to the pure parts of the reader too. Tag detection, homography, flatten and logit averaging take plain `{ width, height, data }` pixels and have no camera or DOM imports, so they run in Vitest under Node.

@@ -1,4 +1,5 @@
-// Requirement 10: jsQR (Apache-2.0) ships with its license text; qrcode stays a dev dependency.
+// Requirement 10: jsQR (Apache-2.0) ships with its license text. qrcode (MIT) is a runtime
+// dependency since create-label R12.
 import { readFileSync } from 'node:fs'
 import { describe, expect, it } from 'vitest'
 
@@ -15,10 +16,11 @@ describe('dependencies and licenses (10.1–10.4)', () => {
     expect(shipped).toMatch(/Apache License\s+Version 2\.0/)
   })
 
-  it('jsqr and onnxruntime-web (tile reader) are the only runtime dependencies; qrcode is dev-only', () => {
-    expect(Object.keys(pkg.dependencies ?? {}).sort()).toEqual(['jsqr', 'onnxruntime-web'])
-    expect(pkg.devDependencies).toHaveProperty('qrcode')
-    expect(pkg.dependencies).not.toHaveProperty('qrcode')
+  // create-label R12 (task 21.1): qrcode moved to dependencies, because the Result_View's QR code
+  // ships it in the browser bundle.
+  it('jsqr, onnxruntime-web (tile reader) and qrcode (Result_View QR code) are the only runtime dependencies', () => {
+    expect(Object.keys(pkg.dependencies ?? {}).sort()).toEqual(['jsqr', 'onnxruntime-web', 'qrcode'])
+    expect(pkg.devDependencies ?? {}).not.toHaveProperty('qrcode')
   })
 
   it('jsqr and qrcode have the licenses listed in the design', () => {

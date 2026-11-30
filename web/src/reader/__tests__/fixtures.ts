@@ -7,7 +7,7 @@ import { PNG } from 'pngjs'
 import { parseContract, type ReaderContract } from '../contract'
 import type { Point, RgbaFrame } from '../types'
 
-export const BUNDLE_ID = '20261126-ba0ab4d'
+export const BUNDLE_ID = '20261129-0c5d0ac'
 export const WEB_DIR = resolve(fileURLToPath(new URL('../../../', import.meta.url)))
 export const FIXTURE_ROOT = resolve(process.env.TILEMARK_DEMO_FIXTURES ?? join(WEB_DIR, '..', 'training', 'export', 'demo-fixtures'))
 export const BUNDLE_DIR = join(WEB_DIR, 'public', 'models', BUNDLE_ID)

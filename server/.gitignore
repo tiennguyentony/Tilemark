@@ -1,0 +1,4 @@
+# Local Python environment and caches of the Label_Server.
+.venv/
+__pycache__/
+.pytest_cache/

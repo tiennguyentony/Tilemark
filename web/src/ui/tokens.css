@@ -1,0 +1,72 @@
+/* Tilemark design tokens (Direction A, "Inspection bench").
+   Copied from design/tilemark-design/tokens.css (create-label task 18.9), as HANDOFF.md says,
+   with one change: the four @font-face rules are removed and --tm-font-sans / --tm-font-mono
+   use the system-ui / ui-monospace fallback this file's own comment names. Why:
+   - the IBM Plex WOFF2 files are not in the repository;
+   - their URLs were root-absolute (/fonts/...), which breaks GitHub Pages under /ShadowCode/;
+   - .kiro/steering/tech.md does not yet record the SIL OFL 1.1 exception.
+   The web-ui spec task 1 (self-hosted fonts, base.css) is still open and restores the fonts.
+   Link this file from every page before any other CSS. */
+
+:root {
+  color-scheme: dark;
+
+  /* Colour */
+  --tm-bg-deep: #0b0c0e;        /* empty viewfinder, code */
+  --tm-bg: #101214;             /* page, camera chip, scan panel */
+  --tm-surface: #16181b;        /* result sheet, disabled button */
+  --tm-raised: #1e2125;         /* secondary button, input, upload tile */
+  --tm-raised-pressed: #262a2f;
+  --tm-hairline: rgba(236, 238, 240, 0.08);
+  --tm-hairline-strong: rgba(236, 238, 240, 0.16);
+  --tm-text: #eceef0;           /* also the primary button fill (16.1:1 on --tm-bg) */
+  --tm-text-pressed: #d2d5d9;   /* primary button pressed */
+  --tm-text-2: #a5aab1;         /* secondary text, crop marks (8.0:1) */
+  --tm-text-3: #7f858d;         /* meta, debug, idle, empty dash (5.0:1) */
+  --tm-accent: #5cc8d6;         /* the hidden mark was seen / Tilemark's race result. Nothing else (9.6:1) */
+  --tm-on-accent: #0b0c0e;      /* text on an accent fill (10.0:1) */
+  --tm-error: #e5484d;          /* 4.8:1 */
+  --tm-paper: #f4f2ec;          /* label preview ground */
+  --tm-bar-1: #2a2e33;          /* QR verdict bar segments */
+  --tm-bar-2: #3a3f45;
+  --tm-bar-3: #4b5158;
+
+  /* Type: system fallback until IBM Plex is self-hosted (web-ui task 1). */
+  --tm-font-sans: system-ui, sans-serif;
+  --tm-font-mono: ui-monospace, monospace;
+  --tm-text-meta: 12px / 16px;     /* debug, captions, ID tag (mono) */
+  --tm-text-small: 14px / 20px;    /* labels, table header, status line */
+  --tm-text-body: 16px / 24px;     /* body, buttons, table rows */
+  --tm-text-hint: 20px / 28px;     /* scan hint */
+  --tm-text-title: 28px / 32px;    /* page title, verdict headline */
+  --tm-text-display: 32px / 40px;  /* product name, timers, desktop headline */
+  --tm-weight: 400;
+  --tm-weight-strong: 500;
+
+  /* Space */
+  --tm-space-1: 4px;
+  --tm-space-2: 8px;
+  --tm-space-3: 12px;
+  --tm-space-4: 16px;
+  --tm-space-5: 24px;
+  --tm-space-6: 32px;
+  --tm-space-7: 40px;
+  --tm-space-8: 48px;
+  --tm-space-9: 64px;
+  --tm-page-edge: 16px;          /* phone */
+  --tm-page-edge-wide: 40px;     /* desktop */
+  --tm-page-max: 1200px;
+
+  /* Size and radius */
+  --tm-touch: 44px;              /* minimum touch target */
+  --tm-control: 48px;            /* buttons, inputs */
+  --tm-radius-sm: 6px;           /* artwork tile */
+  --tm-radius: 10px;             /* buttons, inputs, camera chip */
+  --tm-radius-lg: 16px;          /* result sheet top corners */
+  --tm-radius-full: 999px;       /* dots, progress bar */
+
+  /* Motion (use only inside @media (prefers-reduced-motion: no-preference)) */
+  --tm-ease: cubic-bezier(0.22, 1, 0.36, 1);
+  --tm-dur-fast: 140ms;          /* press, colour change */
+  --tm-dur-read: 300ms;          /* the read, verdict bars */
+}

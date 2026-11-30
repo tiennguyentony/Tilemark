@@ -1,4 +1,23 @@
-# embedder.onnx is about 151 MiB, over GitHub's 100 MiB limit for a plain file,
-# so it goes through Git LFS wherever it is committed (the app's copy lives
-# under web/public/models/<bundle_id>/). reader.onnx (8 MB) stays a plain file.
+# embedder.onnx (158,392,907 bytes) is over GitHub's 100 MiB limit for a plain
+# file, so it is committed through Git LFS under /server/models/<bundle_id>/.
+# The Web_Model_Copy under /web/public/models/<bundle_id>/ holds no
+# embedder.onnx. reader.onnx (8.3 MB) stays a plain file.
 embedder.onnx filter=lfs diff=lfs merge=lfs -text
+# Model bundle copies must stay byte-identical to the bundle (contract.json has
+# CRLF line ends), so git never converts their line endings.
+web/public/models/** -text
+# Pre-made label copies from training/export/demo-fixtures/ (label.json has
+# CRLF line ends) stay byte-identical to their source.
+web/public/premade/** -text
+# The Server_Model_Copy under /server/models/<bundle_id>/ stays byte-identical
+# to the bundle (contract.json has CRLF line ends). These lines come after the
+# embedder.onnx line and set only -text, so embedder.onnx keeps filter=lfs.
+server/models/** -text
+# The Samples under /server/samples/ are copies of bundle files (manifest.json
+# has CRLF line ends) and stay byte-identical to them.
+server/samples/** -text
+# The Sample_Previews under /web/public/samples/ are copies of the same bundle
+# PNG files and stay byte-identical to them.
+web/public/samples/** -text
+# Defensive: bundle files are never tracked, but never convert them either.
+training/export/** -text

@@ -1,0 +1,6 @@
+# Left out of the Label_Server image build context. Nothing here is read at runtime.
+tests/
+.venv/
+__pycache__/
+**/__pycache__/
+.pytest_cache/
