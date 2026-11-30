@@ -1,7 +1,10 @@
 import fc from 'fast-check'
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it, vi } from 'vitest'
 import { decodeMessage, encodeMessage, type DecodeOptions, type DecodeResult } from '../message'
 import { FC_SEED, hex, readField, refCrc7, refMessage, refModG, withFlips } from './message.helpers'
+// web-ui task 13: these tests take under 0.5 s alone but passed the 5 s default under full-suite
+// load (78 files in parallel). A longer per-test timeout only; the test logic is unchanged.
+vi.setConfig({ testTimeout: 30_000 })
 
 const RUNS = 1_000
 const RUNS_HEAVY = 10_000

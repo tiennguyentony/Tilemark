@@ -192,3 +192,8 @@ To use the real label service, copy `web/.env.example` to `web/.env.local` and s
 ### Task 12: Commit message rule (done)
 
 - `.kiro/steering/boundaries.md`: one line after the prefix rule allows `web-ui: <task>` for commits of a web-ui spec task, also when they touch the spec, the run log or `/docs` with the `/web` code. No existing commit was reworded.
+### Task 13: Reliable `npm test` (done)
+
+- The 3 tests that timed out under load were in `web/src/reader/__tests__/frame.test.ts` (2.2 landscape shrink, Property 4) and `web/src/codec/__tests__/message.properties.test.ts` (Property 5). Alone they take 0.1 to 0.5 s; the default limit is 5 s.
+- Both files now call `vi.setConfig({ testTimeout: 30_000 })` after their imports, with a comment; `vi` added to the `vitest` import. This is the same pattern `premade.test.ts` uses. No assertion, generator, seed or run count changed. Worker count left at the default (16 logical processors here).
+- Result: two full runs in a row, 78 files and 1028 tests passed each time; build passes.
