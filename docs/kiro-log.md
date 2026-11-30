@@ -1518,3 +1518,11 @@ Nothing recorded.
 - First draft compared an 8-bit linear ramp against the expected source sample. A scratch check showed it caught a 3 px crop shift in only 3 of 107 sizes, because downscaling flattens the ramp. Replaced it with the mode `F` coordinate ramps; a 2 px shift was then caught in all 56 sizes whose crop cuts the x axis. The scratch script was deleted.
 **Went wrong or had to redo:**
 - The 8-bit ramp version of the test, above.
+**Feature:** spec (create-label, task 25.4: unit tests for upload checks)
+**Output:**
+- `server/tests/test_uploads.py`: 18 module-level tests of `server/app/uploads.py` (Upload_Support is still off, so no endpoint). 3.2: `decode_upload` and `prepare_upload_sync` take only `data`, so a text payload (as named `.png`) gives 415 and PNG content (as declared `text/plain`) decodes; the endpoint-level name and content-type cases are left to task 26.2. 3.3: GIF gives 415, message names PNG and JPEG. 3.4: a header-only PNG (valid IHDR, non-zlib IDAT) at 6001 × 64 and 64 × 6001 gives 413 while the same file at 64 × 64 gives 415, and a real 6001 × 64 PNG gives 413 with `ImageFile.load` monkeypatched to fail. 3.5: 63 px on either side gives 400 with "64" in the message; 64 × 64 passes. 3.6: EXIF orientation 6 on a 100 × 70 red/blue PNG gives 70 × 100 red on top; a transparent RGBA pixel and a tRNS palette entry become white; `L` becomes RGB; `prepare_upload_sync` returns 806 × 538 × 3 uint8. 3.8: `UploadDecoder(0)` raises, default slots is 1, four concurrent `prepare` calls on one slot peak at 1 running, an `ApiError` passes through.
+- `python -m pytest -q` in `/server`: 1670 passed.
+**Caught, corrected, or changed my mind about:**
+- No bug found in `server/app/uploads.py`; it is unchanged.
+**Went wrong or had to redo:**
+- Nothing recorded.
