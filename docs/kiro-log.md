@@ -1105,3 +1105,14 @@ Nothing recorded.
 - `BUNDLE_ID` is a literal as the task states, not a re-export of `web/src/race/readerSource.ts`; the test keeps the two equal. No race file changed.
 **Went wrong or had to redo:**
 - Nothing recorded.
+**Feature:** spec (create-label task 17.2)
+**Output:**
+- `web/src/ui/create/productId.ts` (new): `RESERVED_ID = 0`; `cryptoU32()` from `crypto.getRandomValues(new Uint32Array(1))`; `isAllowedProductId(id)` (not 0, not in `PRE_MADE_IDS`); `pickProductId(nextU32 = cryptoU32)` draws until the value is allowed and returns it unchanged; `messageBitsFor(id)` returns `encodeMessage(id)` from `web/src/codec/message.ts` (no other Message code).
+- `web/src/ui/create/productName.ts` (new): `validateProductName(raw)` trims, rejects names that are not well-formed UTF-16, counts code points, accepts 1 to `MAX_PRODUCT_NAME_LENGTH` (60); returns `{ ok: true, name }` or `{ ok: false, error: 'Use 1 to 60 characters' }`. Helpers `isWellFormedUtf16` and `codePointLength`.
+- `npm test`: 46 files, 491 tests passed. `npm run build` (tsc + vite build) passed.
+**Caught, corrected, or changed my mind about:**
+- `String.prototype.isWellFormed` is not typed: `web/tsconfig.json` uses lib `ES2023` (the method is ES2024). Node is v24.18.1, but a small surrogate-pair check is used instead of changing the lib.
+- Chosen without asking (overnight run): `pickProductId` throws a RangeError if `nextU32` returns anything other than an integer in [0, 2^32 - 1], instead of coercing it, so a value is never changed. Error copy `Use 1 to 60 characters` (one message for empty, too long and malformed names, as the design states).
+- Tests for these modules are left to tasks 17.3 to 17.5; no codec or race file changed.
+**Went wrong or had to redo:**
+- Nothing recorded.
