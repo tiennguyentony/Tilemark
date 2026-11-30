@@ -1303,3 +1303,14 @@ Nothing recorded.
 - Overnight run, no questions asked. Conservative choices: the manifest records each preview's bundle path in a `from` field, because `sample-1.png` has a different source name; `samplePreviewUrl` was added to `samples.ts` next to the list so task 20.3 needs no new URL helper.
 **Went wrong or had to redo:**
 - The first `npm test` run (run right before `test:fixtures` and the build) had 1 failure in `web/src/scanner/__tests__/scanner.config.test.ts`, "Property 6" (2000 fast-check runs), not a file this task touches. The next full run passed, and the file alone passed twice (17 tests, under 1 s). Likely the 5 s default test timeout under full-suite load, as seen in task 19.5; not changed here.
+
+**Feature:** spec (create-label task 20.2, `premade.ts` and `decodePng.ts`)
+**Output:**
+- `web/src/ui/create/premade.ts`: new. Re-exports `PRE_MADE_IDS` (1001, 1002, 1003, from `create/config.ts`); `preMadeUrls(id, root)` builds `premade/<id>/label.png` and `label.json` with `premadeUrl` of `siteRoot.ts`; `parsePreMadeJson(id, json)` takes `name` and `bundle_id` and throws when `product_id` differs or a field is missing; `preMadeDisplayName(id, jsonName)`; `loadPreMade(id, root, fetchFn)` fetches both files at run time (same origin) and returns `{ productId, productName, png, bundleId }`, the fields of the Create_Screen's `result` state.
+- `web/src/ui/create/decodePng.ts`: new. `decodePng(blob)`: `createImageBitmap(blob, { colorSpaceConversion: 'none', premultiplyAlpha: 'none' })`, an `OffscreenCanvas` when available else a `<canvas>`, 2d context with `willReadFrequently: true`, `imageSmoothingEnabled = false`, `getImageData`, returns an `RgbaFrame`; the bitmap is closed in `finally`.
+- `web/src/ui/create/__tests__/premade.test.ts` (`npm test`): 8 tests. The ID list; URLs on a Vercel and a GitHub Pages root; `parsePreMadeJson` rejections; name preference; `loadPreMade` for each ID against the committed `web/public/premade/<id>/` files served by a file-backed `fetch`; a 404 names the URL. `decodePng` has no Node test (needs `createImageBitmap` and a canvas).
+- `npm test`: 61 files, 642 tests passed. `npm run build`: passed.
+**Caught, corrected, or changed my mind about:**
+- Overnight run, no questions asked. Display name: the `config.ts` `productName` when it defines the ID, else the `label.json` `name` (both are "Product 1001" etc. today), so the Result_View and Scan_Page show the same name. `bundle_id` always comes from `label.json` (`20261126-ba0ab4d`, accepted by Requirement 25.5). `readerBench.ts` keeps its own private PNG decode; not switched to the new module, to keep the task scoped.
+**Went wrong or had to redo:**
+- The first `npm run build` failed `tsc` in `decodePng.ts` (`RenderingContext` not assignable): the `as const` options object picked the wrong `getContext` overload. Typed it as `CanvasRenderingContext2DSettings`; the build then passed.
