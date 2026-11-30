@@ -1116,3 +1116,12 @@ Nothing recorded.
 - Tests for these modules are left to tasks 17.3 to 17.5; no codec or race file changed.
 **Went wrong or had to redo:**
 - Nothing recorded.
+**Feature:** spec (create-label task 17.3)
+**Output:**
+- `web/src/ui/create/__tests__/productId.properties.test.ts` (new): Property 13, three fast-check properties at 200 runs each with a fixed seed: random 32-bit sequences (mixed with the forbidden values 0, 1001, 1002, 1003) ending in an allowed value return the first allowed value; an allowed value is returned unchanged on the first draw; a run of 1 to 20 forbidden values followed by an allowed value returns that value. A feeder fails the test if `pickProductId` draws past the given values.
+- `npm test`: 47 files, 494 tests passed.
+**Caught, corrected, or changed my mind about:**
+- Chosen without asking (overnight run): every generated sequence ends with an allowed value, so a sequence of only forbidden values (which would loop forever) is never generated. The allowed generator adds weight on 1, 1000, 1004 and 0xffffffff, next to the forbidden set and at the top of the range.
+- No source file changed; `productId.ts` passed as written in task 17.2.
+**Went wrong or had to redo:**
+- Nothing recorded.
